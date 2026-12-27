@@ -40,9 +40,9 @@ public struct WorkoutTag: Identifiable, Codable, Hashable, Sendable {
 // MARK: - Assignment
 
 /// Tag IDs assigned to one workout. Empty assignments are omitted from persistence.
-public struct WorkoutTagAssignment: Codable, Hashable, Sendable {
+public struct WorkoutTagAssignment: Hashable, Sendable {
     public let workoutID: UUID
-    /// Ordered unique tag IDs (deterministic encode order: UUID string ascending).
+    /// Ordered unique tag IDs (UUID string ascending).
     public var tagIDs: [UUID]
 
     public init(workoutID: UUID, tagIDs: [UUID]) {
@@ -59,41 +59,11 @@ public struct WorkoutTagAssignment: Codable, Hashable, Sendable {
 
     public var isEmpty: Bool { tagIDs.isEmpty }
 
-    private enum CodingKeys: String, CodingKey {
-        case workoutID
-        case tagIDs
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        workoutID = try container.decode(UUID.self, forKey: .workoutID)
-        let raw = try Self.decodeCappedTagIDs(from: container)
-        tagIDs = Self.normalizedTagIDs(raw)
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(workoutID, forKey: .workoutID)
-        try container.encode(Self.normalizedTagIDs(tagIDs), forKey: .tagIDs)
-    }
-
-    /// Collapse duplicates and sort for stable encoding.
+    /// Collapse duplicates and sort.
     public static func normalizedTagIDs(_ ids: [UUID]) -> [UUID] {
         Array(Set(ids)).sorted {
             $0.uuidString.localizedStandardCompare($1.uuidString) == .orderedAscending
         }
-    }
-
-    private static func decodeCappedTagIDs(
-        from container: KeyedDecodingContainer<CodingKeys>
-    ) throws -> [UUID] {
-        var ids: [UUID] = []
-        ids.reserveCapacity(WorkoutTagPolicy.default.maxTagsPerWorkout)
-        var unkeyed = try container.nestedUnkeyedContainer(forKey: .tagIDs)
-        while !unkeyed.isAtEnd, ids.count < WorkoutTagPolicy.default.maxTagsPerWorkout {
-            ids.append(try unkeyed.decode(UUID.self))
-        }
-        return ids
     }
 }
 

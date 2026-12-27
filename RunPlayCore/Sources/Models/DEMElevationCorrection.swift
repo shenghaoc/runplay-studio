@@ -6,7 +6,7 @@ import Foundation
 /// altitude. It decides whether DEM elevation may replace recorded altitude:
 /// barometric altitude outranks DEM, and DEM outranks every other recorded
 /// altitude.
-public enum RecordedAltitudeSensor: Hashable, Sendable {
+public enum RecordedAltitudeSensor: String, Hashable, Sendable, Codable {
     /// The source declares an onboard barometric altimeter. Only FIT carries
     /// this evidence: a `device_info` message whose `source_type` is local and
     /// whose `device_type` is barometer (see `FITAltitudeSensorEvidence`).
@@ -15,20 +15,6 @@ public enum RecordedAltitudeSensor: Hashable, Sendable {
     /// barometric, or already corrected by another service; DEM elevation
     /// replaces it wherever a tile covers the point.
     case unknown
-}
-
-extension RecordedAltitudeSensor: Codable {
-    public init(from decoder: any Decoder) throws {
-        // A value this build does not know decodes as `.unknown` instead of
-        // failing the workout snapshot.
-        let value = try decoder.singleValueContainer().decode(String.self)
-        self = value == "barometric" ? .barometric : .unknown
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.singleValueContainer()
-        try container.encode(self == .barometric ? "barometric" : "unknown")
-    }
 }
 
 // MARK: - DEM tiles
@@ -131,8 +117,8 @@ extension DEMElevationCoverage: Codable {}
 /// Stored on the workout snapshot beside the per-point
 /// `RoutePoint.demAltitudeMeters` values it describes. `nil` on a workout means
 /// it was never corrected.
-public struct DEMElevationCorrection: Hashable, Sendable {
-    public enum Outcome: Hashable, Sendable {
+public struct DEMElevationCorrection: Hashable, Sendable, Codable {
+    public enum Outcome: Hashable, Sendable, Codable {
         /// DEM elevation was written wherever a present tile covered a point
         /// and precedence allowed it (possibly nowhere, when recorded
         /// barometric altitude outranked every sample).
@@ -200,8 +186,7 @@ public struct DEMElevationCorrection: Hashable, Sendable {
 }
 
 extension DEMElevationCorrection.Outcome {
-    /// The outcome's name in snapshots and exports; decoding reads the same
-    /// names back.
+    /// The outcome's name in exports.
     var name: String {
         switch self {
         case .applied: "applied"
@@ -209,62 +194,5 @@ extension DEMElevationCorrection.Outcome {
         case .tileBudgetExceeded: "tileBudgetExceeded"
         case .optedOut: "optedOut"
         }
-    }
-}
-
-extension DEMElevationCorrection: Codable {
-    private enum CodingKeys: String, CodingKey {
-        case outcome, minimumRequiredTileCount, tileBudget
-        case tileSet, correctedAt, coverage, missingTiles, unreadableTiles
-    }
-
-    private enum OutcomeKind: String {
-        case applied, noCoverage, tileBudgetExceeded, optedOut
-    }
-
-    /// An outcome this build does not know throws; `RunWorkout` decodes the
-    /// record lossily, so the workout still loads with no correction record.
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        let kindValue = try container.decode(String.self, forKey: .outcome)
-        guard let kind = OutcomeKind(rawValue: kindValue) else {
-            throw DecodingError.dataCorruptedError(
-                forKey: .outcome,
-                in: container,
-                debugDescription: "Unknown DEM correction outcome \(kindValue)"
-            )
-        }
-        switch kind {
-        case .applied:
-            outcome = .applied
-        case .noCoverage:
-            outcome = .noCoverage
-        case .optedOut:
-            outcome = .optedOut
-        case .tileBudgetExceeded:
-            outcome = .tileBudgetExceeded(
-                minimumRequiredTileCount: try container.decode(Int.self, forKey: .minimumRequiredTileCount),
-                tileBudget: try container.decode(Int.self, forKey: .tileBudget)
-            )
-        }
-        tileSet = try container.decodeIfPresent(DEMTileSetIdentity.self, forKey: .tileSet)
-        correctedAt = try container.decode(Date.self, forKey: .correctedAt)
-        coverage = try container.decode(DEMElevationCoverage.self, forKey: .coverage)
-        missingTiles = try container.decode([DEMTileKey].self, forKey: .missingTiles)
-        unreadableTiles = try container.decode([DEMTileKey].self, forKey: .unreadableTiles)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(outcome.name, forKey: .outcome)
-        if case .tileBudgetExceeded(let minimumRequiredTileCount, let tileBudget) = outcome {
-            try container.encode(minimumRequiredTileCount, forKey: .minimumRequiredTileCount)
-            try container.encode(tileBudget, forKey: .tileBudget)
-        }
-        try container.encodeIfPresent(tileSet, forKey: .tileSet)
-        try container.encode(correctedAt, forKey: .correctedAt)
-        try container.encode(coverage, forKey: .coverage)
-        try container.encode(missingTiles, forKey: .missingTiles)
-        try container.encode(unreadableTiles, forKey: .unreadableTiles)
     }
 }

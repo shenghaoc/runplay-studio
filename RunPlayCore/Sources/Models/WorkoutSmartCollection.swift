@@ -47,28 +47,6 @@ public struct WorkoutLibrarySavedQuery: Codable, Hashable, Sendable {
             sort: sort
         )
     }
-
-    private enum CodingKeys: String, CodingKey {
-        case searchText
-        case filter
-        case sort
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        searchText = try container.decode(String.self, forKey: .searchText)
-        filter = try container.decode(WorkoutLibraryFilter.self, forKey: .filter)
-        // Unknown future sort strings fall back to dateNewest.
-        let raw = try container.decode(String.self, forKey: .sort)
-        sort = WorkoutLibrarySort(rawValue: raw) ?? .dateNewest
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(searchText, forKey: .searchText)
-        try container.encode(filter, forKey: .filter)
-        try container.encode(sort.rawValue, forKey: .sort)
-    }
 }
 
 // MARK: - Smart collection
@@ -87,26 +65,6 @@ public struct WorkoutSmartCollection: Identifiable, Codable, Hashable, Sendable 
         self.id = id
         self.name = name
         self.query = query
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case id
-        case name
-        case query
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(UUID.self, forKey: .id)
-        name = try container.decode(String.self, forKey: .name)
-        query = try container.decode(WorkoutLibrarySavedQuery.self, forKey: .query)
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(id, forKey: .id)
-        try container.encode(name, forKey: .name)
-        try container.encode(query, forKey: .query)
     }
 }
 

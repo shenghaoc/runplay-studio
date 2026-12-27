@@ -3,8 +3,7 @@ import Testing
 @testable import RunPlayCore
 
 /// `RunWorkout.recordedAltitudeSensor` and `RunWorkout.demElevationCorrection`
-/// persist with the snapshot. Defaults stay omitted from the keys, and a
-/// value this build cannot read degrades instead of failing the whole workout.
+/// persist with the snapshot.
 @Suite struct DEMElevationCorrectionCodingTests {
     private let tileSet = DEMTileSetIdentity(
         folderID: UUID(uuidString: "0F3C2A71-8E43-4C8B-9D6E-2B7A1C5D9E04")!,
@@ -25,7 +24,7 @@ import Testing
         #expect(decoded.demElevationCorrection == workout.demElevationCorrection)
     }
 
-    /// One row per outcome with its own encode and decode branch; `.applied`
+    /// The other outcomes; `.applied`
     /// round-trips in `testBarometricSensorAndCorrectionRoundTrip`.
     @Test func testEveryOutcomeRoundTrips() throws {
         let outcomes: [DEMElevationCorrection.Outcome] = [
@@ -42,59 +41,6 @@ import Testing
             #expect(try roundTrip(workout).demElevationCorrection == workout.demElevationCorrection, "\(outcome)")
         }
     }
-
-    // MARK: - No growth for workouts without the data
-
-    @Test func testUnknownSensorAndNoCorrectionWriteNoKeys() throws {
-        let object = try jsonObject(Self.exportEncoder().encode(makeWorkout()))
-
-        #expect(object["recordedAltitudeSensor"] == nil, "the default sensor is not written")
-        #expect(object["demElevationCorrection"] == nil, "an uncorrected workout has no record key")
-    }
-
-    // MARK: - Unreadable values
-
-
-    @Test func testUnknownSensorValueDecodesAsUnknown() throws {
-        let object = try snapshotObject { object in
-            object["recordedAltitudeSensor"] = "laserAltimeter"
-        }
-        let workout = try decodeSnapshot(object)
-        #expect(workout.recordedAltitudeSensor == .unknown)
-    }
-
-    @Test(arguments: [
-        "an outcome a later build added",
-        "a record of the wrong shape",
-        "a budget outcome missing its counts",
-    ])
-    func testUnreadableCorrectionRecordDropsTheRecordNotTheWorkout(name: String) throws {
-        var corrected = makeWorkout()
-        corrected.demElevationCorrection = makeCorrection(outcome: .applied)
-        let encoded = try jsonObject(Self.exportEncoder().encode(corrected))
-
-        let record: Any
-        switch name {
-        case "an outcome a later build added":
-            var value = encoded["demElevationCorrection"] as! [String: Any]
-            value["outcome"] = "hybridDatum"
-            record = value
-        case "a record of the wrong shape":
-            record = "not a record"
-        default:
-            var value = encoded["demElevationCorrection"] as! [String: Any]
-            value["outcome"] = "tileBudgetExceeded"
-            record = value
-        }
-
-        var object = encoded
-        object["demElevationCorrection"] = record
-        let workout = try decodeSnapshot(object)
-        #expect(workout.demElevationCorrection == nil, Comment(rawValue: name))
-        #expect(workout.id == corrected.id, "\(name): the workout still loads")
-        #expect(workout.routePoints.count == corrected.routePoints.count, Comment(rawValue: name))
-    }
-
 
     // MARK: - Coverage and staleness
 
@@ -206,21 +152,6 @@ import Testing
 
     private func roundTrip(_ workout: RunWorkout) throws -> RunWorkout {
         try Self.exportDecoder().decode(RunWorkout.self, from: Self.exportEncoder().encode(workout))
-    }
-
-    private func snapshotObject(_ mutate: (inout [String: Any]) -> Void) throws -> [String: Any] {
-        var object = try jsonObject(Self.exportEncoder().encode(makeWorkout()))
-        mutate(&object)
-        return object
-    }
-
-    private func decodeSnapshot(_ object: [String: Any]) throws -> RunWorkout {
-        let data = try JSONSerialization.data(withJSONObject: object)
-        return try Self.exportDecoder().decode(RunWorkout.self, from: data)
-    }
-
-    private func jsonObject(_ data: Data) throws -> [String: Any] {
-        try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
     private static func exportEncoder() -> JSONEncoder {
