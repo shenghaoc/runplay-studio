@@ -25,9 +25,12 @@ Running includes indoor and treadmill runs. The reader excludes walking, hiking,
 cycling and other activity identifiers before duplicate checking.
 
 The [import screen](import-formats.md#the-import-screen) shows how many runs are
-new, already imported, possible duplicates or unreadable. Identical windows are
-duplicates. Partial overlaps are possible duplicates, whether the overlap is in
-this export or the existing library. **Import** adds the new runs and skips both.
+new, already imported, possible duplicates or unreadable. A run whose window
+is identical to a library run is already imported. A run that overlaps a library
+run is a possible duplicate. When runs of one export match or overlap each other,
+the best one is new and the others are possible duplicates. A run with a route
+comes first, then one with heart rate, then the longer one, then the first in the
+export. **Import** adds the new runs and skips the others.
 The importer stages the runs and saves them in one transaction. If you cancel or
 the commit fails, the library stays unchanged. A later import skips exact
 library-window matches.

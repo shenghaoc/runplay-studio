@@ -2,11 +2,12 @@ import Foundation
 
 /// Why an Apple Health workout candidate is or is not imported.
 public enum AppleHealthCandidateStatus: String, Codable, Hashable, Sendable, CaseIterable {
-    /// No overlapping window, within the export or in the library.
+    /// Overlaps no library run and no better run of the export.
     case ready
-    /// The window matches another workout's exactly: same start and same end.
+    /// The window matches a library run's exactly: same start and same end.
     case duplicate
-    /// The window overlaps another workout's without matching it.
+    /// The window overlaps a library run's, or matches or overlaps that of a
+    /// better run of the same export.
     case possibleDuplicate
 }
 
@@ -176,136 +177,131 @@ public enum AppleHealthWorkoutCandidateBuilder {
     /// happens to carry is not its distance.
     private static let distanceStatisticType = "HKQuantityTypeIdentifierDistanceWalkingRunning"
 
-    /// Build running candidates, flagging duplicates after activity filtering.
+    /// Build running candidates, all of them `.ready`.
     ///
     /// The running activity identifier is kept regardless of route presence or
     /// indoor metadata. Unknown and non-running identifiers are not runs. The
     /// parser continues to expose every activity type.
-    ///
-    /// - Parameter existingLibraryRuns: windows of runs already stored. Overlap
-    ///   with one of these flags the candidate exactly as an in-export overlap
-    ///   does; passing none simply means nothing to compare against.
     public static func candidates(
-        from scan: AppleHealthExportScan,
-        existingLibraryRuns: [AppleHealthLibraryRunWindow] = []
+        from scan: AppleHealthExportScan
     ) -> [AppleHealthWorkoutCandidate] {
         // Keep the document ordinal, so filtering cannot change identity.
-        var candidates = scan.workouts.enumerated().compactMap { index, workout in
+        scan.workouts.enumerated().compactMap { index, workout in
             workout.window.activityType == AppleHealthExportParser.runningActivityType
                 ? makeCandidate(workout, index: index) : nil
         }
-        flagDuplicates(in: &candidates, existingLibraryRuns: existingLibraryRuns)
-        return candidates
     }
 
-    /// Flag each candidate whose window matches another candidate's or a stored
-    /// run's, and return how many stored windows the lookups read.
+    /// Flag the candidates an import must leave out, and return how many stored
+    /// values the lookups read.
     ///
-    /// Comparing every pair would cost billions of comparisons for tens of
-    /// thousands of workouts, and an export is untrusted: nothing caps how many
-    /// workouts it holds or how many of them overlap. So the windows are indexed
-    /// instead. An identical window is a dictionary lookup, and an overlapping
-    /// one is a binary search in an `OverlapIndex`, so the work grows with the
-    /// number of windows, not with the number of pairs or overlaps. The count is
-    /// returned so a test can show that.
+    /// The library comes first: a run that matches a stored one is a duplicate,
+    /// and a run that overlaps one is a possible duplicate. An export can also
+    /// hold one run several times, for example from a watch and from an app. Of
+    /// the remaining runs that match or overlap each other, the best is kept:
+    /// one with a route, then one with heart rate, then the longer, then the
+    /// first in the export. The others are possible duplicates, because the
+    /// library holds none of them yet.
+    ///
+    /// Call this after `isRouteFileMissing` is set, because `hasRoute` needs it.
+    ///
+    /// An export is untrusted and can hold tens of thousands of runs that all
+    /// overlap, so no pair is compared. Each run costs a few lookups in a
+    /// `WindowIndex`. The count is returned so a test can show that.
     @discardableResult
     static func flagDuplicates(
         in candidates: inout [AppleHealthWorkoutCandidate],
         existingLibraryRuns: [AppleHealthLibraryRunWindow]
     ) -> Int {
-        var reads = 0
-        let windows = candidates.map { Span(start: $0.window.startSeconds, end: $0.window.endSeconds) }
-        let stored = existingLibraryRuns.map { Span(start: $0.startSeconds, end: $0.endSeconds) }
-        var copies: [Span: Int] = [:]
-        for window in windows {
-            copies[window, default: 0] += 1
+        let windows = candidates.map {
+            AppleHealthLibraryRunWindow(startSeconds: $0.window.startSeconds, endSeconds: $0.window.endSeconds)
         }
-        let storedWindows = Set(stored)
-        let exportIndex = OverlapIndex(windows)
-        let storedIndex = OverlapIndex(stored)
-
-        // An exact match outranks an overlap, and a weaker match never
-        // downgrades a stronger one. Both sides of a match within the export
-        // are flagged: with two identical windows neither is knowably the
-        // original, so choosing one to keep would be a guess.
-        for index in candidates.indices {
-            let window = windows[index]
-            let overlaps = [
-                exportIndex.overlaps(window, excluding: index, reads: &reads),
-                storedIndex.overlaps(window, excluding: nil, reads: &reads)
-            ]
-            if copies[window, default: 0] > 1 || storedWindows.contains(window) {
+        var stored = WindowIndex(starts: existingLibraryRuns.map(\.startSeconds))
+        for run in existingLibraryRuns { stored.insert(run) }
+        for (index, window) in windows.enumerated() {
+            if stored.contains(window) {
                 candidates[index].status = .duplicate
-            } else if overlaps.contains(true), candidates[index].status == .ready {
+            } else if stored.overlaps(window) {
                 candidates[index].status = .possibleDuplicate
             }
         }
-        return reads
+
+        let bestFirst = candidates.indices.filter { candidates[$0].status == .ready }.sorted {
+            let (lhs, rhs) = (candidates[$0], candidates[$1])
+            if lhs.hasRoute != rhs.hasRoute { return lhs.hasRoute }
+            if lhs.heartRate.isEmpty != rhs.heartRate.isEmpty { return rhs.heartRate.isEmpty }
+            let lhsLength = windows[$0].endSeconds - windows[$0].startSeconds
+            let rhsLength = windows[$1].endSeconds - windows[$1].startSeconds
+            return lhsLength == rhsLength ? $0 < $1 : lhsLength > rhsLength
+        }
+        var kept = WindowIndex(starts: bestFirst.map { windows[$0].startSeconds })
+        for index in bestFirst {
+            if kept.contains(windows[index]) || kept.overlaps(windows[index]) {
+                candidates[index].status = .possibleDuplicate
+            } else {
+                kept.insert(windows[index])
+            }
+        }
+        return stored.reads + kept.reads
     }
 
-    /// A window's two instants, in whole seconds.
-    private struct Span: Hashable {
-        var start: Int64
-        var end: Int64
-    }
-
-    /// Windows sorted by start, with the latest end among each prefix of them.
+    /// Windows that can be asked whether another window overlaps one of them.
     ///
     /// Two windows overlap when each starts before the other ends. Overlap is
     /// strict: a window that merely touches another's edge is adjacent, not
     /// overlapping. The export records back-to-back workouts that share a
     /// boundary second, and counting that as a duplicate would flag ordinary
-    /// consecutive runs. An identical window overlaps too when it has any
-    /// length, but it is a duplicate, which outranks an overlap.
-    private struct OverlapIndex {
-        /// Starts, ascending.
+    /// consecutive runs.
+    private struct WindowIndex {
+        /// Every start that can be inserted, ascending.
         private let starts: [Int64]
-        /// For the first `k` windows in start order: the latest end, the window
-        /// that has it, and the latest end among the rest, so a window can ask
-        /// about every window but itself.
-        private let latest: [(end: Int64, owner: Int, runnerUp: Int64)]
+        /// A Fenwick tree over `starts`: the latest inserted end of any prefix.
+        private var latestEnds: [Int64]
+        private var windows: Set<AppleHealthLibraryRunWindow> = []
+        private(set) var reads = 0
 
-        init(_ spans: [Span]) {
-            let order = spans.indices.sorted { (spans[$0].start, $0) < (spans[$1].start, $1) }
-            starts = order.map { spans[$0].start }
-            var latest = [(end: Int64.min, owner: -1, runnerUp: Int64.min)]
-            latest.reserveCapacity(spans.count + 1)
-            for index in order {
-                let previous = latest[latest.count - 1]
-                let end = spans[index].end
-                if end > previous.end {
-                    latest.append((end: end, owner: index, runnerUp: previous.end))
-                } else {
-                    latest.append((
-                        end: previous.end,
-                        owner: previous.owner,
-                        runnerUp: max(previous.runnerUp, end)
-                    ))
-                }
-            }
-            self.latest = latest
+        init(starts: [Int64]) {
+            self.starts = starts.sorted()
+            latestEnds = Array(repeating: .min, count: starts.count + 1)
         }
 
-        /// Whether a window other than the one at `excluded` overlaps `span`.
-        func overlaps(_ span: Span, excluding excluded: Int?, reads: inout Int) -> Bool {
-            // The windows that start before `span` ends are a prefix of start
-            // order, and one of them overlaps `span` exactly when the latest end
-            // among them comes after `span` starts.
+        func contains(_ window: AppleHealthLibraryRunWindow) -> Bool { windows.contains(window) }
+
+        mutating func insert(_ window: AppleHealthLibraryRunWindow) {
+            windows.insert(window)
+            var node = startCount(before: window.startSeconds) + 1
+            while node < latestEnds.count {
+                reads += 1
+                latestEnds[node] = max(latestEnds[node], window.endSeconds)
+                node += node & -node
+            }
+        }
+
+        /// One of the windows that start before `window` ends overlaps it when
+        /// the latest end among them comes after `window` starts.
+        mutating func overlaps(_ window: AppleHealthLibraryRunWindow) -> Bool {
+            var node = startCount(before: window.endSeconds)
+            while node > 0 {
+                reads += 1
+                if latestEnds[node] > window.startSeconds { return true }
+                node -= node & -node
+            }
+            return false
+        }
+
+        private mutating func startCount(before seconds: Int64) -> Int {
             var low = 0
             var high = starts.count
             while low < high {
                 let mid = low + (high - low) / 2
                 reads += 1
-                if starts[mid] < span.end {
+                if starts[mid] < seconds {
                     low = mid + 1
                 } else {
                     high = mid
                 }
             }
-            reads += 1
-            let prefix = latest[low]
-            let latestEnd = prefix.owner == excluded ? prefix.runnerUp : prefix.end
-            return latestEnd > span.start
+            return low
         }
     }
 
