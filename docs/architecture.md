@@ -133,8 +133,9 @@ pauses and gaps leave.
 - **Two points can have the same distance**, before and after a pause. A range
   starts at the second and ends at the first. Use the boundary roles of
   `WorkoutTimeline`; do not search the points yourself.
-- **Name the clock.** Replay and the fastest efforts use elapsed time. Pace,
-  trends and heart-rate zones use active time.
+- **Name the clock.** Replay and the fastest efforts use elapsed time, like a
+  race clock. Pace, the slowest kilometre, trends and heart-rate zones use
+  active time.
 - **Do not overwrite source data.** `altitudeMeters` is what the file said. DEM
   height is in `demAltitudeMeters`, and corrected altitude is only in
   `ElevationProfile`.
@@ -222,8 +223,6 @@ an `internal` `enum` that one or two Core services call.
 - **Keep the ceiling above the product limit.** `RouteLimits.maxRouteInputSamples`
   is above `maxRoutePointCount`, so a kernel never refuses a route that the app
   accepts. Raise both together.
-- **Do not reorder arithmetic.** The code is a
-  [literal translation](rulings.md#literal-translation).
 - Justify in the code: `unsafe`, classes, global mutable state, and generics on a
   hot path.
 

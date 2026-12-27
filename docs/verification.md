@@ -231,9 +231,6 @@ an exhaustive mapping, or mutually exclusive implementations. The reasons for
 the limit and its exception are in the
 [rulings register](rulings.md#complexity-limit).
 
-In the kernels (`RunPlayCore/Sources/Kernels`) a split may only move
-statements: the same operations in the same order, each multiply and add still
-in its own statement, with `@inline(__always)` kept on a measured hot path, and
-every kernel test still passes
-([literal translation](rulings.md#literal-translation)). Instead, an ordered
-numerical pass may be excepted as one ordered operation.
+In the kernels (`RunPlayCore/Sources/Kernels`) a split keeps
+`@inline(__always)` on a measured hot path, and every kernel test still passes.
+Instead, an ordered numerical pass may be excepted as one ordered operation.

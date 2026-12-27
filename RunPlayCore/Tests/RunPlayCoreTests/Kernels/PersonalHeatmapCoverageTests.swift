@@ -1,8 +1,6 @@
 import Testing
 @testable import RunPlayCore
 
-/// Most fixtures and expected values come from `PersonalHeatmapCoverageTests.cpp`,
-/// the tests of the C++ reference kernel.
 @Suite
 struct PersonalHeatmapCoverageTests {
     private typealias Sample = PersonalHeatmapRouteSample
@@ -104,14 +102,13 @@ struct PersonalHeatmapCoverageTests {
         #expect(result.cells.count == 2, "2 point cells retained")
     }
 
-    /// Two points give the cell set its smallest table (64 slots), which grows when it holds
-    /// more than 32 cells. Each interval runs due east from the origin, inside the 500 m
-    /// interval limit, and crosses the cells with x from 0 to the last cell in one row.
+    /// Each interval runs due east from the origin, inside the 500 m interval limit, and
+    /// crosses the cells with x from 0 to the last cell in one row.
     @Test func test_long_interval_grows_the_cell_set() throws {
         let rows: [(longitude: Double, cells: Int, label: Comment)] = [
-            (0.00283, 32, "at the load limit (about 315 m): the table keeps its 64 slots"),
-            (0.00292, 33, "one past the load limit (about 325 m): the table grows once"),
-            (0.004, 45, "well past the load limit (about 445 m): cells added after the growth"),
+            (0.00283, 32, "about 315 m"),
+            (0.00292, 33, "about 325 m"),
+            (0.004, 45, "about 445 m"),
         ]
         for row in rows {
             let samples = [
@@ -125,5 +122,17 @@ struct PersonalHeatmapCoverageTests {
                 #expect(cell.x == Int64(offset) && cell.y == result.cells[0].y, row.label)
             }
         }
+    }
+
+    /// Each crossing visits 779 cells, so 400 crossings pass the limit at which the repeats
+    /// are dropped (65,536 visited cells) four times.
+    @Test func test_route_that_repeats_its_cells_gives_each_cell_once() throws {
+        let far = Sample(latitude: 0.0, longitude: 0.35, routeSegmentIndex: 0)
+        let once = try Self.compute([Sample(), far], 50.0, 50_000.0)
+        let repeated = try Self.compute((0...400).map { $0 % 2 == 0 ? Sample() : far }, 50.0, 50_000.0)
+
+        #expect(once.cells.count == 779)
+        #expect(repeated.cells == once.cells)
+        #expect(repeated.invalidIntervalCount == 0)
     }
 }

@@ -61,6 +61,9 @@ sample, row, cell, window, tile or interval. No kernel type appears in a
 public `RunPlayCore` signature. Kernels do no I/O, retain nothing between
 calls, and call nothing back. Their tests live in
 `RunPlayCore/Tests/RunPlayCoreTests/Kernels` and run in `RunPlayCoreTests`.
+The kernels have no golden digests: each kernel's tests assert its observable
+behaviour, such as identical routes aligning on the diagonal, or the fastest
+kilometre being found where it was run.
 
 **Scope.** `RunPlayCore/Sources/Kernels`, the Core services that call them,
 and their tests.
@@ -143,50 +146,6 @@ The C++ code that the kernels come from was removed in
 [`DistanceWeightedStatistics.weightedQuantiles`](../RunPlayCore/Sources/Services/DistanceWeightedStatistics.swift),
 [`RunSummary.rawElevationGainMeters`](../RunPlayCore/Sources/Models/RunSummary.swift).
 
-## Literal translation
-
-**Rule.** The kernels' numerical code is a literal translation of the C++23 code
-it replaced, and stays one until a change of behaviour is explicitly decided.
-Preserve constants, operation order, and existing limitations. Keep each
-multiply and add in its own statement where the original did. Three differences
-are decided. The first is the equal-weight `+0`/`-0` scale-bucket tie: equal sort
-keys keep source order, so the tie has one result. The second is route
-distance, which Core Location supplies on the WGS-84 ellipsoid in place of the
-spherical haversine ([Apple frameworks first](#apple-frameworks-first)). The
-third is the clock of the fastest windows in segment detection. They count
-elapsed time, like a race clock, where the C++ kernel left paused time out. The
-slowest kilometre keeps active time. The
-kernels have no golden digests. Each kernel's tests assert its observable
-behaviour, such as identical routes aligning on the diagonal, or the fastest
-kilometre being found where it was run. In the kernels a complexity split may
-only move statements: the same operations in the same order.
-
-**Scope.** `RunPlayCore/Sources/Kernels` and their tests in
-`RunPlayCore/Tests/RunPlayCoreTests/Kernels`.
-
-**Reason.** Keeping each multiply and add in its own statement means "every
-intermediate is rounded exactly as before". The golden digests were captured
-while the C++ kernels still existed, and carried the bit-for-bit parity proof
-forward. They pinned exact floats of a seeded corpus, so a digest failure named
-no behaviour, and a refactor that kept every behaviour could still move one.
-The C++ kernels are gone and the port is done, so the digests were replaced by
-behaviour tests of each kernel; the digests of kernels that call the platform
-math library had already gone, because on Ubuntu 26.04 the DEM digest moved
-with the last bit of libm's `tan` and `asinh`, a difference no user sees.
-
-**Evidence.** [`RouteMetricScaleBuckets.swift`, metric sort key](../RunPlayCore/Sources/Kernels/RouteMetricScaleBuckets.swift),
-`RouteMetricScaleBucketTests.test_signed_zero_tie_is_stable_and_platform_independent`,
-`SegmentDetectionTests.test_fastest_kilometre_is_found_where_it_was_run`,
-`SegmentDetectionTests.test_pause_counts_for_the_fastest_window_only`,
-`RouteAlignmentDtwTests.test_paths`. The libm-dependent goldens were removed:
-`DemElevation` in [#376](https://github.com/shenghaoc/runplay-studio/pull/376),
-and `ElevationProfile`, `Geodesy`, `PersonalHeatmapCoverage`, and
-`RouteQuality` in the follow-up to it; the remaining `RouteAlignmentDtw`,
-`RouteMetricScaleBucket` and `SegmentDetection` goldens with the adapter
-layer. Kernels ported in
-[#284](https://github.com/shenghaoc/runplay-studio/pull/284)–[#309](https://github.com/shenghaoc/runplay-studio/pull/309),
-C++ removed in [#314](https://github.com/shenghaoc/runplay-studio/pull/314).
-
 ## Apple frameworks first
 
 **Rule.** When an Apple framework does a job, use it, and remove the
@@ -242,7 +201,7 @@ previous result, or when the values are fields read from models in one pass and
 an array would exist only for the call.
 
 These stay loops: the elevation gain and loss trend (a state machine of trend,
-pivot and extreme with a deadband), the scale buckets' stable sort, heatmap
+pivot and extreme with a deadband), heatmap
 traversal, DEM sampling, DTW, segment detection and route quality.
 
 **Scope.** `RunPlayCore` and `RunPlayStudio`.
@@ -588,8 +547,7 @@ decoding (`TerrariumTileDirectory`).
 cyclomatic complexity 15, counted by SwiftLint's `cyclomatic_complexity` rule.
 The one exception is a `swiftlint:disable:next cyclomatic_complexity` comment on
 the line before the function, with a one-sentence reason: one ordered operation,
-an exhaustive mapping, or mutually exclusive implementations. In the kernels a
-split may only move statements ([literal translation](#literal-translation)).
+an exhaustive mapping, or mutually exclusive implementations.
 SwiftLint is a tool, not a package dependency.
 
 SwiftLint does not count `&&`, `||` and `?:`. It does not check computed
