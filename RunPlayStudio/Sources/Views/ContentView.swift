@@ -302,6 +302,7 @@ struct ContentView: View {
             operationStateOverlay
         }
         .focusedSceneValue(\.appWorkspaceActions, AppWorkspaceActions(
+            owner: ObjectIdentifier(appState),
             showPersonalHeatmap: { appState.navigation.showPersonalHeatmap() },
             showTrends: { appState.navigation.showTrends() },
             showPersonalRecords: { appState.navigation.showPersonalRecords() },
