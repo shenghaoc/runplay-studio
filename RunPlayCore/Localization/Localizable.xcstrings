@@ -4187,22 +4187,6 @@
         }
       }
     },
-    "Encrypted or unsupported GZIP flags" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已加密或不支持的 GZIP 标志"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已加密或不支援的 GZIP 旗標"
-          }
-        }
-      }
-    },
     "Entry checksum does not match" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5091,22 +5075,6 @@
         }
       }
     },
-    "GZIP CRC32 mismatch" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GZIP CRC32 校验值不匹配"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GZIP CRC32 檢查值不符"
-          }
-        }
-      }
-    },
     "GZIP data is corrupt or truncated" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5139,22 +5107,6 @@
         }
       }
     },
-    "GZIP header is truncated" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GZIP 头部已截断"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GZIP 標頭已截斷"
-          }
-        }
-      }
-    },
     "GZIP output exceeds size limit" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5167,38 +5119,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "GZIP 輸出超出大小限制"
-          }
-        }
-      }
-    },
-    "GZIP stream is truncated" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GZIP 数据流已截断"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GZIP 資料流已截斷"
-          }
-        }
-      }
-    },
-    "GZIP uncompressed size mismatch" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GZIP 未压缩大小不匹配"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GZIP 未壓縮大小不符"
           }
         }
       }
@@ -11290,22 +11210,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不支援的格式：.%@"
-          }
-        }
-      }
-    },
-    "Unsupported GZIP compression method" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支持的 GZIP 压缩方法"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支援的 GZIP 壓縮方式"
           }
         }
       }

@@ -45,7 +45,6 @@ import zlib
     }
 
     @Test func testInvalidMagic() {
-        // 18 bytes pass the minimum-length guard, so the magic check decides.
         let data = Data(repeating: 0x00, count: 18)
         let error = #expect(throws: (any Error).self) {
             try GZIPDecoder().decode(data)
@@ -61,7 +60,7 @@ import zlib
             try GZIPDecoder().decode(data)
         }
         if let error {
-            #expect((error as? GZIPDecoderError) == .truncatedHeader)
+            #expect((error as? GZIPDecoderError) == .corruptDeflateData)
         }
     }
 
@@ -74,7 +73,7 @@ import zlib
             try GZIPDecoder().decode(data)
         }
         if let error {
-            #expect((error as? GZIPDecoderError) == .unsupportedCompressionMethod)
+            #expect((error as? GZIPDecoderError) == .corruptDeflateData)
         }
     }
 
@@ -98,7 +97,7 @@ import zlib
             try GZIPDecoder().decode(compressed)
         }
         if let error {
-            #expect((error as? GZIPDecoderError) == .crcMismatch)
+            #expect((error as? GZIPDecoderError) == .corruptDeflateData)
         }
     }
 
@@ -138,7 +137,7 @@ import zlib
             try GZIPDecoder().decode(data)
         }
         if let error {
-            #expect((error as? GZIPDecoderError) == .truncatedData)
+            #expect((error as? GZIPDecoderError) == .corruptDeflateData)
         }
     }
 
@@ -149,7 +148,7 @@ import zlib
             try GZIPDecoder().decode(data)
         }
         if let error {
-            #expect((error as? GZIPDecoderError) == .crcMismatch)
+            #expect((error as? GZIPDecoderError) == .corruptDeflateData)
         }
     }
 

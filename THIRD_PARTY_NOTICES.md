@@ -11,7 +11,7 @@
 - **Upstream:** https://github.com/weichsel/ZIPFoundation
 - **License:** MIT (see the upstream repository's `LICENSE`).
 - **Purpose:** ZIP container read access for local Strava bulk-export and Apple
-  Health archive import, and CRC-32 for GZIP files, in `RunPlayCore` only.
+  Health archive import, in `RunPlayCore` only.
 - **Security review notes:**
   - CVE-2023-39138 (Zip Slip / path traversal) affected ZIPFoundation
     **below 0.9.18** during *extraction to disk*. The fix landed in 0.9.18,
