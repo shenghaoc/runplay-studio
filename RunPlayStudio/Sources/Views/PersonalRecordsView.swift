@@ -21,6 +21,7 @@ struct PersonalRecordsView: View {
             filterBar
             backfillBanner
             content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(AppDesign.panelBackground)
         .onAppear { viewModel.refreshPersonalRecords() }
@@ -157,28 +158,12 @@ struct PersonalRecordsView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .empty(let reason):
-            VStack(spacing: AppDesign.Spacing.medium) {
-                Spacer()
-                Image(systemName: "stopwatch")
-                    .font(.system(size: 42))
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                Text(emptyReasonText(reason))
-                    .font(AppDesign.Typography.sectionHeadline)
-                    .foregroundStyle(.secondary)
-                Spacer()
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ContentUnavailableView(emptyReasonText(reason), systemImage: "stopwatch")
         case .failed(let message):
-            VStack {
-                Spacer()
+            ContentUnavailableView {
+            } description: {
                 Text("Records could not be computed.\n\(message)")
-                    .font(AppDesign.Typography.compactLabel)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                Spacer()
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .ready:
             recordsTable
         }

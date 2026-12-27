@@ -515,32 +515,20 @@ struct ComparisonEmptyView: View {
     let onImport: @MainActor () -> Void
 
     var body: some View {
-        VStack(spacing: AppDesign.Spacing.xLarge) {
-            Image(systemName: "arrow.left.arrow.right")
-                .font(AppDesign.Typography.emptyStateIcon)
-                .foregroundStyle(.tertiary)
-
-            Text(title)
-                .font(AppDesign.Typography.heading3)
-
+        ContentUnavailableView {
+            Label(title, systemImage: "arrow.left.arrow.right")
+        } description: {
             Text(message)
-                .font(AppDesign.Typography.secondary)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-
-            if workoutCount < 2 {
-                Button(action: onImport) {
-                    Label("Import File", systemImage: "doc.badge.plus")
-                        .font(AppDesign.Typography.bodySemibold)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .help("Select a file to import and compare")
-                .accessibilityLabel("Import run")
-            } else if primaryName != nil {
+            if workoutCount >= 2, primaryName != nil {
                 Text("Use the \"Compare With\" picker above to select a second run.")
-                    .font(AppDesign.Typography.compactMetric)
-                    .foregroundStyle(.tertiary)
+            }
+        } actions: {
+            if workoutCount < 2 {
+                Button("Import File", systemImage: "doc.badge.plus", action: onImport)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .help("Select a file to import and compare")
+                    .accessibilityLabel("Import run")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

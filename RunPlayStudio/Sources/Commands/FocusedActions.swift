@@ -171,30 +171,6 @@ private struct ReplaySpaceKey: ViewModifier {
     }
 }
 
-private struct ReplayActionsKey: FocusedValueKey {
-    typealias Value = ReplayActions
-}
-
-private struct ElevationActionsKey: FocusedValueKey {
-    typealias Value = ElevationActions
-}
-
-private struct LibraryActionsKey: FocusedValueKey {
-    typealias Value = LibraryActions
-}
-
-private struct MapActionsKey: FocusedValueKey {
-    typealias Value = MapActions
-}
-
-private struct ExportActionsKey: FocusedValueKey {
-    typealias Value = ExportActions
-}
-
-private struct SheetPresentationActiveKey: FocusedValueKey {
-    typealias Value = Bool
-}
-
 /// Descendant presentation hosts publish whether they currently own a sheet or
 /// alert. `ContentView` folds the preference into the scene command gate so
 /// background shortcuts cannot mutate an obscured workspace.
@@ -216,36 +192,14 @@ extension View {
 }
 
 extension FocusedValues {
-    var elevationActions: ElevationActions? {
-        get { self[ElevationActionsKey.self] }
-        set { self[ElevationActionsKey.self] = newValue }
-    }
-
-    var replayActions: ReplayActions? {
-        get { self[ReplayActionsKey.self] }
-        set { self[ReplayActionsKey.self] = newValue }
-    }
-
-    var libraryActions: LibraryActions? {
-        get { self[LibraryActionsKey.self] }
-        set { self[LibraryActionsKey.self] = newValue }
-    }
-
-    var mapActions: MapActions? {
-        get { self[MapActionsKey.self] }
-        set { self[MapActionsKey.self] = newValue }
-    }
-
-    var exportActions: ExportActions? {
-        get { self[ExportActionsKey.self] }
-        set { self[ExportActionsKey.self] = newValue }
-    }
+    @Entry var elevationActions: ElevationActions?
+    @Entry var replayActions: ReplayActions?
+    @Entry var libraryActions: LibraryActions?
+    @Entry var mapActions: MapActions?
+    @Entry var exportActions: ExportActions?
 
     /// True while this window shows a sheet, alert or file panel. The menu
     /// commands are then disabled; sheets still use
     /// their own cancel and default keys.
-    var sheetPresentationActive: Bool? {
-        get { self[SheetPresentationActiveKey.self] }
-        set { self[SheetPresentationActiveKey.self] = newValue }
-    }
+    @Entry var sheetPresentationActive: Bool?
 }

@@ -46,10 +46,7 @@ struct WorkoutVideoExportSheet: View {
             document: viewModel.encodedVideoURL.map(ExportFileDocument.init(fileURL:)),
             contentType: .mpeg4Movie,
             defaultFilename: videoFilename
-        ) { result in
-            if case .failure(let error) = result, isUserFilePanelCancellation(error) { return }
-            viewModel.finishSaving(result)
-        }
+        ) { viewModel.finishSaving($0) }
     }
 
     private var header: some View {

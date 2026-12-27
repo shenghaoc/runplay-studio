@@ -191,10 +191,6 @@ enum AppDesign {
 
         /// Monospaced number caption — compact aligned digits.
         static let monoCaption = Font.caption.monospacedDigit()
-
-        /// Empty-state icon — decorative symbol in empty views.
-        /// A fixed 40pt, light weight.
-        static let emptyStateIcon = Font.system(size: 40, weight: .light)
     }
 
     // MARK: - Background Treatments

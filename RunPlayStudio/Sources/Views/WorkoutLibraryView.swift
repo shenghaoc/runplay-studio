@@ -89,6 +89,7 @@ struct WorkoutLibraryView: View {
             controls
             Divider()
             content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(AppDesign.workspaceBackground)
         .navigationTitle(navigationTitle)
@@ -442,39 +443,9 @@ struct WorkoutLibraryView: View {
 
             Divider()
 
-            Toggle(
-                "Has Heart Rate",
-                isOn: Binding(
-                    get: { viewModel.dataFilters.requiresHeartRate },
-                    set: { value in
-                        var filters = viewModel.dataFilters
-                        filters.requiresHeartRate = value
-                        viewModel.dataFilters = filters
-                    }
-                )
-            )
-            Toggle(
-                "Has Corrected Elevation",
-                isOn: Binding(
-                    get: { viewModel.dataFilters.requiresCorrectedElevation },
-                    set: { value in
-                        var filters = viewModel.dataFilters
-                        filters.requiresCorrectedElevation = value
-                        viewModel.dataFilters = filters
-                    }
-                )
-            )
-            Toggle(
-                "Has Recorded Laps",
-                isOn: Binding(
-                    get: { viewModel.dataFilters.requiresRecordedLaps },
-                    set: { value in
-                        var filters = viewModel.dataFilters
-                        filters.requiresRecordedLaps = value
-                        viewModel.dataFilters = filters
-                    }
-                )
-            )
+            Toggle("Has Heart Rate", isOn: $viewModel.dataFilters.requiresHeartRate)
+            Toggle("Has Corrected Elevation", isOn: $viewModel.dataFilters.requiresCorrectedElevation)
+            Toggle("Has Recorded Laps", isOn: $viewModel.dataFilters.requiresRecordedLaps)
 
             Divider()
             tagFilterMenu
@@ -681,38 +652,28 @@ struct WorkoutLibraryView: View {
         case .emptyFilters:
             emptyFiltersState
         case .failed(let message):
-            VStack(spacing: AppDesign.Spacing.medium) {
+            ContentUnavailableView {
                 Text("Could not update results")
-                    .font(.headline)
+            } description: {
                 Text(message)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+            } actions: {
                 Button("Retry") { viewModel.retryQuery() }
                     .help("Retry loading the library")
                     .accessibilityLabel("Retry loading the library")
                     .keyboardShortcut(.defaultAction)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding()
         case .ready:
             libraryTable
         }
     }
 
     private var emptyLibraryState: some View {
-        VStack(spacing: AppDesign.Spacing.medium) {
-            Image(systemName: "figure.run")
-                .font(.system(size: 40))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Text("No runs yet")
-                .font(.title3.weight(.semibold))
+        ContentUnavailableView {
+            Label("No runs yet", systemImage: "figure.run")
+        } description: {
             Text("Import a GPX, TCX, FIT, or JSON file, a Strava archive, or an Apple Health export.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            HStack {
+        } actions: {
+            VStack {
                 Button("Import File…") { appState.showImporter = true }
                     .keyboardShortcut("i", modifiers: .command)
                     .help("Import a GPX, TCX, FIT, or JSON workout file")
@@ -725,32 +686,26 @@ struct WorkoutLibraryView: View {
                     .accessibilityLabel("Import Apple Health Export")
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding()
     }
 
     private func emptySearchState(query: String) -> some View {
-        VStack(spacing: AppDesign.Spacing.medium) {
+        ContentUnavailableView {
             Text("No runs match “\(query)”")
-                .font(.title3.weight(.semibold))
+        } actions: {
             Button("Clear Search") { viewModel.clearSearch() }
                 .help("Clear search query")
                 .accessibilityLabel("Clear search query")
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding()
     }
 
     private var emptyFiltersState: some View {
-        VStack(spacing: AppDesign.Spacing.medium) {
+        ContentUnavailableView {
             Text("No runs match the selected filters.")
-                .font(.title3.weight(.semibold))
+        } actions: {
             Button("Clear Filters") { viewModel.clearFilters() }
                 .help("Clear all active filters")
                 .accessibilityLabel("Clear all active filters")
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding()
     }
 
     /// One run's open, favourite, details, tags and delete actions, or tag

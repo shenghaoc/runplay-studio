@@ -37,9 +37,3 @@ struct ExportFileDocument: FileDocument {
         }
     }
 }
-
-/// True when the user dismissed a file importer or exporter panel.
-func isUserFilePanelCancellation(_ error: Error) -> Bool {
-    let nsError = error as NSError
-    return nsError.domain == NSCocoaErrorDomain && nsError.code == NSUserCancelledError
-}

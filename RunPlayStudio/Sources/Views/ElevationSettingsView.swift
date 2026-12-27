@@ -29,7 +29,6 @@ struct ElevationSettingsView: View {
             case .success(let url):
                 folderMessage = elevation.chooseDEMTileFolder(at: url)
             case .failure(let error):
-                guard !isUserFilePanelCancellation(error) else { return }
                 folderMessage = error.localizedDescription
             }
         }

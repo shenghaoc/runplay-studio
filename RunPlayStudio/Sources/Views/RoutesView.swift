@@ -10,7 +10,7 @@ import SwiftUI
 /// context-menu actions; the detail also has a Rename button.
 struct RoutesView: View {
     var appState: AppState
-    var viewModel: RouteGroupsViewModel
+    @Bindable var viewModel: RouteGroupsViewModel
 
     @State private var renamingGroup: RouteGroupRow?
 
@@ -85,29 +85,18 @@ struct RoutesView: View {
     // MARK: - Empty state
 
     private var emptyState: some View {
-        VStack(spacing: AppDesign.Spacing.xLarge) {
-            Image(systemName: "point.topleft.down.curvedto.point.bottomright.up")
-                .font(.system(size: 42))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Text("No routes yet")
-                .font(AppDesign.Typography.sectionHeadline)
-            Text("Import runs first; routes group runs that follow substantially the same path.")
-                .font(AppDesign.Typography.metricLabel)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
+        ContentUnavailableView(
+            "No routes yet",
+            systemImage: "point.topleft.down.curvedto.point.bottomright.up",
+            description: Text("Import runs first; routes group runs that follow substantially the same path.")
+        )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(AppDesign.Spacing.xxLarge)
     }
 
     // MARK: - Route list
 
     private var routeList: some View {
-        List(viewModel.rows, selection: Binding(
-            get: { viewModel.selectedGroupID },
-            set: { viewModel.selectedGroupID = $0 }
-        )) { row in
+        List(viewModel.rows, selection: $viewModel.selectedGroupID) { row in
             RouteGroupListRow(row: row)
                 .tag(row.id)
                 .contextMenu {
