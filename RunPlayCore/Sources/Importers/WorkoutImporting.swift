@@ -53,22 +53,13 @@ extension WorkoutImporting {
         }
         defer { try? handle.close() }
 
-        let chunkSize = 1 << 20
-        var data = Data()
-        data.reserveCapacity(min(limit + 1, chunkSize))
-
-        while data.count <= limit {
-            let remaining = limit + 1 - data.count
-            let chunk: Data?
-            do {
-                chunk = try handle.read(upToCount: min(remaining, chunkSize))
-            } catch {
-                throw WorkoutImportError.parsingError(
-                    coreLocalized("This file could not be read: \(error.localizedDescription)")
-                )
-            }
-            guard let chunk, !chunk.isEmpty else { break }
-            data.append(chunk)
+        let data: Data
+        do {
+            data = try handle.read(upToCount: limit + 1) ?? Data()
+        } catch {
+            throw WorkoutImportError.parsingError(
+                coreLocalized("This file could not be read: \(error.localizedDescription)")
+            )
         }
 
         guard data.count <= limit else {

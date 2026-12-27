@@ -609,40 +609,25 @@ public actor AppleHealthArchiveService {
         return name.caseInsensitiveCompare("HealthData") == .orderedSame
     }
 
-    /// The first element name in an XML head, skipping declaration, comment and
-    /// doctype prologue.
-    static func firstElementName(in data: Data) -> String? {
-        var searchStart = data.startIndex
-        while searchStart < data.endIndex {
-            guard let open = data[searchStart...].firstIndex(of: UInt8(ascii: "<")) else {
-                return nil
-            }
-            var cursor = data.index(after: open)
-            guard cursor < data.endIndex else { return nil }
+    /// The first element name in an XML head.
+    private static func firstElementName(in data: Data) -> String? {
+        /// Stops the parser at the first element.
+        final class RootElementReader: NSObject, XMLParserDelegate {
+            var name: String?
 
-            if data[cursor] == UInt8(ascii: "?") || data[cursor] == UInt8(ascii: "!") {
-                // `<?xml …?>`, `<!-- … -->`, `<!DOCTYPE …>`: skip to the next `>`.
-                guard let close = data[cursor...].firstIndex(of: UInt8(ascii: ">")) else {
-                    return nil
-                }
-                searchStart = data.index(after: close)
-                continue
+            func parser(
+                _ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?,
+                qualifiedName: String?, attributes: [String: String]
+            ) {
+                name = elementName
+                parser.abortParsing()
             }
-
-            var nameBytes: [UInt8] = []
-            while cursor < data.endIndex {
-                let byte = data[cursor]
-                let isTerminator = byte == UInt8(ascii: ">")
-                    || byte == UInt8(ascii: "/")
-                    || byte == 0x20 || byte == 0x09 || byte == 0x0A || byte == 0x0D
-                if isTerminator { break }
-                nameBytes.append(byte)
-                cursor = data.index(after: cursor)
-            }
-            let name = String(decoding: nameBytes, as: UTF8.self)
-            return name.isEmpty ? nil : name
         }
-        return nil
+        let reader = RootElementReader()
+        let parser = XMLParser(data: data)
+        unsafe parser.delegate = reader
+        parser.parse()
+        return reader.name
     }
 
     // MARK: - Extraction

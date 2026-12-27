@@ -206,17 +206,17 @@ public enum AppleHealthWorkoutCandidateBuilder {
     /// Call this after `isRouteFileMissing` is set, because `hasRoute` needs it.
     ///
     /// An export is untrusted and can hold tens of thousands of runs that all
-    /// overlap, so no pair is compared. Each run costs a few lookups in a
-    /// `WindowIndex`. The count is returned so a test can show that.
-    @discardableResult
+    /// overlap, so no pair is compared. Each run costs a few lookups in an
+    /// `OccupiedTime`.
     static func flagDuplicates(
         in candidates: inout [AppleHealthWorkoutCandidate],
         existingLibraryRuns: [AppleHealthLibraryRunWindow]
-    ) -> Int {
+    ) {
         let windows = candidates.map {
             AppleHealthLibraryRunWindow(startSeconds: $0.window.startSeconds, endSeconds: $0.window.endSeconds)
         }
-        var stored = WindowIndex(starts: existingLibraryRuns.map(\.startSeconds))
+        let firstSecond = (windows + existingLibraryRuns).map(\.startSeconds).min() ?? 0
+        var stored = OccupiedTime(firstSecond: firstSecond)
         for run in existingLibraryRuns { stored.insert(run) }
         for (index, window) in windows.enumerated() {
             if stored.contains(window) {
@@ -234,7 +234,7 @@ public enum AppleHealthWorkoutCandidateBuilder {
             let rhsLength = windows[$1].endSeconds - windows[$1].startSeconds
             return lhsLength == rhsLength ? $0 < $1 : lhsLength > rhsLength
         }
-        var kept = WindowIndex(starts: bestFirst.map { windows[$0].startSeconds })
+        var kept = OccupiedTime(firstSecond: firstSecond)
         for index in bestFirst {
             if kept.contains(windows[index]) || kept.overlaps(windows[index]) {
                 candidates[index].status = .possibleDuplicate
@@ -242,7 +242,6 @@ public enum AppleHealthWorkoutCandidateBuilder {
                 kept.insert(windows[index])
             }
         }
-        return stored.reads + kept.reads
     }
 
     /// Windows that can be asked whether another window overlaps one of them.
@@ -252,56 +251,31 @@ public enum AppleHealthWorkoutCandidateBuilder {
     /// overlapping. The export records back-to-back workouts that share a
     /// boundary second, and counting that as a duplicate would flag ordinary
     /// consecutive runs.
-    private struct WindowIndex {
-        /// Every start that can be inserted, ascending.
-        private let starts: [Int64]
-        /// A Fenwick tree over `starts`: the latest inserted end of any prefix.
-        private var latestEnds: [Int64]
+    private struct OccupiedTime {
+        /// `IndexSet` holds no negative numbers, so times are counted from here.
+        let firstSecond: Int64
         private var windows: Set<AppleHealthLibraryRunWindow> = []
-        private(set) var reads = 0
+        private var halfSeconds = IndexSet()
 
-        init(starts: [Int64]) {
-            self.starts = starts.sorted()
-            latestEnds = Array(repeating: .min, count: starts.count + 1)
-        }
+        init(firstSecond: Int64) { self.firstSecond = firstSecond }
 
         func contains(_ window: AppleHealthLibraryRunWindow) -> Bool { windows.contains(window) }
 
+        func overlaps(_ window: AppleHealthLibraryRunWindow) -> Bool {
+            halfSeconds.intersects(integersIn: interior(of: window))
+        }
+
         mutating func insert(_ window: AppleHealthLibraryRunWindow) {
             windows.insert(window)
-            var node = startCount(before: window.startSeconds) + 1
-            while node < latestEnds.count {
-                reads += 1
-                latestEnds[node] = max(latestEnds[node], window.endSeconds)
-                node += node & -node
-            }
+            halfSeconds.insert(integersIn: interior(of: window))
         }
 
-        /// One of the windows that start before `window` ends overlaps it when
-        /// the latest end among them comes after `window` starts.
-        mutating func overlaps(_ window: AppleHealthLibraryRunWindow) -> Bool {
-            var node = startCount(before: window.endSeconds)
-            while node > 0 {
-                reads += 1
-                if latestEnds[node] > window.startSeconds { return true }
-                node -= node & -node
-            }
-            return false
-        }
-
-        private mutating func startCount(before seconds: Int64) -> Int {
-            var low = 0
-            var high = starts.count
-            while low < high {
-                let mid = low + (high - low) / 2
-                reads += 1
-                if starts[mid] < seconds {
-                    low = mid + 1
-                } else {
-                    high = mid
-                }
-            }
-            return low
+        /// The half-seconds strictly between the start and the end, so windows
+        /// that touch share none. A window without a length is its one instant.
+        private func interior(of window: AppleHealthLibraryRunWindow) -> Range<Int> {
+            let start = Int(window.startSeconds - firstSecond) * 2
+            let end = Int(window.endSeconds - firstSecond) * 2
+            return end > start ? start + 1..<end : start..<start + 1
         }
     }
 

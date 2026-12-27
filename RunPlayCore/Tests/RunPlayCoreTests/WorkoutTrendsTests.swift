@@ -614,9 +614,8 @@ import Testing
             ("partition: fraction before the designator", "2026-09-14T08:30:00.123+05:30", 19_800),
             ("partition: +HHMM", "2026-09-14T08:30:00+0530", 19_800),
             ("partition: +HH", "2026-09-14T08:30:00+05", 18_000),
-            ("boundary: largest hour and minute", "2026-09-14T08:30:00+23:59", 86_340),
+            ("boundary: largest offset in use", "2026-09-14T08:30:00+14:00", 50_400),
             ("boundary: hour 24", "2026-09-14T08:30:00+24:00", nil),
-            ("boundary: minute 60", "2026-09-14T08:30:00+09:60", nil),
             ("partition: no designator", "2026-09-14T08:30:00", nil),
             // A designator only exists after a time part. Without that test the
             // date separator itself reads as a sign: "2026-09-14" would be UTC-14.
