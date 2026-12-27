@@ -13,12 +13,11 @@ nonisolated extension SwiftDataWorkoutLibraryStore {
         try context.save()
     }
 
-    /// Replace the personal records in a run's row with bytes that do not
-    /// decode.
+    /// Replace the summary in a run's row with bytes that do not decode.
     func damageSummary(of id: UUID) throws {
         let context = try makeContext()
         let row = try #require(try context.fetch(FetchDescriptor<RunRecord>(predicate: #Predicate { $0.workoutID == id })).first)
-        row.personalRecords = Data("{".utf8)
+        row.summaryData = Data("{".utf8)
         try context.save()
     }
 

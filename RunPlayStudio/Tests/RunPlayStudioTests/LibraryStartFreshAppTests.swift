@@ -7,13 +7,17 @@ import Testing
 @Suite final class LibraryStartFreshAppTests {
     private let root: URL
     private let library: URL
+    private let storeFile: URL
     private let garbage = Data(repeating: 0x5A, count: 8_192)
 
     init() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("LibraryStartFreshAppTests-\(UUID())")
         library = root.appendingPathComponent("library")
-        try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
-        try garbage.write(to: library.appendingPathComponent("Library.store"))
+        storeFile = library.appendingPathComponent("Library/Library.store")
+        try FileManager.default.createDirectory(
+            at: storeFile.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        try garbage.write(to: storeFile)
     }
 
     deinit {
@@ -38,8 +42,8 @@ import Testing
         appState.closeErrorAlert()
 
         #expect(appState.libraryLoadFailed)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: library.path) == ["Library.store"])
-        #expect(try Data(contentsOf: library.appendingPathComponent("Library.store")) == garbage)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: library.path) == ["Library"])
+        #expect(try Data(contentsOf: storeFile) == garbage)
         // The next launch asks again.
         #expect(await startedAppState().errors.first?.oldLibraryFolder == folder)
     }
@@ -87,7 +91,7 @@ import Testing
         #expect(appState.errors.first?.oldLibraryFolder == nil)
         #expect(appState.libraryLoadFailed)
         #expect(appState.operationState == .idle)
-        #expect(try Data(contentsOf: library.appendingPathComponent("Library.store")) == garbage)
+        #expect(try Data(contentsOf: storeFile) == garbage)
     }
 
     /// The library can be read again when the user presses the button.
@@ -96,7 +100,7 @@ import Testing
         let folder = try #require(appState.errors.first?.oldLibraryFolder)
         let runs = [RunWorkout(source: .gpx), RunWorkout(source: .gpx)]
         await appState.restoreSelectedWorkoutFromStorage(runs[1].id.uuidString)
-        try FileManager.default.removeItem(at: library.appendingPathComponent("Library.store"))
+        try FileManager.default.removeItem(at: storeFile)
         try SwiftDataWorkoutLibraryStore(rootURL: library)
             .save(WorkoutLibraryState(workoutIDs: runs.map(\.id), selectedWorkoutID: runs[0].id), writing: runs)
         appState.closeErrorAlert()

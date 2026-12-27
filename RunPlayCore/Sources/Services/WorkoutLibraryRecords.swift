@@ -18,65 +18,32 @@ final class LibraryRecord {
     init() {}
 }
 
-/// One listed run: the values of its `WorkoutSummary`, its place in the
-/// library and its favourite marker. The route is in `RunPayload`.
+/// One listed run: its `WorkoutSummary`, its place in the library and its
+/// favourite marker. The route is in `RunPayload`.
 @Model
 final class RunRecord {
     @Attribute(.unique) var workoutID: UUID
     /// Sort key of the library order. Positions rise but may have gaps.
     var position: Int
     var isFavorite: Bool = false
+    /// `WorkoutSummary` as JSON.
+    var summaryData: Data
 
-    var name: String?
-    var notes: String?
-    var activityType: String = ""
-    var startDate: Date?
-    var endDate: Date?
-    var deviceName: String?
-    var recordedUTCOffsetSeconds: Int?
-    var source: String = ""
-
-    var totalDistanceMeters: Double = 0
-    var totalElapsedSeconds: Double = 0
-    var totalActiveSeconds: Double = 0
-    var totalMovingSeconds: Double = 0
-    var averagePaceSecondsPerKilometer: Double = 0
-    var elapsedPaceSecondsPerKilometer: Double = 0
-    var movingPaceSecondsPerKilometer: Double = 0
-    var averageSpeedMetersPerSecond: Double = 0
-    var elapsedAverageSpeedMetersPerSecond: Double = 0
-    var movingAverageSpeedMetersPerSecond: Double = 0
-    var elevationGainMeters: Double = 0
-    var elevationLossMeters: Double = 0
-    var rawElevationGainMeters: Double?
-    var rawElevationLossMeters: Double?
-    var averageHeartRateBPM: Double?
-    var maxHeartRateBPM: Double?
-    var caloriesEstimate: Double?
-    var averagePowerWatts: Double?
-    var maxPowerWatts: Double?
-    var best20MinutePowerWatts: Double?
-    var averageGroundContactTimeMilliseconds: Double?
-    var averageVerticalOscillationMillimeters: Double?
-    var averageVerticalRatioPercent: Double?
-    var averageStanceTimeBalancePercent: Double?
-    var averageStepLengthMeters: Double?
-    var distanceProvenance: String = ""
-
-    var hasRecordedLaps: Bool = false
-    var pointCount: Int = 0
-    var firstPointID: UUID?
-    var lastPointID: UUID?
-    var firstPointTimestamp: Date?
-
-    /// JSON of the structured parts of the summary.
-    var personalRecords: Data?
-    var importProvenance: Data?
-    var demElevationCorrection: Data?
-
-    init(workoutID: UUID, position: Int) {
-        self.workoutID = workoutID
+    init(_ summary: WorkoutSummary, position: Int) throws {
+        workoutID = summary.id
         self.position = position
+        summaryData = try JSONEncoder().encode(summary)
+    }
+
+    /// `nil` when the stored summary cannot be decoded or is of another run.
+    func summary(decoder: JSONDecoder) -> WorkoutSummary? {
+        guard let summary = try? decoder.decode(WorkoutSummary.self, from: summaryData),
+              summary.id == workoutID else { return nil }
+        return summary
+    }
+
+    func setSummary(_ summary: WorkoutSummary) throws {
+        summaryData = try JSONEncoder().encode(summary)
     }
 }
 
@@ -220,134 +187,5 @@ final class RouteGroupAssignmentRecord {
     func setValue(_ assignment: WorkoutRouteGroupAssignment) {
         groupID = assignment.groupID
         removedByUser = assignment.removedByUser
-    }
-}
-
-// MARK: - Run summary
-
-extension RunRecord {
-    /// Take over every value of `summary`; `workoutID` stays.
-    func update(from summary: WorkoutSummary) throws {
-        updateMetadata(from: summary.metadata)
-        updateTotals(from: summary.summary)
-        source = summary.source.rawValue
-        hasRecordedLaps = summary.hasRecordedLaps
-        pointCount = summary.pointCount
-        firstPointID = summary.firstPointID
-        lastPointID = summary.lastPointID
-        firstPointTimestamp = summary.firstPointTimestamp
-        let encoder = JSONEncoder()
-        personalRecords = try summary.personalRecords.map { try encoder.encode($0) }
-        importProvenance = try summary.importProvenance.map { try encoder.encode($0) }
-        demElevationCorrection = try summary.demElevationCorrection.map { try encoder.encode($0) }
-    }
-
-    private func updateMetadata(from metadata: WorkoutMetadata) {
-        name = metadata.name
-        notes = metadata.notes
-        activityType = metadata.activityType
-        startDate = metadata.startDate
-        endDate = metadata.endDate
-        deviceName = metadata.deviceName
-        recordedUTCOffsetSeconds = metadata.recordedUTCOffsetSeconds
-    }
-
-    private func updateTotals(from totals: RunSummary) {
-        totalDistanceMeters = totals.totalDistanceMeters
-        totalElapsedSeconds = totals.totalElapsedSeconds
-        totalActiveSeconds = totals.totalActiveSeconds
-        totalMovingSeconds = totals.totalMovingSeconds
-        movingPaceSecondsPerKilometer = totals.movingPaceSecondsPerKilometer
-        movingAverageSpeedMetersPerSecond = totals.movingAverageSpeedMetersPerSecond
-        averagePaceSecondsPerKilometer = totals.averagePaceSecondsPerKilometer
-        elapsedPaceSecondsPerKilometer = totals.elapsedPaceSecondsPerKilometer
-        averageSpeedMetersPerSecond = totals.averageSpeedMetersPerSecond
-        elapsedAverageSpeedMetersPerSecond = totals.elapsedAverageSpeedMetersPerSecond
-        elevationGainMeters = totals.elevationGainMeters
-        elevationLossMeters = totals.elevationLossMeters
-        averageHeartRateBPM = totals.averageHeartRateBPM
-        maxHeartRateBPM = totals.maxHeartRateBPM
-        caloriesEstimate = totals.caloriesEstimate
-        averagePowerWatts = totals.averagePowerWatts
-        maxPowerWatts = totals.maxPowerWatts
-        best20MinutePowerWatts = totals.best20MinutePowerWatts
-        averageGroundContactTimeMilliseconds = totals.averageGroundContactTimeMilliseconds
-        averageVerticalOscillationMillimeters = totals.averageVerticalOscillationMillimeters
-        averageVerticalRatioPercent = totals.averageVerticalRatioPercent
-        averageStanceTimeBalancePercent = totals.averageStanceTimeBalancePercent
-        averageStepLengthMeters = totals.averageStepLengthMeters
-        rawElevationGainMeters = totals.rawElevationGainMeters
-        rawElevationLossMeters = totals.rawElevationLossMeters
-        distanceProvenance = totals.distanceProvenance.rawValue
-    }
-
-    /// The run's summary. A structured value that cannot be decoded is left
-    /// out and reported, so one damaged row does not hide the library.
-    func summary() -> (summary: WorkoutSummary, isDamaged: Bool) {
-        var isDamaged = false
-        func decoded<Value: Decodable>(_ type: Value.Type, _ data: Data?) -> Value? {
-            guard let data else { return nil }
-            let value = try? JSONDecoder().decode(type, from: data)
-            if value == nil { isDamaged = true }
-            return value
-        }
-        let summary = WorkoutSummary(
-            id: workoutID,
-            metadata: metadata,
-            source: WorkoutSource(rawValue: source) ?? .unknown,
-            summary: totals,
-            personalRecords: decoded(WorkoutPersonalRecords.self, personalRecords),
-            importProvenance: decoded(WorkoutImportProvenance.self, importProvenance),
-            demElevationCorrection: decoded(DEMElevationCorrection.self, demElevationCorrection),
-            hasRecordedLaps: hasRecordedLaps,
-            pointCount: pointCount,
-            firstPointID: firstPointID,
-            lastPointID: lastPointID,
-            firstPointTimestamp: firstPointTimestamp
-        )
-        return (summary, isDamaged)
-    }
-
-    private var metadata: WorkoutMetadata {
-        WorkoutMetadata(
-            name: name,
-            notes: notes,
-            activityType: activityType,
-            startDate: startDate,
-            endDate: endDate,
-            deviceName: deviceName,
-            recordedUTCOffsetSeconds: recordedUTCOffsetSeconds
-        )
-    }
-
-    private var totals: RunSummary {
-        RunSummary(
-            totalDistanceMeters: totalDistanceMeters,
-            totalElapsedSeconds: totalElapsedSeconds,
-            totalActiveSeconds: totalActiveSeconds,
-            totalMovingSeconds: totalMovingSeconds,
-            movingPaceSecondsPerKilometer: movingPaceSecondsPerKilometer,
-            movingAverageSpeedMetersPerSecond: movingAverageSpeedMetersPerSecond,
-            averagePaceSecondsPerKilometer: averagePaceSecondsPerKilometer,
-            elapsedPaceSecondsPerKilometer: elapsedPaceSecondsPerKilometer,
-            averageSpeedMetersPerSecond: averageSpeedMetersPerSecond,
-            elapsedAverageSpeedMetersPerSecond: elapsedAverageSpeedMetersPerSecond,
-            elevationGainMeters: elevationGainMeters,
-            elevationLossMeters: elevationLossMeters,
-            averageHeartRateBPM: averageHeartRateBPM,
-            maxHeartRateBPM: maxHeartRateBPM,
-            caloriesEstimate: caloriesEstimate,
-            averagePowerWatts: averagePowerWatts,
-            maxPowerWatts: maxPowerWatts,
-            best20MinutePowerWatts: best20MinutePowerWatts,
-            averageGroundContactTimeMilliseconds: averageGroundContactTimeMilliseconds,
-            averageVerticalOscillationMillimeters: averageVerticalOscillationMillimeters,
-            averageVerticalRatioPercent: averageVerticalRatioPercent,
-            averageStanceTimeBalancePercent: averageStanceTimeBalancePercent,
-            averageStepLengthMeters: averageStepLengthMeters,
-            rawElevationGainMeters: rawElevationGainMeters,
-            rawElevationLossMeters: rawElevationLossMeters,
-            distanceProvenance: SummaryDistanceProvenance(rawValue: distanceProvenance) ?? .gpsDerived
-        )
     }
 }

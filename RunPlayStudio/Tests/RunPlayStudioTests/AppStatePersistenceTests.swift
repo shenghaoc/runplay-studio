@@ -330,8 +330,9 @@ import Testing
     // MARK: - Unreadable library falls back to demos
 
     @Test func testUnreadableLibraryShowsDemosAndIsLeftAlone() async throws {
-        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-        let url = tempDir.appendingPathComponent("Library.store")
+        let folder = tempDir.appendingPathComponent("Library")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent("Library.store")
         let garbage = Data(repeating: 0x5A, count: 8_192)
         try garbage.write(to: url)
 

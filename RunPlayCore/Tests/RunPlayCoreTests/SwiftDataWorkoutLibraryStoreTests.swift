@@ -155,18 +155,20 @@ import Testing
         #expect(try store.loadWorkout(id: staged.id) == staged)
     }
 
-    @Test func testDamagedSummaryDetailIsLeftOutAndReported() throws {
-        var workout = makeWorkout()
-        workout.personalRecords = WorkoutPersonalRecords(windows: [])
+    /// A summary is damaged when it is no JSON, or when it is of another run.
+    @Test(arguments: [false, true])
+    func testARunWithADamagedSummaryIsListedAndReported(ofAnotherRun: Bool) throws {
+        let workout = makeWorkout()
         try save(workout)
         let context = try store.makeContext()
-        try #require(try context.fetch(FetchDescriptor<RunRecord>()).first).personalRecords = Data("{".utf8)
+        try #require(try context.fetch(FetchDescriptor<RunRecord>()).first).summaryData = ofAnotherRun
+            ? JSONEncoder().encode(WorkoutSummary(makeWorkout(name: "Other")))
+            : Data("{".utf8)
         try context.save()
 
         let library = try #require(try reopened().loadLibrary())
         #expect(library.damagedRunIDs == [workout.id])
-        #expect(library.summaries.first?.metadata == workout.metadata)
-        #expect(library.summaries.first?.personalRecords == nil)
+        #expect(library.summaries.map(\.id) == [workout.id])
         #expect(try reopened().loadWorkout(id: workout.id) == workout)
     }
 
@@ -268,10 +270,11 @@ import Testing
     /// Files of `.externalStorage` values, which SwiftData keeps beside the
     /// store. The folder is found, not named, because its name is not ours.
     private func externalFiles() -> [String] {
-        let all = FileManager.default.subpaths(atPath: tempDir.path) ?? []
+        let folder = tempDir.appendingPathComponent("Library")
+        let all = FileManager.default.subpaths(atPath: folder.path) ?? []
         return all.filter { path in
             var isDirectory: ObjCBool = false
-            let url = tempDir.appendingPathComponent(path)
+            let url = folder.appendingPathComponent(path)
             _ = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
             return !isDirectory.boolValue && path.contains("/")
         }

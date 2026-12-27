@@ -62,9 +62,10 @@ import Testing
         _ = try JSONWorkoutImporter().importWorkout(from: file)
 
         let library = root.appendingPathComponent("library", isDirectory: true)
-        try FileManager.default.createDirectory(at: library, withIntermediateDirectories: true)
+        let folder = library.appendingPathComponent("Library")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         // The store cannot open a file that is not a database.
-        try Data(repeating: 0x5A, count: 8_192).write(to: library.appendingPathComponent("Library.store"))
+        try Data(repeating: 0x5A, count: 8_192).write(to: folder.appendingPathComponent("Library.store"))
         let app = makeAppState(at: library)
         await expectFailure(in: app, importing: file, prefix: "Imported but could not save to your library.")
     }
