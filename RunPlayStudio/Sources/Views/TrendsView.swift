@@ -90,7 +90,7 @@ struct TrendsView: View {
             VStack(alignment: .leading, spacing: AppDesign.Spacing.xSmall) {
                 Text("Trends")
                     .font(AppDesign.Typography.heading2)
-                Text("Totals use active time; pauses never contribute. Missing heart-rate or elevation shows as a gap, not zero.")
+                Text("Totals use active time, and a gap means missing heart-rate or elevation data.")
                     .font(AppDesign.Typography.compactLabel)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -404,7 +404,7 @@ struct TrendsView: View {
     }
 
     private var notes: some View {
-        Text("Runs count entirely in the period they start in, on their recorded local date. “Last N months” always starts on a whole period. Ascent uses corrected elevation when available, otherwise the raw source ascent.")
+        Text("A run counts in the period it starts in, and ascent uses corrected elevation when available.")
             .font(AppDesign.Typography.compactLabel)
             .foregroundStyle(.tertiary)
             .fixedSize(horizontal: false, vertical: true)

@@ -68,9 +68,9 @@ enum AppDesign {
     // MARK: - Semantic Helpers
 
     /// Green for a negative delta (less time, a faster pace) and red for a positive
-    /// one. Secondary for no delta, or one smaller than `threshold`.
-    static func deltaColor(_ delta: Double?, threshold: Double = 0.5) -> Color {
-        guard let d = delta, d.isFinite, abs(d) >= threshold else { return .secondary }
+    /// one. Secondary for no delta, or one under 5 seconds.
+    static func deltaColor(_ delta: Double?) -> Color {
+        guard let d = delta, d.isFinite, abs(d) >= 5 else { return .secondary }
         return d < 0 ? energeticGreen : alertRed
     }
 
@@ -221,7 +221,7 @@ extension Color {
 
 // MARK: - Shared Metric Components
 
-/// Unified metric display — shows a label, value, and optional icon with a semantic color.
+/// Unified metric display — shows a label, value, and optional icon. Only the icon has the semantic color.
 ///
 /// Supports two layout modes:
 /// - `.centered` (default) — used in compact badge contexts like the live metrics panel.
@@ -247,7 +247,6 @@ struct MetricDisplay: View {
 
             Text(value)
                 .font(AppDesign.Typography.metricValue.monospacedDigit())
-                .foregroundStyle(color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
 

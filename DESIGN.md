@@ -76,14 +76,14 @@ This system rejects the Strava/Garmin aesthetic: no dark/black-heavy schemes, no
 - Flat tonal depth via native backgrounds and light tints of a semantic color
 - System-native typography (SF Pro) — no custom fonts
 - Monospaced digits on all metric values for precise comparison
-- Vibrant but controlled palette — one small, fixed set of semantic colors
+- Vibrant but controlled palette — one small, fixed set of semantic colors, on icons, lines and markers rather than on numbers
 
 ## 2. Colors
 
 The palette is vibrant and semantic. Each color tells something about the data it represents. No color appears only for decoration.
 
 ### Primary
-- **Run Blue** (#0A84FF): The primary brand color. It marks the primary route polyline, key interactive elements, distance metrics, and primary action buttons. It is the dominant accent of the system.
+- **Run Blue** (#0A84FF): The primary brand color. It marks the primary route polyline, key interactive elements, distance icons and charts, and primary action buttons. It is the dominant accent of the system.
 
 ### Secondary
 - **Comparison Orange** (#FF9F0A): The comparison/secondary accent. It marks comparison route overlays, speed metrics, split indicators, pauses, and chart drag indicators. It is visually distinct from blue and stays warm and energetic.
@@ -101,6 +101,8 @@ The palette is vibrant and semantic. Each color tells something about the data i
 ### Named Rules
 **The Semantic-Only Rule.** Every color in the palette maps to a specific data type or UI role. Never introduce a new color without defining its semantic purpose. Decorative accent colors are prohibited.
 
+**The Neutral-Number Rule.** Metric numbers use `.primary` in the run header, the live metrics panel, the split tables and the Compare tables. The color sits on the icon, chart line, route or marker beside them. In Compare, a blue or an orange dot in the column header names the run. The words faster and slower tell better from worse, and the icon beside a split's delta repeats it in green or red.
+
 **The One-Accent-Per-Screen Rule.** Primary blue dominates. Secondary orange appears only for its listed uses. Tertiary colors appear only when their semantic data type is present. No rainbow dashboards.
 
 ## 3. Typography
@@ -115,7 +117,7 @@ The palette is vibrant and semantic. Each color tells something about the data i
 - **Hero Metric** (.largeTitle, rounded, bold): The largest value of a view.
 - **Large Metric** (.title3, rounded, semibold): The run header's values. The export card also uses the rounded design, at its own fixed sizes.
 - **Section Headline** (.headline, semibold): Panel titles, section headers. Secondary color.
-- **Metric Value** (.callout, semibold, monospaced): Data values in badges, cards, and tables. Colored by semantic metric type.
+- **Metric Value** (.callout, semibold, monospaced): Data values in badges, cards, and tables. Primary color.
 - **Metric Label** (.caption, medium): Labels beside or beneath metric values. Tertiary color.
 - **Compact Metric** (`caption`, medium): Tight-space values in comparison badges and sidebar rows.
 - **Compact Label** (`caption2`, medium): The smallest text tier — sidebar metadata, pill labels, chart axis labels.
@@ -139,10 +141,12 @@ All surfaces are flat at rest. No component has a shadow. This keeps the interfa
 - **Shape:** Rounded rect, 8pt radius (system default for `.borderedProminent`).
 
 ### Metric Display
-The core data atom: label + value + optional icon, colored by semantic metric type.
+The core data atom: label + value + optional icon. Only the icon has the semantic color.
 - A vertical stack, icon above value above label, in compact contexts such as the live metrics panel.
 - Value text always uses `.monospacedDigit()` for precise comparison.
-- Labels always use tertiary foreground style.
+- Labels always use tertiary foreground style, in the case of the text: no `.textCase(.uppercase)`.
+- No small heading above a title that repeats where the user is ("WORKOUT", "COMPARE").
+- A page has at most one sentence of explanation under its title.
 
 ### Cards / Panels
 - **Corner Style:** 12pt radius for panels, 8pt for cards, 6pt for badges and tags.
@@ -234,7 +238,7 @@ shows no error alert.
 ### Do:
 - **Do** use Run Blue (#0A84FF) only for the uses listed in [Colors](#2-colors). Its rarity on screen gives it meaning.
 - **Do** use monospaced digits on all metric values so numbers align for scannable comparison.
-- **Do** use semantic metric colors consistently: distance=blue, pace=sky, speed=orange, elevation=green, heart rate=red, cadence=purple, power=yellow.
+- **Do** use semantic metric colors consistently on icons, charts and routes: distance=blue, pace=sky, speed=orange, elevation=green, heart rate=red, cadence=purple, power=yellow.
 - **Do** keep single-workout route metric palettes sequential and relative to the workout. Never imply personalised HR zones. Comparison stays blue/orange, and heatmap density colors stay separate.
 - **Do** use native adaptive surfaces and restrained semantic tints for separation — never decorative shadows.
 - **Do** keep the map as the dominant visual element. Metrics support the map, not the reverse.
