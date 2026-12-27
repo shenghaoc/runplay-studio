@@ -17,18 +17,18 @@ import Testing
         numberOfLaps: UInt16? = nil
     ) -> FITSessionMessage {
         var message = FITSessionMessage()
-        message.startTime = start ?? UInt32.max
-        message.timestamp = end ?? UInt32.max
-        message.totalElapsedTime = elapsedSeconds.map { $0 * 1_000 } ?? UInt32.max
+        message.startTime = start
+        message.timestamp = end
+        message.totalElapsedTime = elapsedSeconds.map { $0 * 1_000 }
         message.sport = sport?.rawValue
-        message.firstLapIndex = firstLapIndex ?? UInt16.max
-        message.numberOfLaps = numberOfLaps ?? UInt16.max
+        message.firstLapIndex = firstLapIndex
+        message.numberOfLaps = numberOfLaps
         return message
     }
 
     private func record(_ timestamp: UInt32?) -> FITRecordMessage {
         var message = FITRecordMessage()
-        message.timestamp = timestamp ?? UInt32.max
+        message.timestamp = timestamp
         return message
     }
 
@@ -38,9 +38,9 @@ import Testing
         end: UInt32?
     ) -> FITLapMessage {
         var message = FITLapMessage()
-        message.messageIndex = messageIndex ?? UInt16.max
-        message.startTime = start ?? UInt32.max
-        message.timestamp = end ?? UInt32.max
+        message.messageIndex = messageIndex
+        message.startTime = start
+        message.timestamp = end
         return message
     }
 
@@ -221,7 +221,6 @@ import Testing
         pauseInFirst.eventType = 1
 
         var untimestamped = FITEventMessage()
-        untimestamped.timestamp = UInt32.max
         untimestamped.event = 0
         untimestamped.eventType = 0
 

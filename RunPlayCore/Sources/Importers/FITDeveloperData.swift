@@ -15,16 +15,11 @@ public struct FITFieldDescriptionMessage: Sendable, Equatable {
     /// `FITBaseType`.
     public var baseTypeID: UInt8?              // field 2
     public var fieldName: String?              // field 3
-    public var array: UInt8?                   // field 4
-    public var components: String?             // field 5
     public var scale: UInt8?                   // field 6
     public var offset: Int8?                   // field 7
     public var units: String?                  // field 8
-    public var bits: String?                   // field 9
     public var accumulate: String?             // field 10
     public var baseUnitID: UInt16?             // field 13, fit_base_unit enum
-    public var nativeMesgNum: UInt16?          // field 14
-    public var nativeFieldNum: UInt8?          // field 15
 
     public init() {}
 
@@ -55,8 +50,8 @@ public struct FITFieldDescriptionMessage: Sendable, Equatable {
     /// device populated it; otherwise the `fit_base_unit_id` is resolved
     /// through the official `fit_base_unit` enum, verified against the
     /// Garmin Swift SDK's generated `Profile/Types/FitBaseUnit.swift`
-    /// (Profile 21.214.0): `other = 0`, `kilogram = 1`, `pound = 2`,
-    /// `invalid = 0xFFFF`. `other` carries no unit information, so it
+    /// (Profile 21.214.0): `other = 0`, `kilogram = 1`, `pound = 2`.
+    /// `other` carries no unit information, so it
     /// resolves to nil rather than a placeholder string; an id outside the
     /// enum is retained raw so a future profile addition stays visible
     /// instead of being silently dropped.
@@ -64,7 +59,7 @@ public struct FITFieldDescriptionMessage: Sendable, Equatable {
         if let units, !units.isEmpty {
             return units
         }
-        guard let baseUnitID, baseUnitID != FITParser.invalidUint16 else { return nil }
+        guard let baseUnitID else { return nil }
         switch baseUnitID {
         case 0: return nil          // fit_base_unit "other": no unit named
         case 1: return "kg"

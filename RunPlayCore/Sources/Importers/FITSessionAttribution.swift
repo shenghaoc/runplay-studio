@@ -107,12 +107,11 @@ enum FITSessionAttribution {
     /// Returning nil keeps imports fail-safe rather than merging records that
     /// cannot be attributed to one session.
     static func resolveStart(of session: FITSessionMessage) -> UInt32? {
-        if let startTime = FITParser.timestampIfValid(session.startTime) {
+        if let startTime = session.startTime {
             return startTime
         }
-        guard let endTime = FITParser.timestampIfValid(session.timestamp),
-              let totalElapsedMilliseconds = session.totalElapsedTime,
-              totalElapsedMilliseconds != FITParser.invalidUint32
+        guard let endTime = session.timestamp,
+              let totalElapsedMilliseconds = session.totalElapsedTime
         else {
             return nil
         }
@@ -136,8 +135,8 @@ enum FITSessionAttribution {
     /// elapsed time. Returning nil when neither is usable keeps imports
     /// fail-safe rather than inventing a window.
     static func resolveDeclaredEnd(of session: FITSessionMessage) -> UInt32? {
-        let declared = FITParser.timestampIfValid(session.timestamp)
-        guard let start = FITParser.timestampIfValid(session.startTime) else {
+        let declared = session.timestamp
+        guard let start = session.startTime else {
             // With no start to compare against, the declared end is all there
             // is; `prepare` validates ordering.
             return declared
@@ -145,11 +144,7 @@ enum FITSessionAttribution {
         if let declared, declared > start {
             return declared
         }
-        guard let totalElapsedMilliseconds = session.totalElapsedTime,
-              totalElapsedMilliseconds != FITParser.invalidUint32
-        else {
-            return declared
-        }
+        guard let totalElapsedMilliseconds = session.totalElapsedTime else { return declared }
         let elapsedSeconds = totalElapsedMilliseconds / 1_000
         guard elapsedSeconds > 0 else { return declared }
         let (derivedEnd, overflowed) = start.addingReportingOverflow(elapsedSeconds)
@@ -491,11 +486,11 @@ enum FITSessionAttribution {
     // MARK: - Typed helpers
 
     public static func recordTimestamps(_ records: [FITRecordMessage]) -> [UInt32?] {
-        records.map { FITParser.timestampIfValid($0.timestamp) }
+        records.map { $0.timestamp }
     }
 
     public static func eventTimestamps(_ events: [FITEventMessage]) -> [UInt32?] {
-        events.map { FITParser.timestampIfValid($0.timestamp) }
+        events.map { $0.timestamp }
     }
 
     static func recordTimestampsCheckingCancellation(
@@ -510,7 +505,7 @@ enum FITSessionAttribution {
             if index.isMultiple(of: stride), isCancelled() {
                 throw CancellationError()
             }
-            timestamps.append(FITParser.timestampIfValid(record.timestamp))
+            timestamps.append(record.timestamp)
         }
         return timestamps
     }
@@ -527,7 +522,7 @@ enum FITSessionAttribution {
             if index.isMultiple(of: stride), isCancelled() {
                 throw CancellationError()
             }
-            timestamps.append(FITParser.timestampIfValid(event.timestamp))
+            timestamps.append(event.timestamp)
         }
         return timestamps
     }
@@ -581,9 +576,7 @@ enum FITSessionAttribution {
         var lapsByOrdinal: [Int: [Int]] = [:]
         for (arrayIndex, lap) in laps.enumerated() {
             if arrayIndex.isMultiple(of: stride), isCancelled() { return nil }
-            guard let rawIndex = lap.messageIndex, rawIndex != FITParser.invalidUint16 else {
-                continue
-            }
+            guard let rawIndex = lap.messageIndex else { continue }
             lapsByOrdinal[Int(rawIndex & 0x0FFF), default: []].append(arrayIndex)
         }
         return lapsByOrdinal
@@ -643,8 +636,8 @@ enum FITSessionAttribution {
         for (index, lap) in laps.enumerated() {
             if index.isMultiple(of: stride), isCancelled() { return nil }
             lapTimestampValues.append(
-                FITParser.timestampIfValid(lap.startTime)
-                    ?? FITParser.timestampIfValid(lap.timestamp)
+                lap.startTime
+                    ?? lap.timestamp
             )
         }
         return lapTimestampValues
@@ -710,9 +703,7 @@ enum FITSessionAttribution {
     static func lapsByOrdinalMap(_ laps: [FITLapMessage]) -> [Int: [Int]] {
         var lapsByOrdinal: [Int: [Int]] = [:]
         for (arrayIndex, lap) in laps.enumerated() {
-            guard let rawIndex = lap.messageIndex, rawIndex != FITParser.invalidUint16 else {
-                continue
-            }
+            guard let rawIndex = lap.messageIndex else { continue }
             lapsByOrdinal[Int(rawIndex & 0x0FFF), default: []].append(arrayIndex)
         }
         return lapsByOrdinal
@@ -727,11 +718,7 @@ enum FITSessionAttribution {
         session: FITSessionMessage,
         lapsByOrdinal: [Int: [Int]]
     ) -> [Int]? {
-        guard let firstLapIndex = session.firstLapIndex,
-              firstLapIndex != FITParser.invalidUint16,
-              let numberOfLaps = session.numberOfLaps,
-              numberOfLaps != FITParser.invalidUint16
-        else {
+        guard let firstLapIndex = session.firstLapIndex, let numberOfLaps = session.numberOfLaps else {
             return nil
         }
         let lowerBound = Int(firstLapIndex & 0x0FFF)

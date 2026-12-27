@@ -9,9 +9,6 @@ enum FITError: Error, LocalizedError, Sendable {
     case invalidDataType
     case unexpectedEndOfFile
     case missingDefinition(UInt8)
-    case noRecordMessages
-    case noGPSCoordinates
-    case invalidCoordinates
     case corruptedData(String)
     case crcMismatch
     case unsupportedCompressedTimestamp
@@ -24,9 +21,6 @@ enum FITError: Error, LocalizedError, Sendable {
         case .invalidDataType: return coreLocalized("Invalid FIT data type (expected '.FIT')")
         case .unexpectedEndOfFile: return coreLocalized("Unexpected end of FIT file")
         case .missingDefinition(let t): return coreLocalized("Missing definition for message type \(t)")
-        case .noRecordMessages: return coreLocalized("No record messages found in FIT file")
-        case .noGPSCoordinates: return coreLocalized("No GPS coordinates found in FIT file")
-        case .invalidCoordinates: return coreLocalized("Invalid coordinates in FIT file")
         case .corruptedData(let d): return coreLocalized("Corrupted FIT data: \(d)")
         case .crcMismatch: return coreLocalized("FIT file appears to be corrupted. Try re-exporting it from your device.")
         case .unsupportedCompressedTimestamp: return coreLocalized("Compressed timestamp headers are not supported for this definition")
@@ -50,12 +44,6 @@ public struct FITParser {
     /// ".FIT" — period first — not "FIT " with a trailing space.
     static let fitDataType: [UInt8] = [0x2E, 0x46, 0x49, 0x54] // ".FIT"
     static let fitEpoch: TimeInterval = 631065600 // 1989-12-31 00:00:00 UTC
-
-    // Invalid values of the FIT base types the importer reads.
-    static let invalidCoordinate: Int32 = 0x7FFFFFFF
-    static let invalidUint16: UInt16 = 0xFFFF
-    static let invalidUint32: UInt32 = 0xFFFFFFFF
-    static let invalidUint8: UInt8 = 0xFF
 
     // Resource limits
     /// Derived from the shared product limit so no format restates the value.
@@ -187,14 +175,6 @@ public struct FITParser {
 
 extension FITParser {
 
-    /// Return a FIT timestamp only when it is not the profile's invalid-value
-    /// sentinel. Keeping this conversion central prevents raw optional values
-    /// from being mistaken for real dates during session association.
-    static func timestampIfValid(_ timestamp: UInt32?) -> UInt32? {
-        guard let timestamp, timestamp != invalidUint32 else { return nil }
-        return timestamp
-    }
-
     /// Convert semicircle coordinates to degrees.
     public static func semicirclesToDegrees(_ semicircles: Int32) -> Double {
         Double(semicircles) * (180.0 / pow(2.0, 31))
@@ -253,8 +233,8 @@ extension FITParser {
     //     C++    src/fit_profile.cpp:1113
     //     Swift  RecordMesg.swift:1192
     //
-    // (Field 40, stance_time_percent, has no RoutePoint home and is decoded
-    // no further than the raw record field.) The getters' documented units —
+    // (Field 40, stance_time_percent, has no RoutePoint home and is not
+    // read.) The getters' documented units —
     // `fit_record_mesg.hpp:943-947` mm, `:1009-1013` ms, `:2053-2057`
     // percent, `:2086-2090` percent, `:2119-2123` mm — and the Objective-C
     // bindings (`FITRecordMesg.h:121-132, 253-264`, all `FITFloat32`)

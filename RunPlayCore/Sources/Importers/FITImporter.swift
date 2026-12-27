@@ -243,69 +243,31 @@ public struct FITImporter: WorkoutImporting {
     }
 
     private func reportedMetrics(from lap: FITLapMessage) -> RecordedLapReportedMetrics? {
-        let avgSpeed: Double?
-        if let enhanced = lap.enhancedAverageSpeed, enhanced != FITParser.invalidUint32 {
-            avgSpeed = FITParser.enhancedSpeedToMPS(enhanced)
-        } else if let legacy = lap.averageSpeed, legacy != FITParser.invalidUint16 {
-            avgSpeed = Double(legacy) / 1000
-        } else {
-            avgSpeed = nil
-        }
-
-        let maxSpeed: Double?
-        if let enhanced = lap.enhancedMaximumSpeed, enhanced != FITParser.invalidUint32 {
-            maxSpeed = FITParser.enhancedSpeedToMPS(enhanced)
-        } else if let legacy = lap.maximumSpeed, legacy != FITParser.invalidUint16 {
-            maxSpeed = Double(legacy) / 1000
-        } else {
-            maxSpeed = nil
-        }
+        // Enhanced speed first, then legacy; both scale 1000.
+        let avgSpeed = lap.enhancedAverageSpeed.map(FITParser.enhancedSpeedToMPS)
+            ?? lap.averageSpeed.map(FITParser.scaledSpeedToMPS)
+        let maxSpeed = lap.enhancedMaximumSpeed.map(FITParser.enhancedSpeedToMPS)
+            ?? lap.maximumSpeed.map(FITParser.scaledSpeedToMPS)
 
         let metrics = RecordedLapReportedMetrics(
             elapsedSeconds: decodedSeconds(lap.totalElapsedTime),
             timerSeconds: decodedSeconds(lap.totalTimerTime),
-            distanceMeters: decodedDistance(lap.totalDistance),
-            ascentMeters: decodedAscent(lap.totalAscent),
-            descentMeters: decodedAscent(lap.totalDescent),
-            averageHeartRateBPM: decodedHR(lap.averageHeartRate),
-            maximumHeartRateBPM: decodedHR(lap.maximumHeartRate),
-            averageCadence: decodedCadence(lap.averageCadence),
+            distanceMeters: lap.totalDistance.map(FITParser.scaledDistanceToMeters),
+            ascentMeters: lap.totalAscent.map(Double.init),
+            descentMeters: lap.totalDescent.map(Double.init),
+            averageHeartRateBPM: lap.averageHeartRate.map(Double.init),
+            maximumHeartRateBPM: lap.maximumHeartRate.map(Double.init),
+            averageCadence: lap.averageCadence.map(Double.init),
             averageSpeedMetersPerSecond: avgSpeed,
             maximumSpeedMetersPerSecond: maxSpeed,
-            calories: decodedCalories(lap.totalCalories),
+            calories: lap.totalCalories.map(Double.init),
             rawTriggerValue: lap.lapTrigger.map { String($0) }
         )
         return metrics.isEmpty ? nil : metrics
     }
 
     private func fitDate(_ fitTimestamp: UInt32?) -> Date? {
-        guard let fitTimestamp = FITParser.timestampIfValid(fitTimestamp) else { return nil }
-        return FITParser.timestampToDate(fitTimestamp)
-    }
-
-    private func decodedDistance(_ scaled: UInt32?) -> Double? {
-        guard let scaled, scaled != FITParser.invalidUint32 else { return nil }
-        return FITParser.scaledDistanceToMeters(scaled)
-    }
-
-    private func decodedAscent(_ value: UInt16?) -> Double? {
-        guard let value, value != FITParser.invalidUint16 else { return nil }
-        return Double(value)
-    }
-
-    private func decodedHR(_ value: UInt8?) -> Double? {
-        guard let value, value != FITParser.invalidUint8 else { return nil }
-        return Double(value)
-    }
-
-    private func decodedCadence(_ value: UInt8?) -> Double? {
-        guard let value, value != FITParser.invalidUint8 else { return nil }
-        return Double(value)
-    }
-
-    private func decodedCalories(_ value: UInt16?) -> Double? {
-        guard let value, value != FITParser.invalidUint16 else { return nil }
-        return Double(value)
+        fitTimestamp.map(FITParser.timestampToDate)
     }
 
     /// FIT session totals are validation signals only. Route timestamps and
@@ -337,8 +299,7 @@ public struct FITImporter: WorkoutImporting {
     }
 
     private func decodedSeconds(_ milliseconds: UInt32?) -> Double? {
-        guard let milliseconds, milliseconds != FITParser.invalidUint32 else { return nil }
-        return Double(milliseconds) / 1000
+        milliseconds.map { Double($0) / 1000 }
     }
 
     private func differsMaterially(_ source: Double, from route: Double) -> Bool {
@@ -378,17 +339,10 @@ public struct FITImporter: WorkoutImporting {
         )
     }
 
-    /// Build device name from device info messages.
+    /// The first device's product name. A name is never invented from the
+    /// numeric manufacturer and product codes.
     private func buildDeviceName(from deviceInfo: [FITDeviceInfoMessage]) -> String? {
-        guard let device = deviceInfo.first else { return nil }
-
-        // Use product name if available
-        if let productName = device.productName, !productName.isEmpty {
-            return productName
-        }
-
-        // Don't invent a name from numeric manufacturer and product codes.
-        guard device.manufacturer != nil else { return nil }
-        return nil
+        guard let productName = deviceInfo.first?.productName, !productName.isEmpty else { return nil }
+        return productName
     }
 }

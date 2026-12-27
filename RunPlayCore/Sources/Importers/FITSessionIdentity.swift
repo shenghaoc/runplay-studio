@@ -42,12 +42,12 @@ public enum FITSessionIdentity {
             version,
             containerSHA256.lowercased(),
             String(sourceIndex),
-            component(FITParser.timestampIfValid(session.startTime)),
-            component(FITParser.timestampIfValid(session.timestamp)),
+            component(session.startTime),
+            component(session.timestamp),
             component(session.sport),
             component(session.subSport),
-            component(session.firstLapIndex.flatMap { $0 == FITParser.invalidUint16 ? nil : $0 }),
-            component(session.numberOfLaps.flatMap { $0 == FITParser.invalidUint16 ? nil : $0 })
+            component(session.firstLapIndex),
+            component(session.numberOfLaps)
         ]
         let tuple = components.joined(separator: separator)
         return "\(version):\(digest.sha256Hex(ofUTF8: tuple))"

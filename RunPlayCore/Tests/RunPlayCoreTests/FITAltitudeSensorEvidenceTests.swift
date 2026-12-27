@@ -10,9 +10,9 @@ import Testing
 
     @Test func testLocalBarometerIsBarometricEvidence() {
         let messages = [
-            deviceInfo(index: 0, type: nil, source: 5),
-            deviceInfo(index: 1, type: 4, source: 5),
-            deviceInfo(index: 2, type: 0, source: 5),
+            deviceInfo(type: nil, source: 5),
+            deviceInfo(type: 4, source: 5),
+            deviceInfo(type: 0, source: 5),
         ]
         #expect(FITAltitudeSensorEvidence.recordedAltitudeSensor(in: messages) == .barometric)
     }
@@ -27,7 +27,7 @@ import Testing
     // (5) is one partition: the cases are its two boundaries.
     @Test(arguments: FITAltitudeSensorEvidenceTests.nonLocalSources)
     func testDeviceTypeFourIsNotEvidenceWithoutALocalSource(label: String, source: UInt8?) {
-        let messages = [deviceInfo(index: 1, type: 4, source: source)]
+        let messages = [deviceInfo(type: 4, source: source)]
         #expect(
             FITAltitudeSensorEvidence.recordedAltitudeSensor(in: messages) == .unknown,
             Comment(rawValue: label)
@@ -37,8 +37,8 @@ import Testing
     @Test func testFilesWithoutABarometerRecordAreUnknown() {
         #expect(FITAltitudeSensorEvidence.recordedAltitudeSensor(in: []) == .unknown)
         let gpsAndHeartRate = [
-            deviceInfo(index: 2, type: 0, source: 5),
-            deviceInfo(index: 4, type: 10, source: 5),
+            deviceInfo(type: 0, source: 5),
+            deviceInfo(type: 10, source: 5),
         ]
         #expect(FITAltitudeSensorEvidence.recordedAltitudeSensor(in: gpsAndHeartRate) == .unknown)
     }
@@ -53,9 +53,8 @@ import Testing
 
     // MARK: - Helpers
 
-    private func deviceInfo(index: UInt8, type: UInt8?, source: UInt8?) -> FITDeviceInfoMessage {
+    private func deviceInfo(type: UInt8?, source: UInt8?) -> FITDeviceInfoMessage {
         var message = FITDeviceInfoMessage()
-        message.deviceIndex = index
         message.deviceType = type
         message.sourceType = source
         return message

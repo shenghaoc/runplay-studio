@@ -119,7 +119,7 @@ struct FITDecoder {
         let events = index.events(for: sessionIndex)
         let segments = buildSegments(events: events, records: records)
         let usesTimerSegmentation = events.contains {
-            $0.timerEventType != nil && FITParser.timestampIfValid($0.timestamp) != nil
+            $0.timerEventType != nil && $0.timestamp != nil
         }
 
         return try decodeRecordsToRoutePoints(
@@ -140,15 +140,6 @@ struct FITDecoder {
         case .legacyFallback:
             return nil
         }
-    }
-
-    /// A one-byte record value as a number, or nil when it is absent or the
-    /// FIT invalid sentinel.
-    private static func validUInt8Value(_ value: UInt8?) -> Double? {
-        if let value, value != FITParser.invalidUint8 {
-            return Double(value)
-        }
-        return nil
     }
 
     // MARK: - Session Selection
@@ -219,13 +210,8 @@ struct FITDecoder {
     private static func sessionIndicesWithRecordGPS(in decodedFile: FITDecodedFile) -> Set<Int> {
         let gpsTimestamps = decodedFile.records
             .compactMap { record -> UInt32? in
-                guard let lat = record.positionLat, let lon = record.positionLong else { return nil }
-                guard lat != FITParser.invalidCoordinate,
-                      lon != FITParser.invalidCoordinate
-                else {
-                    return nil
-                }
-                return FITParser.timestampIfValid(record.timestamp)
+                guard record.positionLat != nil, record.positionLong != nil else { return nil }
+                return record.timestamp
             }
             .sorted()
 
@@ -253,12 +239,7 @@ struct FITDecoder {
 
     /// Whether the session records valid start coordinates.
     private static func hasValidStartCoordinates(_ session: FITSessionMessage) -> Bool {
-        if let lat = session.startPositionLat,
-           let lon = session.startPositionLong {
-            return lat != FITParser.invalidCoordinate
-                && lon != FITParser.invalidCoordinate
-        }
-        return false
+        session.startPositionLat != nil && session.startPositionLong != nil
     }
 
     /// First timestamp at or after `lowerBound` in a sorted array.
@@ -347,9 +328,7 @@ struct FITDecoder {
                         startIndex: startIdx,
                         endIndex: endIdx
                     ))
-                    lastClosedBoundaryRecordTimestamp = FITParser.timestampIfValid(
-                        records[endIdx].timestamp
-                    )
+                    lastClosedBoundaryRecordTimestamp = records[endIdx].timestamp
                     lastClosedBoundaryRecordIndex = endIdx
                 }
                 segmentStartIndex = nil
@@ -378,7 +357,7 @@ struct FITDecoder {
         events.compactMap { event
             -> (eventType: FITTimerEventType, timestamp: UInt32)? in
             guard let eventType = event.timerEventType,
-                  let timestamp = FITParser.timestampIfValid(event.timestamp)
+                  let timestamp = event.timestamp
             else {
                 return nil
             }
@@ -393,7 +372,7 @@ struct FITDecoder {
         cursor: inout Int
     ) -> Int? {
         while cursor < records.endIndex {
-            guard let recordTimestamp = FITParser.timestampIfValid(records[cursor].timestamp) else {
+            guard let recordTimestamp = records[cursor].timestamp else {
                 cursor += 1
                 continue
             }
@@ -413,12 +392,12 @@ struct FITDecoder {
         cursor = max(cursor, startIndex)
         var result: Int?
         if startIndex < cursor,
-           let startTimestamp = FITParser.timestampIfValid(records[startIndex].timestamp),
+           let startTimestamp = records[startIndex].timestamp,
            startTimestamp <= timestamp {
             result = startIndex
         }
         while cursor < records.endIndex {
-            guard let recordTimestamp = FITParser.timestampIfValid(records[cursor].timestamp) else {
+            guard let recordTimestamp = records[cursor].timestamp else {
                 cursor += 1
                 continue
             }
@@ -451,13 +430,7 @@ struct FITDecoder {
         }
 
         let resolvedTimestamps = RouteTimestampResolver.resolve(
-            validRecords.map { entry in
-                let record = entry.record
-                guard let timestamp = FITParser.timestampIfValid(record.timestamp) else {
-                    return nil
-                }
-                return FITParser.timestampToDate(timestamp)
-            }
+            validRecords.map { $0.record.timestamp.map(FITParser.timestampToDate) }
         )
         guard let resolvedTimestamps, let startDate = resolvedTimestamps.first else {
             return FITDecodedRouteResult(
@@ -484,8 +457,9 @@ struct FITDecoder {
 
         for (index, entry) in validRecords.enumerated() {
             let record = entry.record
-            let lat = FITParser.semicirclesToDegrees(record.positionLat ?? FITParser.invalidCoordinate)
-            let lon = FITParser.semicirclesToDegrees(record.positionLong ?? FITParser.invalidCoordinate)
+            guard let rawLat = record.positionLat, let rawLon = record.positionLong else { continue }
+            let lat = FITParser.semicirclesToDegrees(rawLat)
+            let lon = FITParser.semicirclesToDegrees(rawLon)
             guard GeoDistance.isValidCoordinate(lat: lat, lon: lon) else {
                 invalidCoordinatePointCount += 1
                 continue
@@ -494,8 +468,8 @@ struct FITDecoder {
             let altitude = decodeAltitude(record: record)
             let speed = decodeSpeed(record: record)
 
-            let heartRate = validUInt8Value(record.heartRate)
-            let cadence = validUInt8Value(record.cadence)
+            let heartRate = record.heartRate.map(Double.init)
+            let cadence = record.cadence.map(Double.init)
 
             let developerValues = developerResolution.pointValues[index]
             if developerValues.powerWatts != nil {
@@ -507,7 +481,8 @@ struct FITDecoder {
             // A recognized developer power field wins over the native record
             // field; the native field fills power only when no developer
             // field supplied one for this point.
-            let nativePower = decodeNativePower(record: record)
+            // Native record power (field 7), scale 1.
+            let nativePower = record.power.map(Double.init)
             let powerWatts = developerValues.powerWatts ?? nativePower
             if developerValues.powerWatts == nil, nativePower != nil {
                 nativeRecordPowerPointCount += 1
@@ -536,9 +511,7 @@ struct FITDecoder {
             }
 
             let timestamp = resolvedTimestamps[index]
-            let distance = record.distance.flatMap { value -> Double? in
-                value == FITParser.invalidUint32 ? nil : FITParser.scaledDistanceToMeters(value)
-            } ?? .nan
+            let distance = record.distance.map(FITParser.scaledDistanceToMeters) ?? .nan
 
             let point = RoutePoint(
                 timestamp: timestamp,
@@ -601,11 +574,7 @@ struct FITDecoder {
         var segmentCursor = segments.startIndex
 
         for (index, record) in records.enumerated() {
-            guard let lat = record.positionLat, let lon = record.positionLong else {
-                invalidCoordinatePointCount += 1
-                continue
-            }
-            guard lat != FITParser.invalidCoordinate && lon != FITParser.invalidCoordinate else {
+            guard record.positionLat != nil, record.positionLong != nil else {
                 invalidCoordinatePointCount += 1
                 continue
             }
@@ -681,42 +650,20 @@ struct FITDecoder {
 
     /// Decode altitude from a record, preferring enhanced over legacy.
     private static func decodeAltitude(record: FITRecordMessage) -> Double? {
-        // Enhanced altitude (UInt32, scale 5, offset 500)
-        if let enhanced = record.enhancedAltitude,
-           enhanced != FITParser.invalidUint32 {
-            return FITParser.enhancedAltitudeToMeters(enhanced)
-        }
-        // Legacy altitude (UInt16, scale 5, offset 500)
-        if let alt = record.altitude,
-           alt != FITParser.invalidUint16 {
-            return FITParser.scaledAltitudeToMeters(alt)
-        }
-        return nil
+        // Enhanced altitude (UInt32) then legacy (UInt16); both scale 5, offset 500.
+        record.enhancedAltitude.map(FITParser.enhancedAltitudeToMeters)
+            ?? record.altitude.map(FITParser.scaledAltitudeToMeters)
     }
 
     /// Decode speed from a record, preferring enhanced over legacy.
     private static func decodeSpeed(record: FITRecordMessage) -> Double? {
-        // Enhanced speed (UInt32, scale 1000)
-        if let enhanced = record.enhancedSpeed,
-           enhanced != FITParser.invalidUint32 {
-            return FITParser.enhancedSpeedToMPS(enhanced)
-        }
-        // Legacy speed (UInt16, scale 1000)
-        if let speed = record.speed,
-           speed != FITParser.invalidUint16 {
-            return FITParser.scaledSpeedToMPS(speed)
-        }
-        return nil
-    }
-
-    /// Native record power (field 7), scale 1, invalid sentinel 0xFFFF.
-    private static func decodeNativePower(record: FITRecordMessage) -> Double? {
-        guard let power = record.power, power != FITParser.invalidUint16 else { return nil }
-        return Double(power)
+        // Enhanced speed (UInt32) then legacy (UInt16); both scale 1000.
+        record.enhancedSpeed.map(FITParser.enhancedSpeedToMPS)
+            ?? record.speed.map(FITParser.scaledSpeedToMPS)
     }
 
     /// Native running-dynamics values decoded from one record. All fields
-    /// are `uint16` with sentinel `0xFFFF`; scales and units are pinned by
+    /// are `uint16`; scales and units are pinned by
     /// the comments on the `FITParser.native*` conversion helpers.
     private struct FITNativeDynamicsValues {
         var groundContactTimeMilliseconds: Double?
@@ -743,26 +690,13 @@ struct FITDecoder {
     }
 
     private static func decodeNativeDynamics(record: FITRecordMessage) -> FITNativeDynamicsValues {
-        var values = FITNativeDynamicsValues()
-        if let stanceTime = record.stanceTime, stanceTime != FITParser.invalidUint16 {
-            values.groundContactTimeMilliseconds =
-                FITParser.nativeStanceTimeToMilliseconds(stanceTime)
-        }
-        if let oscillation = record.verticalOscillation,
-           oscillation != FITParser.invalidUint16 {
-            values.verticalOscillationMillimeters =
-                FITParser.nativeVerticalOscillationToMillimeters(oscillation)
-        }
-        if let ratio = record.verticalRatio, ratio != FITParser.invalidUint16 {
-            values.verticalRatioPercent = FITParser.nativeVerticalRatioToPercent(ratio)
-        }
-        if let balance = record.stanceTimeBalance, balance != FITParser.invalidUint16 {
-            values.stanceTimeBalancePercent =
-                FITParser.nativeStanceTimeBalanceToPercent(balance)
-        }
-        if let stepLength = record.stepLength, stepLength != FITParser.invalidUint16 {
-            values.stepLengthMeters = FITParser.nativeStepLengthToMeters(stepLength)
-        }
-        return values
+        FITNativeDynamicsValues(
+            groundContactTimeMilliseconds: record.stanceTime.map(FITParser.nativeStanceTimeToMilliseconds),
+            verticalOscillationMillimeters: record.verticalOscillation
+                .map(FITParser.nativeVerticalOscillationToMillimeters),
+            verticalRatioPercent: record.verticalRatio.map(FITParser.nativeVerticalRatioToPercent),
+            stanceTimeBalancePercent: record.stanceTimeBalance.map(FITParser.nativeStanceTimeBalanceToPercent),
+            stepLengthMeters: record.stepLength.map(FITParser.nativeStepLengthToMeters)
+        )
     }
 }

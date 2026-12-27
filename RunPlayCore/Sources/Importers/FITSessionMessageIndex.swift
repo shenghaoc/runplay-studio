@@ -64,9 +64,9 @@ public struct FITSessionMessageIndex: Sendable {
             let start = FITSessionAttribution.resolveStart(of: session)
             let end = FITSessionAttribution.resolveDeclaredEnd(of: session)
 
-            func withinSession(_ rawTimestamp: UInt32?) -> Bool {
+            func withinSession(_ timestamp: UInt32?) -> Bool {
                 guard let start else { return true }
-                guard let timestamp = FITParser.timestampIfValid(rawTimestamp) else { return false }
+                guard let timestamp else { return false }
                 if timestamp < start { return false }
                 if let end, timestamp > end { return false }
                 return true
@@ -213,24 +213,10 @@ public struct FITSessionMessageIndex: Sendable {
         return lapBuckets[sessionIndex].count
     }
 
-    /// Records attributed to no session: no usable timestamp, a timestamp outside
-    /// every session, or one inside a session with no reliable range or with a
-    /// material overlap. Multi-session mode only; reported as a warning.
-    public func unattributedRecordCount() -> Int {
-        guard mode == .multiSession else { return 0 }
-        let attributed = recordBuckets.reduce(0) { $0 + $1.count }
-        return decodedFile.records.count - attributed
-    }
-
     // MARK: - Private
 
     private static func hasUsableCoordinates(_ record: FITRecordMessage) -> Bool {
         guard let latitude = record.positionLat, let longitude = record.positionLong else {
-            return false
-        }
-        guard latitude != FITParser.invalidCoordinate,
-              longitude != FITParser.invalidCoordinate
-        else {
             return false
         }
         return GeoDistance.isValidCoordinate(

@@ -40,12 +40,7 @@ public actor FITSessionImportService {
         // Zero or one session message keeps the single-workout path.
         // A legacy sessionless FIT file must never open a review sheet.
         guard decodedFile.sessions.count > 1 else {
-            return FITSessionScanResult(
-                routing: .direct,
-                fileName: fileName,
-                containerSHA256: containerSHA256,
-                totalSessionMessageCount: decodedFile.sessions.count
-            )
+            return FITSessionScanResult(routing: .direct, containerSHA256: containerSHA256)
         }
 
         guard decodedFile.sessions.count <= policy.maxScannedSessions else {
@@ -192,7 +187,6 @@ public actor FITSessionImportService {
         var candidates: [FITSessionDescriptor] = []
         candidates.reserveCapacity(sessions.count)
         var seenIDs = Set<String>()
-        var warnings: [String] = []
 
         for sourceIndex in sessions.indices {
             if sourceIndex % policy.cancellationCheckStride == 0 {
@@ -215,9 +209,7 @@ public actor FITSessionImportService {
             let isUniqueWithinFile = seenIDs.insert(providerActivityID).inserted
 
             let startDate = range.map { FITParser.timestampToDate($0.start) }
-                ?? FITParser.timestampIfValid(session.startTime).map(FITParser.timestampToDate)
-            let endDate = range.map { FITParser.timestampToDate($0.end) }
-                ?? FITParser.timestampIfValid(session.timestamp).map(FITParser.timestampToDate)
+                ?? session.startTime.map(FITParser.timestampToDate)
 
             let classified = FITSessionCandidateClassifier.classify(
                 sport: classification,
@@ -235,20 +227,12 @@ public actor FITSessionImportService {
             candidates.append(FITSessionDescriptor(
                 sourceIndex: sourceIndex,
                 startDate: startDate,
-                endDate: endDate,
                 sport: classification,
                 sportDescription: FITSportPolicy.displayName(sport: session.sport),
-                subSportDescription: FITSportPolicy.subSportDescription(subSport: session.subSport),
-                elapsedSeconds: scaledSeconds(session.totalElapsedTime),
-                timerSeconds: scaledSeconds(session.totalTimerTime),
-                reportedDistanceMeters: session.totalDistance.flatMap {
-                    $0 == FITParser.invalidUint32 ? nil : FITParser.scaledDistanceToMeters($0)
-                },
                 gpsRecordCount: gpsRecordCount,
                 recordedLapCount: lapCount,
                 status: status,
                 statusDetail: detail,
-                isSelectedByDefault: status.isImportableByDefault,
                 providerActivityID: providerActivityID,
                 displayName: displayName(
                     baseName: baseName,
@@ -258,26 +242,7 @@ public actor FITSessionImportService {
             ))
         }
 
-        let unattributed = index.unattributedRecordCount()
-        if unattributed > 0 {
-            warnings.append(
-                coreLocalized("\(unattributed) records could not be attributed to any session and were excluded.")
-            )
-        }
-        if !index.prepared.ambiguousIndexes.isEmpty {
-            warnings.append(
-                coreLocalized("\(index.prepared.ambiguousIndexes.count) sessions overlap in time and cannot be separated reliably.")
-            )
-        }
-
-        return FITSessionScanResult(
-            routing: .review,
-            fileName: fileName,
-            containerSHA256: containerSHA256,
-            totalSessionMessageCount: sessions.count,
-            candidates: candidates,
-            warnings: warnings
-        )
+        return FITSessionScanResult(routing: .review, containerSHA256: containerSHA256, candidates: candidates)
     }
 
     // MARK: - Helpers
@@ -320,11 +285,6 @@ public actor FITSessionImportService {
         } catch {
             throw WorkoutImportError.parsingError(error.localizedDescription)
         }
-    }
-
-    private func scaledSeconds(_ milliseconds: UInt32?) -> Double? {
-        guard let milliseconds, milliseconds != FITParser.invalidUint32 else { return nil }
-        return Double(milliseconds) / 1_000
     }
 
     /// Concise candidate name. Never contains a UUID, a provider fingerprint,
