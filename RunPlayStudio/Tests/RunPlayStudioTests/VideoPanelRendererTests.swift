@@ -63,8 +63,6 @@ import Testing
         #expect(later.footer !== first.footer)
     }
 
-    /// The same Han characters take the Simplified or the Traditional font:
-    /// the title is one string in both.
     /// A panel that cannot be drawn fails each time: the image of the frame
     /// before it is not returned in its place.
     @Test func testAPanelThatCannotBeDrawnFailsEveryTime() throws {
@@ -76,6 +74,8 @@ import Testing
         #expect(throws: WorkoutVideoExportError.self) { try renderer.panels(for: model, frameSize: noWidth) }
     }
 
+    /// The same Han characters take the Simplified or the Traditional font:
+    /// the title is one string in both.
     @Test func testHanCharactersTakeTheLanguagesFont() throws {
         let renderer = VideoPanelRenderer()
         func header(_ locale: Locale) throws -> [UInt32] {
