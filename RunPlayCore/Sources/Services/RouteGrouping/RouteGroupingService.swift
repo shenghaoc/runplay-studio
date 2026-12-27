@@ -68,7 +68,6 @@ struct RouteGroupingService: Sendable {
         newWorkouts: [RunWorkout],
         existingGroups: [WorkoutRouteGroup],
         policy: RouteGroupingPolicy,
-        progress: (@Sendable (RouteGroupingPassProgress) -> Void)? = nil,
         isCancelled: @Sendable () -> Bool = { false },
         representativeLoader: @Sendable (UUID) async throws -> RunWorkout?
     ) async throws -> AssignmentResult {
@@ -98,13 +97,10 @@ struct RouteGroupingService: Sendable {
         var joined = 0
         var created = 0
 
-        for (index, workout) in ordered.enumerated() {
+        for workout in ordered {
             guard let route = try Self.participatingRoute(
                 of: workout,
-                index: index,
-                totalCount: ordered.count,
                 policy: policy,
-                progress: progress,
                 isCancelled: isCancelled,
                 assignments: &assignments
             ) else {
@@ -174,12 +170,6 @@ struct RouteGroupingService: Sendable {
             }
         }
 
-        progress?(RouteGroupingPassProgress(
-            completedCount: ordered.count,
-            totalCount: ordered.count,
-            currentWorkoutName: ordered.last?.displayName ?? ""
-        ))
-
         let groups = working.map { entry in
             var group = entry.group
             group.representativeSummary = entry.representativeSummary
@@ -196,28 +186,19 @@ struct RouteGroupingService: Sendable {
 
     // MARK: - Helpers
 
-    /// The per-workout prelude. Checks cancellation,
-    /// reports progress, and derives the workout's route facts and start
+    /// The per-workout prelude. Checks cancellation
+    /// and derives the workout's route facts and start
     /// date. A workout that cannot take part in grouping gets an ungrouped
     /// assignment and returns nil.
     private static func participatingRoute(
         of workout: RunWorkout,
-        index: Int,
-        totalCount: Int,
         policy: RouteGroupingPolicy,
-        progress: (@Sendable (RouteGroupingPassProgress) -> Void)?,
         isCancelled: @Sendable () -> Bool,
         assignments: inout [WorkoutRouteGroupAssignment]
     ) throws -> (facts: RouteGroupingRouteFacts, date: Date?)? {
         if isCancelled() {
             throw CancellationError()
         }
-        progress?(RouteGroupingPassProgress(
-            completedCount: index,
-            totalCount: totalCount,
-            currentWorkoutName: workout.displayName
-        ))
-
         let facts = RouteGroupingRouteFacts(workout: workout)
         let date = WorkoutLibraryEntry.canonicalStartDate(for: workout)
 

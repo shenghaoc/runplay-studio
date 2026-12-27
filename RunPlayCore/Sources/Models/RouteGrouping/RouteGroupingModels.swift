@@ -478,11 +478,3 @@ public struct RouteGroupingMatchOutcome: Hashable, Sendable {
         )
     }
 }
-
-/// Per-item progress for one grouping pass. Belongs to the feature's own
-/// published state, never to library-wide invalidation tokens.
-public struct RouteGroupingPassProgress: Hashable, Sendable {
-    public let completedCount: Int
-    public let totalCount: Int
-    public let currentWorkoutName: String
-}
