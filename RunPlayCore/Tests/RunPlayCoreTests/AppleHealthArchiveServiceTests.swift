@@ -555,28 +555,31 @@ import ZIPFoundation
         #expect(extractionFileNames().isEmpty, "a failed parse must leave no extraction file")
     }
 
-    /// The descriptor retains the real size: Entry.uncompressedSize therefore
-    /// cannot detect this mismatch. The service must consult the central directory.
-    @Test func testUnderstatedCentralDirectorySizeAbortsAndRemovesExtraction() async throws {
+    /// The archive declares one byte less than the document inflates to, in
+    /// its data descriptor and its central directory. The write guard stops
+    /// the extraction at the declared size.
+    @Test func testUnderstatedDeclaredSizeAbortsAndRemovesExtraction() async throws {
         let document = healthDocument(records: "<!-- " + String(repeating: "x", count: 200_000) + " -->")
         let url = try writeArchive(
             named: "understated.zip", entries: [(Self.exportPath, .file, document)], compression: .deflate
         )
         var bytes = try Data(contentsOf: url)
         let central = try #require(bytes.range(of: Data([0x50, 0x4b, 0x01, 0x02]))).lowerBound
+        let declared = UInt32(document.count - 1)
+        for index in 0..<4 {
+            bytes[central + 24 + index] = UInt8(truncatingIfNeeded: declared >> (index * 8))
+        }
         let descriptor = Data([0x50, 0x4b, 0x07, 0x08]) + bytes.subdata(in: (central + 16)..<(central + 28))
         bytes[6] |= 8 // Local header: use a data descriptor.
         bytes.insert(contentsOf: descriptor, at: central)
         let newCentral = central + descriptor.count
         bytes[newCentral + 8] |= 8
-        let declared = UInt32(document.count - 1)
         for index in 0..<4 {
-            bytes[newCentral + 24 + index] = UInt8(truncatingIfNeeded: declared >> (index * 8))
             bytes[bytes.count - 22 + 16 + index] = UInt8(truncatingIfNeeded: UInt32(newCentral) >> (index * 8))
         }
         try bytes.write(to: url)
         let archive = try Archive(url: url, accessMode: .read)
-        #expect(try #require(archive.first { _ in true }).uncompressedSize == UInt64(document.count))
+        #expect(try #require(archive.first { _ in true }).uncompressedSize == UInt64(declared))
         let probe = ExtractionProbe(directory: extractionRoot)
         await assertThrows(.entryExceedsDeclaredSize(path: Self.exportPath, declaredBytes: UInt64(declared))) {
             _ = try await self.makeService().scan(archiveAt: url, isCancelled: probe.predicate)

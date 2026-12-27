@@ -66,10 +66,7 @@ public enum AppleHealthArchiveError: Error, LocalizedError, Equatable, Sendable 
     /// An entry's uncompressed content exceeded the byte cap.
     case entryTooLarge(path: String, limitBytes: Int64)
 
-    /// The central-directory metadata is missing, inconsistent, or unsupported.
-    case invalidCentralDirectory
-
-    /// Decompression would write more bytes than the central directory declares.
+    /// Decompression would write more bytes than the archive declares.
     case entryExceedsDeclaredSize(path: String, declaredBytes: UInt64)
 
     /// The requested entry is not a readable route file in this archive.
@@ -128,8 +125,6 @@ public enum AppleHealthArchiveError: Error, LocalizedError, Equatable, Sendable 
             return coreLocalized("The file \(path) is not an Apple Health export document.")
         case .entryTooLarge(let path, let limitBytes):
             return coreLocalized("\(path) is larger than the \(Self.formatted(limitBytes)) limit.")
-        case .invalidCentralDirectory:
-            return coreLocalized("This archive has an unreadable central directory.")
         case .entryExceedsDeclaredSize:
             return coreLocalized(
                 "The export document expands beyond the size declared by its archive. It was not imported."
@@ -293,8 +288,7 @@ public struct AppleHealthArchiveScanResult: Sendable {
 
 /// Reads an Apple Health `export.zip` into a scan and its candidates.
 ///
-/// This is the only type that reads entries from an Apple Health export's ZIP;
-/// `HealthArchiveCentralDirectory` reads the document's declared size for it. The
+/// This is the only type that reads an Apple Health export's ZIP. The
 /// parser gets the XML as a stream, and the import service asks this service for
 /// route files.
 ///
@@ -400,16 +394,10 @@ public actor AppleHealthArchiveService {
 
         let document = try locateExportXML(in: listing, archive: archive)
 
-        let declaredXMLBytes = try HealthArchiveCentralDirectory.uncompressedSize(
-            at: archiveURL,
-            entryPath: document.entry.path,
-            maximumEntries: policy.maxEntryCount
-        )
         let temporaryURL = try extractToTemporaryFile(
             document.entry,
             path: document.path,
             from: archive,
-            declaredBytes: declaredXMLBytes,
             isCancelled: isCancelled
         )
         defer { try? FileManager.default.removeItem(at: temporaryURL) }
@@ -804,19 +792,17 @@ public actor AppleHealthArchiveService {
         _ entry: Entry,
         path: String,
         from archive: Archive,
-        declaredBytes: UInt64,
         isCancelled: @Sendable () -> Bool
     ) throws -> URL {
-        // Entry.uncompressedSize can prefer the data descriptor; the central
-        // directory is the authority for this precheck and the write guard.
-        guard let requiredBytes = Int64(exactly: declaredBytes) else {
-            throw AppleHealthArchiveError.invalidCentralDirectory
-        }
+        // The size the archive declares for the entry: its data descriptor's
+        // when it has one, otherwise the central directory's. The free-space
+        // check and the write guard both use it.
+        let declaredBytes = entry.uncompressedSize
         let directory = try prepareExtractionDirectory()
         sweepStaleExtractions(in: directory)
-        if let available = availableCapacity(directory), requiredBytes > available {
+        if let available = availableCapacity(directory), declaredBytes > UInt64(max(0, available)) {
             throw AppleHealthArchiveError.insufficientFreeSpace(
-                requiredBytes: requiredBytes,
+                requiredBytes: Int64(clamping: declaredBytes),
                 availableBytes: available
             )
         }

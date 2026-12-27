@@ -30,7 +30,6 @@ import Testing
         "RunPlayCore/Sources/Services/ContentHasher.swift",
         "RunPlayCore/Sources/Services/DEMTileFolderAccess.swift",
         "RunPlayCore/Sources/Services/GZIPDecoder.swift",
-        "RunPlayCore/Sources/Services/HealthArchiveCentralDirectory.swift",
         "RunPlayCore/Sources/Services/MapSnapshotOverlayComposer.swift",
         "RunPlayCore/Sources/Services/MapSnapshotRegionPlanner.swift",
         "RunPlayCore/Sources/Services/OfflineH264VideoAssetEncoder.swift",

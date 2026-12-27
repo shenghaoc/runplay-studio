@@ -9982,22 +9982,6 @@
         }
       }
     },
-    "This archive has an unreadable central directory." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此存档的中央目录无法读取。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此封存檔的中央目錄無法讀取。"
-          }
-        }
-      }
-    },
     "This archive has too many entries to process safely." : {
       "localizations" : {
         "zh-Hans" : {

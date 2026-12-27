@@ -118,7 +118,8 @@ records.
 
 `export.xml` has no individual-source payload cap, because the reader streams
 it from a private extracted file. Extraction needs free space equal to the
-central directory's declared uncompressed XML size. Actual bytes written may not
+uncompressed XML size the archive declares: the entry's data descriptor when it
+has one, otherwise the central directory. Actual bytes written may not
 exceed that declaration. The importer refuses an oversized expansion and removes
 the partial file.
 
