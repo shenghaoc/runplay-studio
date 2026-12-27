@@ -36,8 +36,8 @@ STRING_CATALOG_GENERATE_SYMBOLS = NO
 SWIFT_EMIT_LOC_STRINGS = YES
 
 // Signing: ad hoc, no team, manual. No Apple ID, team or certificate is
-// needed to build the app or the published zip
-// (docs/rulings.md#distribution-portable-zip-on-github-releases). No App
+// needed to build the app or the published .dmg
+// (docs/rulings.md#distribution-disk-image-on-github-releases). No App
 // Sandbox, no hardened runtime, no entitlements.
 CODE_SIGN_STYLE = Manual
 CODE_SIGN_IDENTITY = -

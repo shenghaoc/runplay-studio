@@ -1,8 +1,8 @@
 name: Release
 
-# Publishes the portable app zip on a version tag. The build is ad hoc signed,
-# not notarized, and has no .dmg; users complete the one-time Gatekeeper
-# Open Anyway step described in the README.
+# Publishes the app in a .dmg on a version tag. The build is ad hoc signed and
+# not notarized; users complete the Gatekeeper Open Anyway step described in
+# the README once for each version.
 on:
   push:
     tags:
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   release:
-    name: Publish portable app
+    name: Publish the disk image
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -24,19 +24,21 @@ jobs:
       - name: Build the Release app
         id: build
         uses: ./.github/actions/build-release-app
-      - name: Zip the portable app
-        # The licences of the packages the app links (THIRD_PARTY_NOTICES.md),
-        # copied from the exact revisions this build used.
+      - name: Make the disk image
+        # The image holds the app, a link to /Applications and the licences of
+        # the packages the app links (THIRD_PARTY_NOTICES.md), copied from the
+        # exact revisions this build used.
         env:
           APP: ${{ steps.build.outputs.app }}
         run: |
           checkouts=build/DerivedData/SourcePackages/checkouts
           mkdir -p build/RunPlayStudio/Licenses
           ditto "$APP" build/RunPlayStudio/RunPlayStudio.app
+          ln -s /Applications build/RunPlayStudio/Applications
           cp "$checkouts/ZIPFoundation/LICENSE" build/RunPlayStudio/Licenses/ZIPFoundation.txt
           cp "$checkouts/fit-swift-sdk/LICENSE.txt" build/RunPlayStudio/Licenses/fit-swift-sdk.txt
           cp "$checkouts/swift-collections/LICENSE.txt" build/RunPlayStudio/Licenses/swift-collections.txt
-          ditto -c -k --keepParent build/RunPlayStudio build/RunPlayStudio.zip
+          hdiutil create -volname "RunPlay Studio" -srcfolder build/RunPlayStudio -format UDZO build/RunPlayStudio.dmg
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -47,4 +49,4 @@ jobs:
             echo "::error::${GITHUB_REF_NAME} no longer points at ${GITHUB_SHA}"
             exit 1
           fi
-          gh release create "${GITHUB_REF_NAME}" build/RunPlayStudio.zip --verify-tag --title "RunPlay Studio ${GITHUB_REF_NAME}" --generate-notes
+          gh release create "${GITHUB_REF_NAME}" build/RunPlayStudio.dmg --verify-tag --title "RunPlay Studio ${GITHUB_REF_NAME}" --generate-notes

@@ -73,12 +73,17 @@ routes, with the differences on charts and a shared map.
 
 You need an Apple silicon Mac with macOS 27 or later.
 
-1. Download `RunPlayStudio.zip` from
+1. Download `RunPlayStudio.dmg` from
    [GitHub Releases](https://github.com/shenghaoc/runplay-studio/releases/latest).
    If it is not there, [build the app from source](CONTRIBUTING.md#build-and-test).
-2. Unzip it, and move `RunPlayStudio.app` to Applications.
-3. Open the app once. macOS blocks it, because it is not notarized by Apple.
-4. Go to **System Settings → Privacy & Security** and click **Open Anyway**, once.
+2. Open the `.dmg`, and drag `RunPlayStudio.app` to the Applications folder
+   next to it.
+3. Eject the **RunPlay Studio** disk image.
+4. Open the app once. macOS blocks it, because it is not notarized by Apple.
+5. Go to **System Settings → Privacy & Security** and click **Open Anyway**.
+
+macOS asks for **Open Anyway** once for each version that you install, not only
+the first time.
 
 The app opens with two synthetic runs, so you can try it before you import your
 own.

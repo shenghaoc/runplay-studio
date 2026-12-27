@@ -77,10 +77,10 @@ xcodebuild test-without-building -workspace RunPlayStudio.xcworkspace -scheme Ru
 swift test
 ```
 
-To build from source instead of downloading the release zip, use the first two
+To build from source instead of downloading the release `.dmg`, use the first two
 commands above. To keep the app, copy it to `~/Applications`. A `v*` tag runs `.github/workflows/release.yml`, which builds the same
-Release app ad hoc and attaches `RunPlayStudio.zip` to GitHub Releases; it does
-not produce a `.dmg` or notarize the app.
+Release app ad hoc and attaches `RunPlayStudio.dmg` to GitHub Releases; it does
+not notarize the app.
 
 Follow [docs/verification.md](docs/verification.md) for the checks a change
 needs, the lane selector, and the reporting rules. The
