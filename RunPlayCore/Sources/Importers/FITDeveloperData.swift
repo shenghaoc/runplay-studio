@@ -18,7 +18,6 @@ public struct FITFieldDescriptionMessage: Sendable, Equatable {
     public var scale: UInt8?                   // field 6
     public var offset: Int8?                   // field 7
     public var units: String?                  // field 8
-    public var accumulate: String?             // field 10
     public var baseUnitID: UInt16?             // field 13, fit_base_unit enum
 
     public var baseType: FITBaseType? {
@@ -34,14 +33,6 @@ public struct FITFieldDescriptionMessage: Sendable, Equatable {
     /// Effective offset; missing means 0.
     public var effectiveOffset: Double {
         FITDeveloperFieldScaling(scale: scale, offset: offset).effectiveOffset
-    }
-
-    /// Whether the description declares accumulation semantics. Accumulate
-    /// math is out of scope: values are decoded as instantaneous samples and
-    /// the flag is surfaced through diagnostics instead.
-    public var declaresAccumulation: Bool {
-        guard let accumulate else { return false }
-        return !accumulate.isEmpty && accumulate != "0"
     }
 
     /// Resolved display unit. The `units` string is authoritative when the
@@ -225,9 +216,6 @@ struct FITDeveloperPointValues: Sendable, Equatable {
 struct FITDeveloperFieldResolution: Sendable {
     var pointValues: [FITDeveloperPointValues]
     var fieldStats: [FITDeveloperFieldReport.FieldStat]
-    var missingDescriptionValueCount: Int
-    var invalidValueCount: Int
-    var conflictingPowerValueCount: Int
 }
 
 /// Resolves captured developer field values into physical values using the
@@ -251,9 +239,6 @@ enum FITDeveloperFieldResolver {
         var statAccumulators: [UInt16: FieldStatAccumulator] = [:]
         var pointValues: [FITDeveloperPointValues] = []
         pointValues.reserveCapacity(records.count)
-        var missingDescriptionValueCount = 0
-        var invalidValueCount = 0
-        var conflictingPowerValueCount = 0
 
         for record in records {
             var values = FITDeveloperPointValues()
@@ -264,11 +249,9 @@ enum FITDeveloperFieldResolver {
                     fieldNumber: raw.fieldNumber
                 )
                 guard let description = descriptionTable[key] else {
-                    missingDescriptionValueCount += 1
                     continue
                 }
                 guard let physical = physicalValue(of: raw, description: description) else {
-                    invalidValueCount += 1
                     continue
                 }
 
@@ -283,9 +266,7 @@ enum FITDeveloperFieldResolver {
                 ) else {
                     continue
                 }
-                if !store(metric, physical, developerDataIndex: raw.developerDataIndex, in: &values) {
-                    conflictingPowerValueCount += 1
-                }
+                store(metric, physical, developerDataIndex: raw.developerDataIndex, in: &values)
             }
 
             pointValues.append(values)
@@ -303,10 +284,7 @@ enum FITDeveloperFieldResolver {
 
         return FITDeveloperFieldResolution(
             pointValues: pointValues,
-            fieldStats: fieldStats,
-            missingDescriptionValueCount: missingDescriptionValueCount,
-            invalidValueCount: invalidValueCount,
-            conflictingPowerValueCount: conflictingPowerValueCount
+            fieldStats: fieldStats
         )
     }
 
@@ -334,19 +312,16 @@ enum FITDeveloperFieldResolver {
     }
 
     /// Stores a recognized metric's value on the point when the point has no
-    /// value for it yet. Returns false only for a second power value, which
-    /// conflicts with the first; every other later value is ignored.
+    /// value for it yet. A later value is ignored.
     private static func store(
         _ metric: FITDeveloperMetric, _ physical: Double, developerDataIndex: UInt8,
         in values: inout FITDeveloperPointValues
-    ) -> Bool {
+    ) {
         switch metric {
         case .power:
             if values.powerWatts == nil {
                 values.powerWatts = physical
                 values.powerDeveloperDataIndex = developerDataIndex
-            } else {
-                return false
             }
         case .groundContactTime:
             if values.groundContactTimeMilliseconds == nil {
@@ -371,7 +346,6 @@ enum FITDeveloperFieldResolver {
         case .formPower, .legSpringStiffness:
             break
         }
-        return true
     }
 
     /// Convert one captured raw value to its physical value with the scale
@@ -438,7 +412,6 @@ enum FITDeveloperFieldResolver {
         let scale: Double
         let offset: Double
         let metric: FITDeveloperMetric?
-        let declaresAccumulation: Bool
 
         private var sampleCount = 0
         private var minimum: Double?
@@ -456,7 +429,6 @@ enum FITDeveloperFieldResolver {
             scale = description.effectiveScale
             offset = description.effectiveOffset
             metric = FITDeveloperMetric.match(fieldName: fieldName)
-            declaresAccumulation = description.declaresAccumulation
         }
 
         mutating func add(_ value: Double) {
@@ -487,8 +459,7 @@ enum FITDeveloperFieldResolver {
                 sampleCount: sampleCount,
                 minimum: minimum,
                 maximum: maximum,
-                mean: sampleCount > 0 ? total / Double(sampleCount) : nil,
-                declaresAccumulation: declaresAccumulation
+                mean: sampleCount > 0 ? total / Double(sampleCount) : nil
             )
         }
     }
@@ -500,14 +471,10 @@ enum FITDeveloperFieldResolver {
 struct FITDeveloperDataContext: Sendable {
     let descriptions: [FITFieldDescriptionMessage]
     let identities: [FITDeveloperDataIDMessage]
-    var droppedValueCount: Int
-    var droppedDescriptionCount: Int
 
     init(decodedFile: FITDecodedFile) {
         descriptions = decodedFile.fieldDescriptions
         identities = decodedFile.developerDataIDs
-        droppedValueCount = decodedFile.droppedDeveloperFieldValueCount
-        droppedDescriptionCount = decodedFile.droppedFieldDescriptionCount
     }
 }
 
@@ -549,20 +516,12 @@ public struct FITDeveloperFieldReport: Sendable, Equatable {
         public let minimum: Double?
         public let maximum: Double?
         public let mean: Double?
-        public let declaresAccumulation: Bool
     }
 
     public var sources: [Source]
     public var fieldStats: [FieldStat]
     /// Retained route points the stats' coverage is relative to.
     public var totalPointCount: Int
-    public var missingDescriptionValueCount: Int
-    public var invalidValueCount: Int
-    public var conflictingPowerValueCount: Int
-    /// Values the parser dropped before resolution (retention budget).
-    public var droppedValueCount: Int
-    /// Descriptions the parser dropped (bounded description table).
-    public var droppedDescriptionCount: Int
     /// Points whose power came from the native record field 7.
     public var nativeRecordPowerPointCount: Int
     /// Points whose power came from a recognized developer field.
@@ -580,11 +539,6 @@ public struct FITDeveloperFieldReport: Sendable, Equatable {
         sources: [Source] = [],
         fieldStats: [FieldStat] = [],
         totalPointCount: Int = 0,
-        missingDescriptionValueCount: Int = 0,
-        invalidValueCount: Int = 0,
-        conflictingPowerValueCount: Int = 0,
-        droppedValueCount: Int = 0,
-        droppedDescriptionCount: Int = 0,
         nativeRecordPowerPointCount: Int = 0,
         developerPowerPointCount: Int = 0,
         powerDeveloperDataIndex: UInt8? = nil,
@@ -594,11 +548,6 @@ public struct FITDeveloperFieldReport: Sendable, Equatable {
         self.sources = sources
         self.fieldStats = fieldStats
         self.totalPointCount = totalPointCount
-        self.missingDescriptionValueCount = missingDescriptionValueCount
-        self.invalidValueCount = invalidValueCount
-        self.conflictingPowerValueCount = conflictingPowerValueCount
-        self.droppedValueCount = droppedValueCount
-        self.droppedDescriptionCount = droppedDescriptionCount
         self.nativeRecordPowerPointCount = nativeRecordPowerPointCount
         self.developerPowerPointCount = developerPowerPointCount
         self.powerDeveloperDataIndex = powerDeveloperDataIndex
@@ -611,10 +560,6 @@ public struct FITDeveloperFieldReport: Sendable, Equatable {
     public var isEmpty: Bool {
         fieldStats.isEmpty
             && sources.isEmpty
-            && missingDescriptionValueCount == 0
-            && invalidValueCount == 0
-            && droppedValueCount == 0
-            && droppedDescriptionCount == 0
             && nativeRecordPowerPointCount == 0
             && developerPowerPointCount == 0
             && nativeRecordDynamicsPointCount == 0

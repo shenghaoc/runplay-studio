@@ -485,12 +485,11 @@ import Testing
         )
         let workout = try importFixture(data)
 
-        // First developer source wins; the conflict is reported, not guessed.
+        // First developer source wins; the second value is ignored.
         #expect(workout.routePoints.first?.powerWatts == 210)
         let summary = try #require(workout.developerFieldSummary)
         #expect(summary.sources.count == 2)
         #expect(summary.powerSourceDeveloperDataIndex == 0)
-        #expect(summary.notes.contains { $0.contains("more than one developer source") })
 
         // Both fields appear in the statistics with their own provenance.
         let powerFields = summary.fields.filter { $0.mappedMetric == "powerWatts" }
@@ -676,7 +675,7 @@ import Testing
 
     // MARK: - Persisted summary
 
-    @Test func testEndToEndSummaryPersistsFieldsProvenanceAndNotes() throws {
+    @Test func testEndToEndSummaryPersistsFieldsAndProvenance() throws {
         let data = FITMultiSessionFixtureBuilder
             .singleRunningSessionWithDeveloperFields()
         let workout = try importFixture(data)
@@ -711,7 +710,7 @@ import Testing
         #expect(decoded.developerFieldSummary == summary)
     }
 
-    @Test func testRetainedFieldCapTruncatesWithNote() throws {
+    @Test func testRetainedFieldsStopAtTheCap() throws {
         var descriptions: [FieldDescriptionSpec] = []
         for fieldNumber in 0..<(WorkoutDeveloperFieldSummary.maximumRetainedFieldCount + 3) {
             descriptions.append(FieldDescriptionSpec(
@@ -746,12 +745,6 @@ import Testing
 
         let summary = try #require(workout.developerFieldSummary)
         #expect(summary.fields.count == WorkoutDeveloperFieldSummary.maximumRetainedFieldCount)
-        // The note counts every field beyond the cap: all of them were
-        // parsed; only persistence is capped.
-        #expect(
-            summary.notes.contains { $0.contains("3 additional developer fields not retained") },
-            "\(summary.notes)"
-        )
     }
 
     @Test func testWorkoutWithoutDeveloperDataHasNoSummary() throws {
@@ -784,7 +777,7 @@ import Testing
         #expect(decoded.routePoints.count == 1)
     }
 
-    @Test func testAccumulatingFieldDecodesInstantaneouslyWithNote() throws {
+    @Test func testAccumulatingFieldDecodesInstantaneously() throws {
         let data = FITMultiSessionFixtureBuilder.build(
             records: [
                 RecordSpec(
@@ -814,11 +807,6 @@ import Testing
         let workout = try importFixture(data)
 
         #expect(workout.routePoints.first?.powerWatts == 250)
-        #expect(
-            workout.developerFieldSummary?.notes.contains {
-                $0.contains("accumulation")
-            } ?? false
-        )
     }
 
     // MARK: - Helpers

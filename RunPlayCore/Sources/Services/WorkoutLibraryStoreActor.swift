@@ -628,8 +628,7 @@ public actor WorkoutLibraryStoreActor {
     /// inside matching) and surfaces as `CancellationError`.
     public func assignRouteGroups(
         for workoutIDs: [UUID],
-        policy: RouteGroupingPolicy = .default,
-        progress: (@Sendable (RouteGroupingPassProgress) -> Void)? = nil
+        policy: RouteGroupingPolicy = .default
     ) async throws -> RouteGroupAssignmentPassResult {
         try Task.checkCancellation()
         let state = try loadOrCreateState()
@@ -661,7 +660,6 @@ public actor WorkoutLibraryStoreActor {
             newWorkouts: newWorkouts,
             existingGroups: state.routeGroups,
             policy: policy,
-            progress: progress,
             isCancelled: { Task.isCancelled },
             representativeLoader: { [store, representativeLoaderSuspension] workoutID in
                 let workout = try store.loadWorkout(id: workoutID)
@@ -762,8 +760,7 @@ public actor WorkoutLibraryStoreActor {
     /// New imports go through `assignRouteGroups(for:)` right after their
     /// commit. Idempotent because a present record is never assigned again.
     public func backfillRouteGroupAssignments(
-        policy: RouteGroupingPolicy = .default,
-        progress: (@Sendable (RouteGroupingPassProgress) -> Void)? = nil
+        policy: RouteGroupingPolicy = .default
     ) async throws -> RouteGroupAssignmentPassResult {
         try Task.checkCancellation()
         var state = try loadOrCreateState()
@@ -773,11 +770,7 @@ public actor WorkoutLibraryStoreActor {
         if !pendingIDs.isEmpty, refreshRepresentativeSummaries(in: &state) {
             try store.save(state)
         }
-        return try await assignRouteGroups(
-            for: pendingIDs,
-            policy: policy,
-            progress: progress
-        )
+        return try await assignRouteGroups(for: pendingIDs, policy: policy)
     }
 
     /// Recomputes each group's cached representative summary from the

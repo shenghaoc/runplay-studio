@@ -734,6 +734,36 @@ import ZIPFoundation
         #expect(Set(afterSecond.map(\.id)) == Set(afterFirst.map(\.id)))
     }
 
+    /// The copies an import leaves out match or overlap the one it saved, so the
+    /// next scan offers none of them.
+    @Test func testImportingAnExportWithCopiesTwiceAddsNothingTheSecondTime() async throws {
+        let (start, end) = (Self.runStart, Self.runEnd)
+        let zip = try writeZip(named: "copies.zip", entries: [
+            (Self.exportPath, healthDocument(workouts: [
+                workoutRecord(startSeconds: start, endSeconds: end, distanceMeters: 5_000),
+                workoutRecord(startSeconds: start, endSeconds: end, route: Self.routeReference),
+                workoutRecord(startSeconds: start + 60, endSeconds: end + 600, distanceMeters: 5_000),
+            ].joined())),
+            (Self.routePath, routeGPX(startSeconds: start)),
+        ])
+        let (store, storeActor, _) = makeStore(named: "lib-copies")
+
+        let first = try await scan(zip)
+        #expect(first.counts == WorkoutBatchScanCounts(newCount: 1, possibleDuplicateCount: 2))
+        let report = try await makeService().importNewRuns(of: first, archiveAt: zip, storeActor: storeActor)
+        #expect(report.importedCount == 1)
+        #expect(try libraryWorkouts(store).map(\.hasRoute) == [true])
+
+        let stored = try libraryWorkouts(store).summaries
+        let second = try await scan(zip, existingLibraryRuns: AppleHealthLibraryRunWindow.windows(for: stored))
+        #expect(second.counts == WorkoutBatchScanCounts(alreadyImportedCount: 2, possibleDuplicateCount: 1))
+        let secondReport = try await makeService().importNewRuns(
+            of: second, archiveAt: zip, existingWorkouts: stored, storeActor: storeActor
+        )
+        #expect(secondReport.importedCount == 0)
+        #expect(try libraryWorkouts(store).count == 1)
+    }
+
     @Test func testCandidateOverlappingALibraryRunButNotMatchingItIsStillImported() async throws {
         // Idempotency must be exact, not loose: a genuinely different run that
         // merely overlaps one already stored is a run the user did, and skipping

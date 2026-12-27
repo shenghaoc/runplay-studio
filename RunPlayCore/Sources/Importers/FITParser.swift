@@ -115,9 +115,7 @@ public struct FITParser {
             // types; their case name is the only detail it exposes.
             throw FITError.corruptedData(String(describing: error))
         }
-        var decodedFile = collector.decodedFile
-        decodedFile.droppedDeveloperFieldValueCount = collector.droppedDeveloperFieldValueCount
-        return decodedFile
+        return collector.decodedFile
     }
 
     // MARK: - Header and CRC

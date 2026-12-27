@@ -1,8 +1,7 @@
 import Foundation
 
 /// Persisted record of which developer (FIT) fields a workout carries:
-/// per-application provenance, per-field metadata and statistics, and the
-/// diagnostics that explain what was recognised, retained, or skipped.
+/// per-application provenance, and per-field metadata and statistics.
 ///
 /// Unrecognised fields are retained as metadata plus min/max/mean statistics
 /// — enough to answer "what is my watch recording that RunPlay Studio does
@@ -87,12 +86,10 @@ public struct WorkoutDeveloperFieldSummary: Codable, Sendable, Hashable {
     /// (39/41/83/84/85). False when a developer field supplied any dynamics
     /// value, and false when the workout carries no dynamics at all.
     public let dynamicsSourceIsNativeRecordField: Bool
-    /// Human-readable diagnostics: skipped values, dropped descriptions,
-    /// truncation, accumulation declarations, source conflicts.
+    /// The note about fields with a non-default scale or offset, if any.
     public let notes: [String]
 
-    /// Bounded number of per-field records persisted; fields beyond the cap
-    /// are counted in `notes` rather than retained.
+    /// Bounded number of per-field records persisted.
     public static let maximumRetainedFieldCount = 16
 
     /// Bounded number of field names spelled out in the non-zero-offset

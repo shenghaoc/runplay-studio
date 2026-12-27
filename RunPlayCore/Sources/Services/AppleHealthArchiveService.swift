@@ -317,13 +317,9 @@ public actor AppleHealthArchiveService {
             isCancelled: isCancelled
         )
 
-        var candidates = AppleHealthWorkoutCandidateBuilder.candidates(
-            from: scan,
-            existingLibraryRuns: existingLibraryRuns
-        )
+        var candidates = AppleHealthWorkoutCandidateBuilder.candidates(from: scan)
         // Checked on the built candidates, where the running filter lives,
-        // rather than by restating that filter here. Flagging duplicates is a
-        // lookup per candidate, so building them first costs little.
+        // rather than by restating that filter here.
         guard candidates.count <= policy.maxCandidateActivityCount else {
             throw AppleHealthArchiveError.tooManyCandidates(limit: policy.maxCandidateActivityCount)
         }
@@ -332,6 +328,9 @@ public actor AppleHealthArchiveService {
             guard let path = candidates[index].routeArchivePath else { continue }
             candidates[index].isRouteFileMissing = !resolvesToRouteFile(path, in: listing)
         }
+        // After the route files, because a run with a route is kept over a copy
+        // without one.
+        AppleHealthWorkoutCandidateBuilder.flagDuplicates(in: &candidates, existingLibraryRuns: existingLibraryRuns)
 
         return AppleHealthArchiveScanResult(
             candidates: candidates,

@@ -340,11 +340,7 @@ extension RouteGroupsViewModel {
         }
         assignmentStarted()
         routeGroupAssignmentTask = Task(name: "assignRouteGroups") { [weak self] in
-            let result = try? await store.assignRouteGroups(
-                for: workoutIDs,
-                policy: .default,
-                progress: nil
-            )
+            let result = try? await store.assignRouteGroups(for: workoutIDs, policy: .default)
             self?.finishRouteGroupAssignmentPass(result)
         }
     }
@@ -361,7 +357,7 @@ extension RouteGroupsViewModel {
         }
         assignmentStarted()
         routeGroupBackfillTask = Task(name: "backfillRouteGroups") { [weak self] in
-            let result = try? await store.backfillRouteGroupAssignments(policy: .default, progress: nil)
+            let result = try? await store.backfillRouteGroupAssignments(policy: .default)
             self?.routeGroupBackfillTask = nil
             self?.finishRouteGroupAssignmentPass(result)
         }

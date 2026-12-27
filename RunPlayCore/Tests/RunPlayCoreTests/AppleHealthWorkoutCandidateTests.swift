@@ -55,6 +55,16 @@ import Testing
         )
     }
 
+    /// Statuses as the archive scan gives them, in the export's order.
+    private func statuses(
+        _ entries: [AppleHealthExportScan.WorkoutEntry],
+        library: [AppleHealthLibraryRunWindow] = []
+    ) -> [AppleHealthCandidateStatus] {
+        var candidates = AppleHealthWorkoutCandidateBuilder.candidates(from: scan(entries))
+        AppleHealthWorkoutCandidateBuilder.flagDuplicates(in: &candidates, existingLibraryRuns: library)
+        return candidates.map(\.status)
+    }
+
     // MARK: - Running-only policy
 
     @Test func testMixedActivitiesKeepOnlyRunsAndPreserveDocumentOrdinals() {
@@ -71,13 +81,11 @@ import Testing
     }
 
     @Test func testOverlappingNonRunningWorkoutsCannotFlagARun() {
-        let candidates = AppleHealthWorkoutCandidateBuilder.candidates(from: scan([
+        #expect(statuses([
             entry(1_000, 2_000, activityType: "HKWorkoutActivityTypeCycling"),
             entry(1_000, 2_000),
             entry(1_500, 2_500, activityType: "HKWorkoutActivityTypeWalking"),
-        ]))
-        #expect(candidates.count == 1)
-        #expect(candidates[0].status == .ready)
+        ]) == [.ready])
     }
 
     // MARK: - Route presence and provenance
@@ -191,53 +199,57 @@ import Testing
 
     // MARK: - Overlap within the export
 
-    @Test func testExactDuplicateFlagsBoth() {
-        let candidates = AppleHealthWorkoutCandidateBuilder.candidates(from: scan([
-            entry(1_000, 2_000),
-            entry(1_000, 2_000),
-        ]))
-
-        for candidate in candidates {
-            #expect(candidate.status == .duplicate)
-        }
-        // Different identities for the two.
-        #expect(candidates[0].id != candidates[1].id)
+    @Test func testOneOfTwoIdenticalRunsIsKept() {
+        #expect(statuses([entry(1_000, 2_000), entry(1_000, 2_000)]) == [.ready, .possibleDuplicate])
+        // A window without a length overlaps nothing, but it can match.
+        #expect(statuses([entry(1_000, 1_000), entry(1_000, 1_000)]) == [.ready, .possibleDuplicate])
     }
 
-    @Test func testPartialOverlapIsAPossibleDuplicate() {
-        let candidates = AppleHealthWorkoutCandidateBuilder.candidates(from: scan([
-            entry(1_000, 2_000),
-            entry(1_500, 2_500),
-        ]))
+    @Test func testTheLongerOfTwoOverlappingRunsIsKept() {
+        #expect(statuses([entry(1_000, 2_000), entry(1_500, 2_600)]) == [.possibleDuplicate, .ready])
+        #expect(statuses([entry(1_000, 2_000), entry(1_500, 2_500)]) == [.ready, .possibleDuplicate])
+    }
 
-        #expect(candidates.map(\.status) == [.possibleDuplicate, .possibleDuplicate])
+    /// A and C do not overlap, so leaving out B is enough to keep both.
+    @Test func testAChainKeepsEveryRunThatOverlapsNoKeptRun() {
+        let (a, c) = (entry(1_000, 2_000), entry(2_500, 3_500))
+        #expect(statuses([a, entry(1_900, 2_600), c]) == [.ready, .possibleDuplicate, .ready])
+        // A longer B is kept first, and it overlaps both.
+        #expect(statuses([a, entry(1_500, 3_000), c]) == [.possibleDuplicate, .ready, .possibleDuplicate])
+    }
+
+    @Test func testARouteOutranksHeartRateAndHeartRateOutranksLength() {
+        let route = "apple_health_export/workout-routes/route_1.gpx"
+        let long = entry(1_000, 3_000)
+        var withHeartRate = entry(1_000, 2_000)
+        withHeartRate.heartRate = [
+            AppleHealthHeartRateReading(startSeconds: 1_100, durationSeconds: 0, beatsPerMinute: 150)
+        ]
+        let routed = entry(1_000, 1_500, route: route)
+
+        #expect(statuses([long, withHeartRate]) == [.possibleDuplicate, .ready])
+        #expect(statuses([long, withHeartRate, routed]) == [.possibleDuplicate, .possibleDuplicate, .ready])
+        #expect(statuses([entry(1_000, 2_000), entry(1_000, 2_000, route: route)]) == [.possibleDuplicate, .ready])
     }
 
     @Test func testAdjacentWorkoutsDoNotOverlap() {
-        let candidates = AppleHealthWorkoutCandidateBuilder.candidates(from: scan([
-            entry(1_000, 2_000),
-            entry(2_000, 3_000),
-        ]))
-
-        #expect(candidates.map(\.status) == [.ready, .ready])
+        #expect(statuses([entry(1_000, 2_000), entry(2_000, 3_000)]) == [.ready, .ready])
     }
 
     // MARK: - Overlap with the library
 
-    @Test func testAnExactLibraryMatchOutranksAnOverlapInTheExport() {
-        let candidates = AppleHealthWorkoutCandidateBuilder.candidates(
-            from: scan([entry(1_000, 2_000), entry(1_500, 2_500)]),
-            existingLibraryRuns: [AppleHealthLibraryRunWindow(startSeconds: 1_000, endSeconds: 2_000)]
-        )
-
-        #expect(candidates.map(\.status) == [.duplicate, .possibleDuplicate])
+    /// The library comes first: a run it flags is no rival of the other runs.
+    @Test func testTheLibraryIsComparedBeforeTheExport() {
+        let library = [AppleHealthLibraryRunWindow(startSeconds: 1_000, endSeconds: 2_000)]
+        #expect(statuses([entry(1_000, 2_000), entry(1_500, 2_500)], library: library) == [.duplicate, .possibleDuplicate])
+        #expect(statuses([entry(1_900, 4_000), entry(3_000, 3_500)], library: library) == [.possibleDuplicate, .ready])
     }
 
     // MARK: - Cost of flagging
 
-    /// Flagging compares only windows that can match, and must flag exactly
-    /// what comparing every pair flags. Windows are crowded into a short span,
-    /// with zero-length, reversed, touching, nested and shared-start windows,
+    /// The index must flag exactly what comparing every pair flags. Windows are
+    /// crowded into a short span, with zero-length, touching, nested and
+    /// shared-start windows,
     /// so the shortcuts are exercised far more often than a real export would.
     @Test func testFlaggingMatchesComparingEveryPair() {
         let generator = GKMersenneTwisterRandomSource(seed: 0x5EED)
@@ -252,7 +264,7 @@ import Testing
                     continue
                 }
                 let start = Int64(generator.nextInt(upperBound: 120))
-                windows.append((start, start + Int64(generator.nextInt(upperBound: 50)) - 10))
+                windows.append((start, start + Int64(max(0, generator.nextInt(upperBound: 50) - 10))))
             }
             let candidates = windows.prefix(candidateCount).enumerated().map { index, pair in
                 AppleHealthWorkoutCandidate(
@@ -284,8 +296,8 @@ import Testing
             for _ in 0..<(run % 10 == 0 ? 2 : 1) {
                 candidates.append(candidate(start, start + 60, index: candidates.count))
             }
-            // A stored run that overlaps this one's last ten seconds.
-            library.append(AppleHealthLibraryRunWindow(startSeconds: start + 50, endSeconds: start + 90))
+            // A stored run between this one and the next.
+            library.append(AppleHealthLibraryRunWindow(startSeconds: start + 70, endSeconds: start + 90))
         }
 
         let reads = AppleHealthWorkoutCandidateBuilder.flagDuplicates(
@@ -294,12 +306,7 @@ import Testing
         )
 
         #expect(reads <= readBound(candidates: candidates.count, library: library.count))
-        #expect(
-            tally(candidates) == [
-            "duplicate": 400,
-            "possibleDuplicate": 1_800,
-        ]
-        )
+        #expect(tally(candidates) == ["ready": 2_000, "possibleDuplicate": 200])
     }
 
     /// Workouts that all overlap one another are not compared pair by pair
@@ -314,8 +321,8 @@ import Testing
                 candidates.append(candidate(start, start + 1_000_000, index: candidates.count))
             }
             library.append(AppleHealthLibraryRunWindow(
-                startSeconds: 500_000 + start,
-                endSeconds: 600_000 + start
+                startSeconds: 5_000_000 + start,
+                endSeconds: 6_000_000 + start
             ))
         }
 
@@ -325,23 +332,18 @@ import Testing
         )
 
         #expect(reads <= readBound(candidates: candidates.count, library: library.count))
-        #expect(
-            tally(candidates) == [
-            "duplicate": 400,
-            "possibleDuplicate": 1_800,
-        ]
-        )
+        #expect(tally(candidates) == ["ready": 1, "possibleDuplicate": 2_199])
     }
 
     private func candidate(_ start: Int64, _ end: Int64, index: Int) -> AppleHealthWorkoutCandidate {
         AppleHealthWorkoutCandidate(id: "\(index)", sourceIndex: index, window: window(start, end))
     }
 
-    /// Two binary searches per candidate, each reading about log2 of the windows
-    /// it searches and then one end.
+    /// Two lookups and an insertion per candidate and an insertion per stored
+    /// run, each a binary search and a walk of about log2 steps.
     private func readBound(candidates: Int, library: Int) -> Int {
         let searchLength = Int.bitWidth - (candidates + library).leadingZeroBitCount + 1
-        return 2 * candidates * searchLength
+        return 2 * (3 * candidates + library) * searchLength
     }
 
     /// Candidates counted by status.
@@ -349,44 +351,38 @@ import Testing
         Dictionary(grouping: candidates) { "\($0.status)" }.mapValues(\.count)
     }
 
-    /// The definition flagging must reproduce: every pair of candidates, then
-    /// every candidate against every stored run.
+    /// The definition flagging must reproduce: every candidate against every
+    /// stored run, then every remaining candidate against every kept one.
     private func flaggedByComparingEveryPair(
         _ candidates: [AppleHealthWorkoutCandidate],
         library: [AppleHealthLibraryRunWindow]
     ) -> [AppleHealthWorkoutCandidate] {
-        func match(
-            _ start: Int64, _ end: Int64, _ otherStart: Int64, _ otherEnd: Int64
-        ) -> AppleHealthCandidateStatus? {
-            if start == otherStart, end == otherEnd { return .duplicate }
-            if start < otherEnd, otherStart < end { return .possibleDuplicate }
-            return nil
-        }
-        // An exact match outranks an overlap; a weaker match never downgrades.
-        func raise(_ candidate: inout AppleHealthWorkoutCandidate, to status: AppleHealthCandidateStatus) {
-            if status == .duplicate || candidate.status == .ready {
-                candidate.status = status
-            }
+        func overlap(_ lhs: AppleHealthLibraryRunWindow, _ rhs: AppleHealthLibraryRunWindow) -> Bool {
+            lhs.startSeconds < rhs.endSeconds && rhs.startSeconds < lhs.endSeconds
         }
         var candidates = candidates
-        for first in candidates.indices {
-            for second in candidates.indices where second > first {
-                let lhs = candidates[first].window
-                let rhs = candidates[second].window
-                guard let status = match(
-                    lhs.startSeconds, lhs.endSeconds, rhs.startSeconds, rhs.endSeconds
-                ) else { continue }
-                raise(&candidates[first], to: status)
-                raise(&candidates[second], to: status)
-            }
+        let windows = candidates.map {
+            AppleHealthLibraryRunWindow(startSeconds: $0.window.startSeconds, endSeconds: $0.window.endSeconds)
         }
         for index in candidates.indices {
-            for run in library {
-                let window = candidates[index].window
-                guard let status = match(
-                    window.startSeconds, window.endSeconds, run.startSeconds, run.endSeconds
-                ) else { continue }
-                raise(&candidates[index], to: status)
+            if library.contains(windows[index]) {
+                candidates[index].status = .duplicate
+            } else if library.contains(where: { overlap($0, windows[index]) }) {
+                candidates[index].status = .possibleDuplicate
+            }
+        }
+        // These candidates have neither a route nor heart rate.
+        let longestFirst = candidates.indices.filter { candidates[$0].status == .ready }.sorted {
+            let lhs = windows[$0].endSeconds - windows[$0].startSeconds
+            let rhs = windows[$1].endSeconds - windows[$1].startSeconds
+            return (-lhs, $0) < (-rhs, $1)
+        }
+        var kept: [AppleHealthLibraryRunWindow] = []
+        for index in longestFirst {
+            if kept.contains(where: { $0 == windows[index] || overlap($0, windows[index]) }) {
+                candidates[index].status = .possibleDuplicate
+            } else {
+                kept.append(windows[index])
             }
         }
         return candidates
@@ -446,8 +442,9 @@ import Testing
             statistics: [],
             routeArchivePath: nil
         )
-        let candidates = AppleHealthWorkoutCandidateBuilder.candidates(
-            from: AppleHealthExportScan(workouts: [entry]),
+        var candidates = AppleHealthWorkoutCandidateBuilder.candidates(from: AppleHealthExportScan(workouts: [entry]))
+        AppleHealthWorkoutCandidateBuilder.flagDuplicates(
+            in: &candidates,
             existingLibraryRuns: [
                 AppleHealthLibraryRunWindow(startSeconds: row.libraryStart, endSeconds: row.libraryEnd)
             ]

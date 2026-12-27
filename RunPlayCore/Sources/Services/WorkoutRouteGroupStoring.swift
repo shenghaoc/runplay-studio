@@ -7,12 +7,10 @@ import Foundation
 public protocol WorkoutRouteGroupStoring: Sendable {
     func assignRouteGroups(
         for workoutIDs: [UUID],
-        policy: RouteGroupingPolicy,
-        progress: (@Sendable (RouteGroupingPassProgress) -> Void)?
+        policy: RouteGroupingPolicy
     ) async throws -> WorkoutLibraryStoreActor.RouteGroupAssignmentPassResult
     func backfillRouteGroupAssignments(
-        policy: RouteGroupingPolicy,
-        progress: (@Sendable (RouteGroupingPassProgress) -> Void)?
+        policy: RouteGroupingPolicy
     ) async throws -> WorkoutLibraryStoreActor.RouteGroupAssignmentPassResult
     func renameRouteGroup(id: UUID, name: String?) async throws
     func mergeRouteGroups(sourceID: UUID, into targetID: UUID) async throws

@@ -376,7 +376,7 @@ struct ContentView: View {
             if appState.selectedWorkout != nil {
                 CompareView(appState: appState, comparison: appState.comparisonViewModel)
             } else {
-                EmptyStateView(onImport: { appState.showImporter = true }, onArchiveImport: { appState.showArchiveImporter = true })
+                noRunSelected
             }
         case .workout:
             if let workout = appState.selectedWorkout {
@@ -416,9 +416,26 @@ struct ContentView: View {
                         }
                     }
             } else {
-                EmptyStateView(onImport: { appState.showImporter = true }, onArchiveImport: { appState.showArchiveImporter = true })
+                noRunSelected
             }
         }
+    }
+
+    private var noRunSelected: some View {
+        ContentUnavailableView {
+            Label("No Run Selected", systemImage: "figure.run")
+        } description: {
+            Text("Import a GPX, TCX, FIT, or JSON file\nto visualize your run")
+        } actions: {
+            Button("Import File", systemImage: "doc.badge.plus") { appState.showImporter = true }
+                .buttonStyle(.borderedProminent)
+                .help("Import a GPX, TCX, FIT, or JSON workout file")
+            Button("Import Strava Archive", systemImage: "archivebox") { appState.showArchiveImporter = true }
+                .help("Import workouts from a Strava bulk-export archive")
+        }
+        .controlSize(.large)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(AppDesign.workspaceBackground)
     }
 
     @ViewBuilder

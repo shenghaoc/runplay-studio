@@ -272,8 +272,8 @@ import ZIPFoundation
         #expect(result.droppedWorkoutCount == 0)
     }
 
-    /// Overlapping workouts are flagged on the candidates the scan returns.
-    @Test func testOverlappingWorkoutsAreFlaggedAsPossibleDuplicates() async throws {
+    /// The scan returns one of two overlapping workouts as new.
+    @Test func testOneOfTwoOverlappingWorkoutsIsNew() async throws {
         let first = runningWorkout("2026-09-01 08:00:00 +0000", "2026-09-01 09:00:00 +0000")
         let second = runningWorkout("2026-09-01 08:30:00 +0000", "2026-09-01 09:30:00 +0000")
         let url = try writeZip(named: "export.zip", entries: [
@@ -282,7 +282,25 @@ import ZIPFoundation
 
         let result = try await makeService().scan(archiveAt: url)
 
-        #expect(result.candidates.map(\.status) == [.possibleDuplicate, .possibleDuplicate])
+        #expect(result.candidates.map(\.status) == [.ready, .possibleDuplicate])
+        #expect(result.counts == WorkoutBatchScanCounts(newCount: 1, possibleDuplicateCount: 1))
+    }
+
+    /// A copy that names a route file the archive does not hold has no route, so
+    /// the copy whose file is there is kept.
+    @Test func testACopyWhoseRouteFileIsMissingLosesToOneWithARoute() async throws {
+        let url = try writeZip(named: "export.zip", entries: [
+            (Self.exportPath, healthDocument(workouts:
+                runningWorkout(route: "/workout-routes/route_absent.gpx")
+                + runningWorkout(route: "/workout-routes/route_1.gpx")
+            )),
+            (Self.routePath, routeGPX()),
+        ])
+
+        let result = try await makeService().scan(archiveAt: url)
+
+        #expect(result.candidates.map(\.status) == [.possibleDuplicate, .ready])
+        #expect(result.newRuns.map(\.routeArchivePath) == [Self.routePath])
     }
 
     /// Whole seconds since the epoch for a UTC instant, computed independently of
