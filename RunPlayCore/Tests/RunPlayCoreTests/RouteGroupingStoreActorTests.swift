@@ -204,11 +204,9 @@ import Testing
         #expect(after.representativeSummary?.workoutID == joiner.id, "the representative was re-picked")
         var unmaterialized = after
         unmaterialized.derivedName = nil
-        let fresh = WorkoutRouteGroup.derivedDisplayNames(
-            for: [unmaterialized],
-            loopClosureDistanceMeters: WorkoutRouteGroup.defaultLoopClosureDistanceMeters
-        )[after.id]
-        #expect(fresh != stored, "the new representative would derive a different name")
+        var fresh = [unmaterialized]
+        WorkoutRouteGroup.materializeDerivedNames(in: &fresh)
+        #expect(fresh[0].derivedName != stored, "the new representative would derive a different name")
         #expect(after.derivedName == stored, "the stored name does not follow the re-pick")
     }
 

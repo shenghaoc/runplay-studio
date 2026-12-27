@@ -642,12 +642,6 @@ struct WorkoutLibraryView: View {
     /// the full browser.
     @ViewBuilder
     private var routeFilterMenu: some View {
-        // Derived names are set-level: a name is only disambiguated against the
-        // whole sibling set, so derive once over every group and index by id.
-        // Deriving over the `prefix(15)` window instead would name a group
-        // bare here while the Routes workspace shows it with a token, and
-        // deriving per row would re-derive the entire set O(n²) times.
-        let names = derivedRouteGroupNames
         // Run count and date span under each name, from one pass over the
         // library entries — the same membership the filter evaluates.
         let details = RouteGroupMenuDetail.details(for: viewModel.entries)
@@ -670,7 +664,7 @@ struct WorkoutLibraryView: View {
                         get: { viewModel.routeFilter == .group(group.id) },
                         set: { _ in viewModel.routeFilter = .group(group.id) }
                     )) {
-                        Text(Self.routeFilterMenuName(for: group, derivedNames: names))
+                        Text(group.displayName)
                         if let detail = details[group.id] {
                             Text(detail.subtitle())
                         }
@@ -681,8 +675,7 @@ struct WorkoutLibraryView: View {
         } label: {
             Text("Route")
             Text(WorkoutLibraryFilterMenuSubtitle.route(viewModel.routeFilter) { id in
-                viewModel.routeGroups.first { $0.id == id }
-                    .map { Self.routeFilterMenuName(for: $0, derivedNames: names) }
+                viewModel.routeGroups.first { $0.id == id }?.displayName
             })
         }
     }
@@ -694,29 +687,6 @@ struct WorkoutLibraryView: View {
             filter: { viewModel.routeFilter },
             setFilter: { viewModel.routeFilter = $0 }
         )
-    }
-
-    /// Collision-aware derived names for every route group, computed from the
-    /// persisted representative summaries (no snapshot loads on the filter
-    /// path).
-    private var derivedRouteGroupNames: [UUID: String] {
-        WorkoutRouteGroup.derivedDisplayNames(
-            for: viewModel.routeGroups,
-            loopClosureDistanceMeters: WorkoutRouteGroup.defaultLoopClosureDistanceMeters
-        )
-    }
-
-    /// Menu label for one route group: the user name, else its entry in the
-    /// set-level derived names, else the plain fallback.
-    static func routeFilterMenuName(
-        for group: WorkoutRouteGroup,
-        derivedNames: [UUID: String]
-    ) -> String {
-        if let name = group.name, !name.isEmpty {
-            return name
-        }
-        return derivedNames[group.id]
-            ?? String(localized: "route_group.unnamed", defaultValue: "Route", bundle: .main)
     }
 
     // MARK: - Content

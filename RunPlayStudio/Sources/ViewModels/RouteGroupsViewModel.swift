@@ -185,14 +185,6 @@ final class RouteGroupsViewModel {
 
         var built: [RouteGroupRow] = []
         built.reserveCapacity(groups.count)
-        // Derived names are set-level: collisions are only visible against the
-        // sibling set. Derive once for the whole rebuild and index by id —
-        // deriving per row would re-derive the entire set O(n²) times and
-        // produce names that ignore one another.
-        let derivedNames = WorkoutRouteGroup.derivedDisplayNames(
-            for: groups,
-            loopClosureDistanceMeters: WorkoutRouteGroup.defaultLoopClosureDistanceMeters
-        )
         for group in groups {
             let memberIDs = memberIDsByGroup[group.id] ?? []
             let members = memberIDs.compactMap { workoutsByID[$0] }
@@ -203,11 +195,9 @@ final class RouteGroupsViewModel {
                 return pace.isFinite && pace > 0 ? pace : nil
             }
             let dates = members.compactMap { WorkoutLibraryEntry.canonicalStartDate(for: $0) }
-            let displayName = derivedNames[group.id]
-                ?? String(localized: "route_group.unnamed", defaultValue: "Route", bundle: .main)
             built.append(RouteGroupRow(
                 id: group.id,
-                displayName: displayName,
+                displayName: group.displayName,
                 runCount: members.count,
                 lastRunDate: dates.max(),
                 bestPaceSecondsPerKilometer: vDSP.bounds(paces)?.minimum,

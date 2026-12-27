@@ -233,12 +233,7 @@ struct PersonalHeatmapView: View {
     /// filter arrangement uses it. The menu label truncates at its tail
     /// whatever `truncationMode` says, so a suffix is the part that goes.
     private func routePicker(truncating: Bool) -> some View {
-        // Derived names are set-level: a name is only disambiguated against the
-        // whole sibling set, so derive once per picker build and index by id.
-        // Deriving over the `prefix(15)` window would name a group bare here
-        // while the Routes workspace shows it with a token.
-        let names = derivedRouteGroupNames
-        let filterTitle = heatmapRouteFilterTitle(derivedNames: names)
+        let filterTitle = heatmapRouteFilterTitle
         // Run count and date span under each name, from the library entries
         // (the same membership the All Runs route filter shows).
         let details = RouteGroupMenuDetail.details(for: appState.workoutLibrary.entries)
@@ -262,7 +257,7 @@ struct PersonalHeatmapView: View {
                         get: { viewModel.routeFilter == .group(group.id) },
                         set: { _ in viewModel.routeFilter = .group(group.id) }
                     )) {
-                        Text(Self.heatmapRouteMenuName(for: group, derivedNames: names))
+                        Text(group.displayName)
                         if let detail = details[group.id] {
                             Text(detail.subtitle())
                         }
@@ -303,17 +298,7 @@ struct PersonalHeatmapView: View {
         )
     }
 
-    /// Collision-aware derived names for every route group, computed from the
-    /// persisted representative summaries (no snapshot loads on the filter
-    /// path).
-    private var derivedRouteGroupNames: [UUID: String] {
-        WorkoutRouteGroup.derivedDisplayNames(
-            for: viewModel.routeGroups,
-            loopClosureDistanceMeters: WorkoutRouteGroup.defaultLoopClosureDistanceMeters
-        )
-    }
-
-    private func heatmapRouteFilterTitle(derivedNames: [UUID: String]) -> String {
+    private var heatmapRouteFilterTitle: String {
         switch viewModel.routeFilter {
         case .anyRoute:
             return String(localized: "heatmap.route.any", defaultValue: "Any Route", bundle: .main)
@@ -321,23 +306,10 @@ struct PersonalHeatmapView: View {
             return String(localized: "heatmap.route.ungrouped", defaultValue: "Not on a Route", bundle: .main)
         case .group(let groupID):
             if let group = viewModel.routeGroups.first(where: { $0.id == groupID }) {
-                return Self.heatmapRouteMenuName(for: group, derivedNames: derivedNames)
+                return group.displayName
             }
             return String(localized: "heatmap.route.any", defaultValue: "Any Route", bundle: .main)
         }
-    }
-
-    /// Menu label for one route group: the user name, else its entry in the
-    /// set-level derived names, else the plain fallback.
-    static func heatmapRouteMenuName(
-        for group: WorkoutRouteGroup,
-        derivedNames: [UUID: String]
-    ) -> String {
-        if let name = group.name, !name.isEmpty {
-            return name
-        }
-        return derivedNames[group.id]
-            ?? String(localized: "route_group.unnamed", defaultValue: "Route", bundle: .main)
     }
 
     // Each picker is bounded by the other, so an inverted range cannot be

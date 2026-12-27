@@ -2,9 +2,8 @@ import Foundation
 import Testing
 @testable import RunPlayCore
 
-/// Materialized derived route-group names: decided once when a
-/// group is first persisted, frozen afterwards, carried across a re-cluster,
-/// and kept apart from user-assigned names.
+/// Automatic route-group names: set once when a group is first saved,
+/// carried across a re-cluster, and kept apart from user-assigned names.
 @Suite struct RouteGroupMaterializedNameTests {
     private let service = RouteGroupingService()
 
@@ -36,158 +35,69 @@ import Testing
         return Dictionary(uniqueKeysWithValues: copy.map { ($0.id, $0) })
     }
 
-    private func displayNames(_ groups: [WorkoutRouteGroup]) -> [UUID: String] {
-        WorkoutRouteGroup.derivedDisplayNames(
-            for: groups,
-            loopClosureDistanceMeters: WorkoutRouteGroup.defaultLoopClosureDistanceMeters
-        )
+    private let base = WorkoutRouteGroup.defaultDisplayName(distanceMeters: 1_200, closesLoop: true)
+
+    // MARK: - Numbered names
+
+    @Test func testGroupsWithTheSameBaseNameAreNumberedFromTwo() {
+        var groups = [
+            loop(id: uuid(3), bearingDegrees: 0),
+            loop(id: uuid(1), bearingDegrees: 0, name: "Home"),
+            loop(id: uuid(2), bearingDegrees: 90),
+            loop(id: uuid(4), bearingDegrees: 0, distanceMeters: 5_000)
+        ]
+        WorkoutRouteGroup.materializeDerivedNames(in: &groups)
+        #expect(groups.map(\.derivedName) == [base, base + " 2", base + " 3", "5.0 km Loop"])
+        #expect(groups.map(\.displayName) == [base, "Home", base + " 3", "5.0 km Loop"])
     }
 
-    // MARK: - Migration
-
-    /// Materializing must persist exactly the names the surfaces already show
-    /// for unnamed groups, and give every group — user-named ones too — a
-    /// distinct derived name.
-    @Test func testMigrationPersistsTheNamesAlreadyShownAndEveryDerivedNameIsDistinct() throws {
-        let seed: UInt64 = 7
-        let population = RouteGroupingFixtures.derivedNamePopulation(seed: seed, count: 300)
-        let shownBefore = displayNames(population)
-        let migrated = materialized(population)
-
-        for group in population where (group.name ?? "").isEmpty {
-            #expect(
-                migrated[group.id]?.derivedName == shownBefore[group.id],
-                "seed \(seed): migration renamed an unnamed group"
-            )
+    @Test func testANewGroupTakesTheFirstNumberThatIsFree() {
+        let stored = [base, base + " 3"].enumerated().map { index, name in
+            loop(id: uuid(UInt8(10 + index)), bearingDegrees: 0, derivedName: name)
         }
-        let derived = migrated.values.compactMap(\.derivedName)
-        #expect(derived.count == population.count, "seed \(seed): every group is materialized")
-        #expect(Set(derived).count == derived.count, "seed \(seed): derived names collide")
-        // Surfaces show the same names after materialization as before it.
-        #expect(displayNames(Array(migrated.values)) == shownBefore, "seed \(seed)")
+        let result = materialized(stored + [loop(id: uuid(1), bearingDegrees: 0), loop(id: uuid(2), bearingDegrees: 0)])
+        #expect(result[uuid(1)]?.derivedName == base + " 2")
+        #expect(result[uuid(2)]?.derivedName == base + " 4")
     }
 
-    @Test func testMaterializationIsIdempotentAndOrderIndependent() {
-        let population = RouteGroupingFixtures.derivedNamePopulation(seed: 21, count: 300)
-        let once = materialized(population)
-        let twice = materialized(Array(once.values))
-        #expect(once == twice)
-        #expect(materialized(population.reversed()) == once)
+    /// A finish 90 m from the start closes a loop; one 110 m away does not.
+    @Test(arguments: [(finishNorthMeters: 90.0, name: "5.0 km Loop"), (110.0, "5.0 km Route")])
+    func testAFinishWithin100MetresOfTheStartIsALoop(finishNorthMeters: Double, name: String) {
+        var group = loop(id: uuid(1), bearingDegrees: 0, distanceMeters: 5_000)
+        group.representativeSummary?.facts.finishLatitude += finishNorthMeters / RouteGroupingFixtures.metersPerDegreeLatitude
+        #expect(materialized([group])[uuid(1)]?.derivedName == name)
     }
 
-    // MARK: - Frozen after creation
+    // MARK: - Set once
 
-    /// A representative change — here the quality rule picking a member
-    /// that points the other way — must not move a stored name.
-    @Test func testStoredNameIgnoresRepresentativeChange() throws {
-        let group = try #require(
-            materialized([
-            loop(id: uuid(1), bearingDegrees: 45),
-            loop(id: uuid(2), bearingDegrees: 90)
-        ])[uuid(1)]
-        )
-        let stored = try #require(group.derivedName)
-        #expect(stored.hasSuffix("(NE)"), "got \(stored)")
+    /// A new representative, another group that leaves and a second pass
+    /// must not move a stored name.
+    @Test func testAStoredNameNeverChanges() throws {
+        let named = materialized([loop(id: uuid(1), bearingDegrees: 0), loop(id: uuid(2), bearingDegrees: 0)])
+        var second = try #require(named[uuid(2)])
+        #expect(second.derivedName == base + " 2")
 
-        var reversed = group
-        reversed.representativeSummary = loop(id: uuid(9), bearingDegrees: 225).representativeSummary
-        #expect(displayNames([reversed, loop(id: uuid(2), bearingDegrees: 90)])[group.id] == stored)
-        #expect(materialized([reversed])[group.id]?.derivedName == stored)
+        second.representativeSummary = loop(id: uuid(9), bearingDegrees: 0, distanceMeters: 5_000).representativeSummary
+        #expect(materialized([second])[uuid(2)]?.derivedName == base + " 2")
     }
 
-    /// A newcomer refines around the names already shown; the name the user
-    /// has learned stays bare.
-    @Test func testNewcomerRefinesAroundAStoredName() throws {
-        let existing = try #require(materialized([loop(id: uuid(1), bearingDegrees: 0)])[uuid(1)])
-        let base = WorkoutRouteGroup.defaultDisplayName(distanceMeters: 1_200, closesLoop: true)
-        #expect(existing.derivedName == base)
-
-        let after = materialized([existing, loop(id: uuid(2), bearingDegrees: 90)])
-        #expect(after[uuid(1)]?.derivedName == base, "the stored name never moves")
-        #expect(after[uuid(2)]?.derivedName == base + " (E)")
-
-        // Same answer on the read path before the newcomer is persisted.
-        #expect(displayNames([existing, loop(id: uuid(2), bearingDegrees: 90)])[uuid(2)] == base + " (E)")
-    }
-
-    /// A newcomer whose whole compass ladder is taken falls through to its
-    /// id digest rather than duplicating a stored name.
-    @Test func testNewcomerFallsThroughToDigestWhenEveryCompassRungIsTaken() throws {
-        let base = WorkoutRouteGroup.defaultDisplayName(distanceMeters: 1_200, closesLoop: true)
-        let occupants = [base, base + " (N)", base + " (NNE)"].enumerated().map { index, name in
-            loop(id: uuid(UInt8(10 + index)), bearingDegrees: 200, distanceMeters: 1_200, derivedName: name)
-        }
-        let newcomer = loop(id: uuid(1), bearingDegrees: 20)
-        let name = try #require(materialized(occupants + [newcomer])[uuid(1)]?.derivedName)
-        let digest = WorkoutRouteGroup.stableDigestHex(for: uuid(1))
-        #expect(name == base + " (NNE·\(digest.prefix(3)))")
-    }
-
-    // MARK: - User-assigned names stay apart
-
-    @Test func testRenameAndResetRoundTripsTheStoredName() throws {
+    @Test func testClearingARenameReturnsTheAutomaticName() throws {
         var group = try #require(materialized([loop(id: uuid(1), bearingDegrees: 0)])[uuid(1)])
-        let stored = try #require(group.derivedName)
-
         group.name = "Canal Loop"
-        #expect(displayNames([group])[group.id] == "Canal Loop")
-        #expect(materialized([group])[group.id]?.derivedName == stored, "renaming is non-destructive")
+        #expect(group.displayName == "Canal Loop")
+        #expect(materialized([group])[uuid(1)]?.derivedName == base)
 
         group.name = nil
-        #expect(displayNames([group])[group.id] == stored, "clearing the rename returns the original")
+        #expect(group.displayName == base)
     }
 
-    @Test func testUserNamesAreNeverSuffixedButStillGetDistinctDerivedNames() throws {
-        let result = materialized([
-            loop(id: uuid(1), bearingDegrees: 0, name: "Home"),
-            loop(id: uuid(2), bearingDegrees: 90, name: "Home"),
-            loop(id: uuid(3), bearingDegrees: 180)
-        ])
-        let names = displayNames(Array(result.values))
-        #expect(names[uuid(1)] == "Home")
-        #expect(names[uuid(2)] == "Home")
-
-        let base = WorkoutRouteGroup.defaultDisplayName(distanceMeters: 1_200, closesLoop: true)
-        #expect(result[uuid(3)]?.derivedName == base, "user-named groups do not unsettle an unnamed one")
-        let derived = [uuid(1), uuid(2), uuid(3)].compactMap { result[$0]?.derivedName }
-        #expect(Set(derived).count == 3, "got \(derived)")
-    }
-
-    // MARK: - Repair
-
-    @Test func testDuplicatedStoredNameIsRepairedForTheLaterIDOnly() throws {
-        let base = WorkoutRouteGroup.defaultDisplayName(distanceMeters: 1_200, closesLoop: true)
-        let result = materialized([
-            loop(id: uuid(2), bearingDegrees: 90, derivedName: base),
-            loop(id: uuid(1), bearingDegrees: 0, derivedName: base)
-        ])
-        #expect(result[uuid(1)]?.derivedName == base)
-        #expect(result[uuid(2)]?.derivedName == base + " (E)")
-    }
-
-    @Test func testGroupWithoutSummaryStaysUnmaterialized() {
-        let bare = WorkoutRouteGroup(id: uuid(1))
-        #expect(materialized([bare])[uuid(1)]?.derivedName == nil)
+    @Test func testAGroupWithoutARepresentativeHasNoAutomaticName() throws {
+        let bare = try #require(materialized([WorkoutRouteGroup(id: uuid(1))])[uuid(1)])
+        #expect(bare.derivedName == nil)
+        #expect(bare.displayName == "Route")
     }
 
     // MARK: - Persistence
-
-    @Test func testLegacyGroupWithoutDerivedNameDecodesAndRoundTrips() throws {
-        let legacy = """
-        {"id":"\(uuid(1).uuidString)","name":"Canal"}
-        """
-        let decoded = try JSONDecoder().decode(WorkoutRouteGroup.self, from: Data(legacy.utf8))
-        #expect(decoded.name == "Canal")
-        #expect(decoded.derivedName == nil)
-
-        var named = decoded
-        named.derivedName = "1.2 km Loop (NE)"
-        let roundTripped = try JSONDecoder().decode(
-            WorkoutRouteGroup.self,
-            from: JSONEncoder().encode(named)
-        )
-        #expect(roundTripped == named)
-    }
 
     @Test func testSettlingRouteGroupsMaterializesDerivedName() {
         let workoutID = uuid(9)
