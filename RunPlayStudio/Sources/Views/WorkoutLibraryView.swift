@@ -18,6 +18,8 @@ struct WorkoutLibraryView: View {
     /// The inspector's state is per window, and it starts closed.
     @SceneStorage(inspectorStorageKey) private var showsInspector = false
     @State private var nameFocusRequest: UUID?
+    /// Tells this page's menu actions from those of an earlier page.
+    @State private var pageID = UUID()
 
     init(appState: AppState, viewModel: WorkoutLibraryViewModel, organization: LibraryOrganizationModel) {
         self.appState = appState
@@ -56,7 +58,9 @@ struct WorkoutLibraryView: View {
 
     private var libraryActions: LibraryActions {
         LibraryActions(
-            isAvailable: { true },
+            owners: [ObjectIdentifier(appState), ObjectIdentifier(viewModel), ObjectIdentifier(organization)],
+            pageID: pageID,
+            isAvailable: { appState.workspaceMode == .workoutLibrary },
             focusSearch: { searchFocused = true },
             canOpenSelection: { canOpenSelection },
             openSelection: openSelectedWorkout,

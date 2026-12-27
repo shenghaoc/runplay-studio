@@ -26,13 +26,24 @@ struct ElevationActions {
 }
 
 /// Library commands valid while All Runs owns focus.
-struct LibraryActions {
+///
+/// Two values are equal when they belong to the same page and model objects,
+/// because each action reads the current state from them. Without this, every
+/// redraw of All Runs publishes a new value and the window toolbar updates
+/// again, which can freeze the app.
+struct LibraryActions: Equatable {
+    /// The app, All Runs and organization models that the actions use.
+    var owners: [ObjectIdentifier]
+    /// The All Runs page, which is a new one after each visit to another page.
+    var pageID: UUID
     var isAvailable: () -> Bool = { false }
     var focusSearch: () -> Void = {}
     var canOpenSelection: () -> Bool = { false }
     var openSelection: () -> Void = {}
     var canEditTags: () -> Bool = { false }
     var editTags: () -> Void = {}
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.owners == rhs.owners && lhs.pageID == rhs.pageID }
 }
 
 /// Map commands that target the currently visible map surface.

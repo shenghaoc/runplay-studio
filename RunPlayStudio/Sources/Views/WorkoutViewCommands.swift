@@ -10,7 +10,10 @@ extension FocusedValues {
 }
 
 /// Actions for top-level workspace navigation from the menu bar.
-struct AppWorkspaceActions {
+struct AppWorkspaceActions: Equatable {
+    /// The app model that the actions use. Two values of the same app are
+    /// equal, so a redraw does not publish a new one.
+    var owner: ObjectIdentifier
     var showPersonalHeatmap: () -> Void
     var showTrends: () -> Void
     var showPersonalRecords: () -> Void
@@ -19,6 +22,8 @@ struct AppWorkspaceActions {
     var importFile: () -> Void = {}
     var importStravaArchive: () -> Void = {}
     var importAppleHealthExport: () -> Void = {}
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.owner == rhs.owner }
 }
 
 extension FocusedValues {
