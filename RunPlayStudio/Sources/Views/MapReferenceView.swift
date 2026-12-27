@@ -406,9 +406,8 @@ struct MapReferenceView: View {
     }
 
     private var openInMapsControl: some View {
-        let command = CommandRegistry.definition(for: .mapOpenInMaps)
-        return Button(action: openCurrentPointInMaps) {
-            Label(command.menuTitle, systemImage: Self.openInMapsSymbolName)
+        Button(action: openCurrentPointInMaps) {
+            Label("Open in Maps", systemImage: Self.openInMapsSymbolName)
                 .font(AppDesign.Typography.compactMetric)
         }
         .buttonStyle(.borderless)
@@ -416,9 +415,9 @@ struct MapReferenceView: View {
         .padding(.vertical, AppDesign.Spacing.small)
         .background(.regularMaterial)
         .clipShape(Capsule())
-        .help(command.purpose)
-        .accessibilityLabel(command.menuTitle)
-        .accessibilityHint(command.purpose)
+        .help("Opens the replay position in Apple Maps. This hands the location of that point to Apple Maps.")
+        .accessibilityLabel("Open in Maps")
+        .accessibilityHint("Opens the replay position in Apple Maps. This hands the location of that point to Apple Maps.")
     }
 
     @ViewBuilder

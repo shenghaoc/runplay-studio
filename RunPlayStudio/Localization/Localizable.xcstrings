@@ -318,22 +318,6 @@
         }
       }
     },
-    "%@ (when focused)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@（获得焦点时）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@（取得焦點時）"
-          }
-        }
-      }
-    },
     "%@ %@" : {
       "localizations" : {
         "en" : {
@@ -2986,22 +2970,6 @@
         }
       }
     },
-    "Any" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "任意"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "任何"
-          }
-        }
-      }
-    },
     "Any Route" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4460,22 +4428,6 @@
         }
       }
     },
-    "Command" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "命令"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "指令"
-          }
-        }
-      }
-    },
     "Compare" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4948,22 +4900,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "校正新匯入的跑步"
-          }
-        }
-      }
-    },
-    "Correct this run's elevation from DEM tiles" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 DEM 瓦片校正此次跑步的海拔"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用 DEM 圖磚校正此次跑步的海拔"
           }
         }
       }
@@ -6494,22 +6430,6 @@
         }
       }
     },
-    "Edit tags for selection" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "编辑所选项的标签"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "編輯所選項目的標籤"
-          }
-        }
-      }
-    },
     "Edit tags for the selected library workout(s)" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7124,22 +7044,6 @@
         }
       }
     },
-    "Export combined CSV" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导出合并的 CSV"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯出合併的 CSV"
-          }
-        }
-      }
-    },
     "Export Complete" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7184,22 +7088,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匯出距離分段（CSV）"
-          }
-        }
-      }
-    },
-    "Export distance splits as CSV" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将距离分段导出为 CSV"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "將距離分段匯出為 CSV"
           }
         }
       }
@@ -7344,22 +7232,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匯出記錄圈（CSV）"
-          }
-        }
-      }
-    },
-    "Export recorded laps as CSV" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将记录圈导出为 CSV"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "將記錄圈匯出為 CSV"
           }
         }
       }
@@ -7700,22 +7572,6 @@
         }
       }
     },
-    "Faster replay speed" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加快回放速度"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加快回放速度"
-          }
-        }
-      }
-    },
     "Favourite" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8000,22 +7856,6 @@
         }
       }
     },
-    "Fit the visible map content" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缩放以完整显示地图内容"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "縮放以完整顯示地圖內容"
-          }
-        }
-      }
-    },
     "Fit the visible route, comparison routes, or heatmap" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8080,22 +7920,6 @@
         }
       }
     },
-    "Focus library search" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将焦点移到资料库搜索栏"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "將焦點移到資料庫搜尋欄位"
-          }
-        }
-      }
-    },
     "Focus the All Runs search field" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8140,22 +7964,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "跟隨跑者"
-          }
-        }
-      }
-    },
-    "Follow the runner on the map" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在地图上跟随跑者"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在地圖上跟隨跑者"
           }
         }
       }
@@ -9220,38 +9028,6 @@
         }
       }
     },
-    "Import a single workout file" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导入单个运动文件"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯入單一運動檔案"
-          }
-        }
-      }
-    },
-    "Import a Strava archive" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导入 Strava 存档"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯入 Strava 封存檔"
-          }
-        }
-      }
-    },
     "Import a workout file or Strava archive" : {
       "localizations" : {
         "zh-Hans" : {
@@ -9264,22 +9040,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匯入運動檔案或 Strava 封存檔"
-          }
-        }
-      }
-    },
-    "Import an Apple Health export" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导入 Apple 健康导出文件"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯入 Apple 健康匯出檔案"
           }
         }
       }
@@ -10446,38 +10206,6 @@
         }
       }
     },
-    "Keyboard shortcuts" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "键盘快捷键"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "鍵盤快速鍵"
-          }
-        }
-      }
-    },
-    "Keyboard Shortcuts" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "键盘快捷键"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "鍵盤快速鍵"
-          }
-        }
-      }
-    },
     "Kilometer breakdown" : {
       "localizations" : {
         "zh-Hans" : {
@@ -11184,54 +10912,6 @@
         }
       }
     },
-    "Map style hybrid" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "地图样式：混合"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "地圖樣式：混合"
-          }
-        }
-      }
-    },
-    "Map style satellite" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "地图样式：卫星"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "地圖樣式：衛星"
-          }
-        }
-      }
-    },
-    "Map style standard" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "地图样式：标准"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "地圖樣式：標準"
-          }
-        }
-      }
-    },
     "Map unavailable" : {
       "localizations" : {
         "zh-Hans" : {
@@ -11532,22 +11212,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中位數 %@。"
-          }
-        }
-      }
-    },
-    "Menu" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "菜单"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選單"
           }
         }
       }
@@ -13142,22 +12806,6 @@
         }
       }
     },
-    "Open keyboard shortcuts help" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开键盘快捷键帮助"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打開鍵盤快速鍵說明"
-          }
-        }
-      }
-    },
     "Open options for exporting the route replay as an MP4 video. Disabled when the workout cannot be exported as video." : {
       "localizations" : {
         "zh-Hans" : {
@@ -13206,38 +12854,6 @@
         }
       }
     },
-    "Open Records" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开个人纪录"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打開個人紀錄"
-          }
-        }
-      }
-    },
-    "Open Routes" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打開路線"
-          }
-        }
-      }
-    },
     "Open Run" : {
       "localizations" : {
         "zh-Hans" : {
@@ -13254,38 +12870,6 @@
         }
       }
     },
-    "Open Selected Run" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开所选跑步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打開所選跑步"
-          }
-        }
-      }
-    },
-    "Open selected workout" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开所选运动"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打開所選運動"
-          }
-        }
-      }
-    },
     "Open smart collection “%@”" : {
       "localizations" : {
         "zh-Hans" : {
@@ -13298,54 +12882,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打開智慧型合集「%@」"
-          }
-        }
-      }
-    },
-    "Open the replay position in Apple Maps" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Apple 地图中打开回放位置"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Apple 地圖中打開回放位置"
-          }
-        }
-      }
-    },
-    "Open the single selected All Runs row" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开“所有跑步”中唯一选中的行"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打開「所有跑步」中唯一選取的列"
-          }
-        }
-      }
-    },
-    "Open Trends" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开趋势"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打開趨勢"
           }
         }
       }
@@ -13976,22 +13512,6 @@
         }
       }
     },
-    "Play or pause replay" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "播放或暂停回放"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "播放或暫停回放"
-          }
-        }
-      }
-    },
     "Play replay" : {
       "localizations" : {
         "zh-Hans" : {
@@ -14418,22 +13938,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "紫色"
-          }
-        }
-      }
-    },
-    "Purpose" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用途"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用途"
           }
         }
       }
@@ -15384,22 +14888,6 @@
         }
       }
     },
-    "Restart replay from the beginning" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "从头重新开始回放"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "從頭重新開始回放"
-          }
-        }
-      }
-    },
     "Restart replay from the beginning and pause" : {
       "localizations" : {
         "zh-Hans" : {
@@ -15694,70 +15182,6 @@
         }
       }
     },
-    "Route color by elevation" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按海拔为路线着色"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "依海拔為路線著色"
-          }
-        }
-      }
-    },
-    "Route color by heart rate" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按心率为路线着色"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "依心率為路線著色"
-          }
-        }
-      }
-    },
-    "Route color by pace" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按配速为路线着色"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "依配速為路線著色"
-          }
-        }
-      }
-    },
-    "Route color by power" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按功率为路线着色"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "依功率為路線著色"
-          }
-        }
-      }
-    },
     "Route color mode" : {
       "localizations" : {
         "zh-Hans" : {
@@ -15770,22 +15194,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "路線著色模式"
-          }
-        }
-      }
-    },
-    "Route color solid" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以纯色为路线着色"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以純色為路線著色"
           }
         }
       }
@@ -16848,22 +16256,6 @@
         }
       }
     },
-    "Seek replay backward five seconds" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回放后退 5 秒"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回放後退 5 秒"
-          }
-        }
-      }
-    },
     "Seek replay forward by five elapsed seconds" : {
       "localizations" : {
         "zh-Hans" : {
@@ -16876,22 +16268,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "依總用時將回放前進 5 秒"
-          }
-        }
-      }
-    },
-    "Seek replay forward five seconds" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回放前进 5 秒"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回放前進 5 秒"
           }
         }
       }
@@ -17468,38 +16844,6 @@
         }
       }
     },
-    "Sheet" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "表单"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "表單"
-          }
-        }
-      }
-    },
-    "Shortcut" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "快捷键"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "快速鍵"
-          }
-        }
-      }
-    },
     "Show all favourites in All Runs" : {
       "localizations" : {
         "zh-Hans" : {
@@ -17772,22 +17116,6 @@
         }
       }
     },
-    "Show the keyboard shortcuts reference" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示键盘快捷键参考"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示鍵盤快速鍵參考"
-          }
-        }
-      }
-    },
     "Show the map as a standard map, satellite imagery, or both" : {
       "localizations" : {
         "zh-Hans" : {
@@ -18012,22 +17340,6 @@
         }
       }
     },
-    "Slower replay speed" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "减慢回放速度"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "減慢回放速度"
-          }
-        }
-      }
-    },
     "Smart collection %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -18104,22 +17416,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用此標籤的智慧型合集將移除該條件。"
-          }
-        }
-      }
-    },
-    "Solid" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "纯色"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "純色"
           }
         }
       }
@@ -18216,22 +17512,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "來源：%@。"
-          }
-        }
-      }
-    },
-    "Space" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "空格键"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "空白鍵"
           }
         }
       }
@@ -18697,22 +17977,6 @@
         }
       }
     },
-    "Switch to Charts tab" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切换到“图表”标签页"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切換至「圖表」標籤頁"
-          }
-        }
-      }
-    },
     "Switch to distance-based comparison when route-aware alignment cannot be used" : {
       "localizations" : {
         "zh-Hans" : {
@@ -18725,54 +17989,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法使用路線感知對齊時，改為以距離為準的比較"
-          }
-        }
-      }
-    },
-    "Switch to Overview tab" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切换到“概览”标签页"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切換至「概覽」標籤頁"
-          }
-        }
-      }
-    },
-    "Switch to Segments tab" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切换到“路段”标签页"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切換至「路段」標籤頁"
-          }
-        }
-      }
-    },
-    "Switch to Splits tab" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切换到“分段”标签页"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切換至「分段」標籤頁"
           }
         }
       }
@@ -19419,22 +18635,6 @@
         }
       }
     },
-    "Toggle map 2D or 3D" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 2D 和 3D 之间切换地图"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 2D 與 3D 之間切換地圖"
-          }
-        }
-      }
-    },
     "Toggle route replay. Disabled while editing text." : {
       "localizations" : {
         "zh-Hans" : {
@@ -19963,22 +19163,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用記錄的海拔"
-          }
-        }
-      }
-    },
-    "Use recorded elevation for this run" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "为此跑步使用记录的海拔"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "為此跑步使用記錄的海拔"
           }
         }
       }
@@ -20590,22 +19774,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "運動本身不會被刪除。"
-          }
-        }
-      }
-    },
-    "Workspace" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "工作区"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "工作區"
           }
         }
       }

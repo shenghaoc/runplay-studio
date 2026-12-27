@@ -241,7 +241,7 @@ shows no error alert.
 - **Do** resolve export Light/Dark colors explicitly, so that the system appearance at render time does not change the PNG output.
 - **Do** prefer native SwiftUI components and SF Symbols over custom-drawn equivalents.
 - **Do** use the system text styles, not fixed point sizes, in the app's views. Only the fixed-size export card sets sizes itself.
-- **Do** route menu commands through focused action bundles, and list each shortcut in `CommandRegistry`, which Help → Keyboard Shortcuts shows.
+- **Do** route menu commands through focused action bundles, and write each title, shortcut and help text at its button in `WorkoutViewCommands`. The menu bar is the list of shortcuts.
 - **Do not** announce replay ticks or continuous progress; announce only deliberate state changes.
 - **Do** provide chart descriptors, map summaries, and non-colour identity for comparison (P/C text) when Differentiate Without Colour is enabled.
 

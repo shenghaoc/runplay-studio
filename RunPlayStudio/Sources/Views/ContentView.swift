@@ -66,7 +66,6 @@ struct ContentView: View {
     @SceneStorage(WorkoutLibraryView.inspectorStorageKey) private var showsLibraryInspector = false
     @State private var isWindowNarrow = false
     @State private var sidebarSelection: SidebarSelection?
-    @State private var showKeyboardShortcuts = false
     @State private var descendantPresentationActive = false
     @State private var exportCommandRelay = ExportCommandRelay()
     /// The visible map's actions, for the Fit Map toolbar item.
@@ -81,7 +80,6 @@ struct ContentView: View {
 
     private var isSheetPresented: Bool {
         appState.isModalPresentationActive
-            || showKeyboardShortcuts
             || descendantPresentationActive
     }
 
@@ -414,17 +412,11 @@ struct ContentView: View {
             importStravaArchive: { appState.showArchiveImporter = true },
             importAppleHealthExport: { appState.showAppleHealthImporter = true }
         ))
-        .focusedSceneValue(\.appPresentationActions, AppPresentationActions(
-            showKeyboardShortcuts: { showKeyboardShortcuts = true }
-        ))
         .focusedSceneValue(\.sheetPresentationActive, isSheetPresented)
-        .sheet(isPresented: $showKeyboardShortcuts) {
-            KeyboardShortcutsHelpView()
-        }
         .onPreferenceChange(CommandBlockingPresentationPreferenceKey.self) {
             descendantPresentationActive = $0
         }
-        .onChange(of: showKeyboardShortcuts || descendantPresentationActive, initial: true) { _, isActive in
+        .onChange(of: descendantPresentationActive, initial: true) { _, isActive in
             appState.isViewPresentationActive = isActive
         }
         .onReceive(NotificationCenter.default.publisher(for: .runPlayWorkspaceCommand)) { notification in
@@ -453,17 +445,12 @@ struct ContentView: View {
     private var fitMapToolbarItem: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             if let mapActions {
-                let definition = CommandRegistry.definition(for: .mapFit)
                 Button {
                     mapActions.fit()
                 } label: {
-                    Label {
-                        Text(definition.menuTitle)
-                    } icon: {
-                        Image(systemName: "viewfinder")
-                    }
+                    Label("Fit Map", systemImage: "viewfinder")
                 }
-                .help(definition.purpose)
+                .help("Fit the visible route, comparison routes, or heatmap")
                 .disabled(!mapActions.isAvailable())
             }
         }

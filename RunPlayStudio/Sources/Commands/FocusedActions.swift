@@ -149,11 +149,6 @@ extension WorkoutRouteColorMode {
     }
 }
 
-/// App-level presentation actions (help sheets, etc.).
-struct AppPresentationActions {
-    var showKeyboardShortcuts: () -> Void = {}
-}
-
 // MARK: - Focused value keys
 
 extension View {
@@ -194,10 +189,6 @@ private struct MapActionsKey: FocusedValueKey {
 
 private struct ExportActionsKey: FocusedValueKey {
     typealias Value = ExportActions
-}
-
-private struct AppPresentationActionsKey: FocusedValueKey {
-    typealias Value = AppPresentationActions
 }
 
 private struct SheetPresentationActiveKey: FocusedValueKey {
@@ -250,13 +241,8 @@ extension FocusedValues {
         set { self[ExportActionsKey.self] = newValue }
     }
 
-    var appPresentationActions: AppPresentationActions? {
-        get { self[AppPresentationActionsKey.self] }
-        set { self[AppPresentationActionsKey.self] = newValue }
-    }
-
     /// True while this window shows a sheet, alert or file panel. The menu
-    /// commands, except Keyboard Shortcuts, are then disabled; sheets still use
+    /// commands are then disabled; sheets still use
     /// their own cancel and default keys.
     var sheetPresentationActive: Bool? {
         get { self[SheetPresentationActiveKey.self] }

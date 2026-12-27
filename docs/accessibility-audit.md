@@ -14,11 +14,13 @@ Focused scene values publish action bundles from the active workspace:
 | `LibraryActions` | `WorkoutLibraryView` | Find, Edit Tags |
 | `MapActions` | Map / Heatmap / Comparison map | Fit, 2D/3D; Route Color, Follow Runner and Open in Maps (single-workout map only) |
 | `ExportActions` | `ContentView` workout workspace, relayed to `ExportView` | File → Export |
-| `AppPresentationActions` | `ContentView` | Help → Keyboard Shortcuts |
 | `workoutTabSelection` | `WorkoutDetailView` | Workout tabs |
 
-Authoritative inventory: `CommandRegistry` in
-`RunPlayStudio/Sources/Commands/CommandRegistry.swift`.
+`WorkoutViewCommands` (`RunPlayStudio/Sources/Views/WorkoutViewCommands.swift`)
+declares every menu command with its title, shortcut and help text. The menu
+bar lists the menu shortcuts; the app has no separate shortcut sheet. Local
+shortcuts, such as the bare arrows on the replay buttons, are described under
+the key rules below.
 
 `ExportView` sits in the window toolbar. A focused scene value published from
 a toolbar item does not reach the menu bar's `Commands`. The workout
@@ -49,8 +51,7 @@ for when scene focus is cleared after the main window reopens.
   text, as in every Mac app. The fields of the All Runs inspector have an undo
   history of their own, so there they never reach a change to a run.
 - **⌃⌘I**: Show or Hide Inspector in the View menu, from SwiftUI's
-  `InspectorCommands`. It is disabled outside All Runs, and it is not in
-  `CommandRegistry` because the system owns it.
+  `InspectorCommands`. It is disabled outside All Runs. The system owns it.
 - **⌘E / ⌘⇧E**: bound to Summary Card and Route Replay export. The app has no
   Find panel, so the standard "Use Selection for Find" (⌘E) is not displaced.
 - **⌥⌘0 – ⌥⌘4**: Route Color modes. The Option modifier makes them distinct
@@ -260,7 +261,6 @@ TEST_RUNNER_DEMO_LIBRARY_ROOT="$(mktemp -d)" xcodebuild test \
 
 | Suite | Coverage |
 |-------|----------|
-| `CommandRegistryTests` | Uniqueness, preserved shortcuts, workspaces |
 | `FocusedActionTests` | Replay/library/map action wiring, sheet gate |
 | `ReplayControllerTests` | Seek by seconds, speed, restart |
 | `AccessibilitySummaryTests` | Route/comparison/heatmap/chart models |
@@ -277,7 +277,6 @@ swift test --filter "AccessibilitySummaryTests|ChartAccessibilityTests"
 # Studio suites (the app's tests, from RunPlayStudio.xcodeproj)
 xcodebuild test -project RunPlayStudio.xcodeproj -scheme RunPlayStudio \
   -destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode \
-  -only-testing:RunPlayStudioTests/CommandRegistryTests \
   -only-testing:RunPlayStudioTests/FocusedActionTests \
   -only-testing:RunPlayStudioTests/MetricChartAccessibilityTests \
   -only-testing:RunPlayStudioTests/AccessibilityAnnouncementTests \

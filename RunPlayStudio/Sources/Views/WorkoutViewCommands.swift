@@ -41,10 +41,9 @@ extension FocusedValues {
 
 /// Window-wide navigation and replay commands exposed through the native menu bar.
 ///
-/// Titles and help come from `CommandRegistry`, which also lists each shortcut
-/// for Help ▸ Keyboard Shortcuts, so a shortcut set here must match its entry
-/// there. Handlers use focused action bundles so availability follows the
-/// active workspace. A narrow NotificationCenter fallback remains for workspace
+/// Each title, shortcut and help text is written at its button; the menu bar
+/// is the list of shortcuts. Handlers use focused action bundles so
+/// availability follows the active workspace. A narrow NotificationCenter fallback remains for workspace
 /// navigation when macOS clears scene focus (for example after reopening the singleton window).
 struct WorkoutViewCommands: Commands {
     @FocusedBinding(\.workoutTabSelection) private var selectedTab
@@ -55,7 +54,6 @@ struct WorkoutViewCommands: Commands {
     @FocusedValue(\.mapActions) private var mapActions
     @AppStorage(RouteMapStyleChoice.storageKey) private var mapStyleRaw = RouteMapStyleChoice.standard.rawValue
     @FocusedValue(\.exportActions) private var exportActions
-    @FocusedValue(\.appPresentationActions) private var presentationActions
     @FocusedValue(\.sheetPresentationActive) private var sheetActive
 
     private var isSheetBlocking: Bool { sheetActive == true }
@@ -99,23 +97,24 @@ struct WorkoutViewCommands: Commands {
         // `importExport` is absent from a non-document SwiftUI app's File menu,
         // so place these actions after the always-present New item instead.
         CommandGroup(after: .newItem) {
-            Button(CommandRegistry.definition(for: .importFile).menuTitle) {
+            Button("Import File…") {
                 workspaceActions?.importFile()
             }
             .keyboardShortcut("i", modifiers: .command)
+            .help("Import a GPX, TCX, FIT, or JSON workout file")
             .disabled(isSheetBlocking)
 
-            Button(CommandRegistry.definition(for: .importStravaArchive).menuTitle) {
+            Button("Import Strava Archive…") {
                 workspaceActions?.importStravaArchive()
             }
             .keyboardShortcut("i", modifiers: [.command, .shift])
-            .help(CommandRegistry.definition(for: .importStravaArchive).purpose)
+            .help("Import running activities from a local Strava bulk-export ZIP")
             .disabled(isSheetBlocking)
 
-            Button(CommandRegistry.definition(for: .importAppleHealthExport).menuTitle) {
+            Button("Import Apple Health Export…") {
                 workspaceActions?.importAppleHealthExport()
             }
-            .help(CommandRegistry.definition(for: .importAppleHealthExport).purpose)
+            .help("Review and import workouts from a local Apple Health export.zip")
             .disabled(isSheetBlocking)
 
             Divider()
@@ -123,164 +122,183 @@ struct WorkoutViewCommands: Commands {
             // Mirrors the toolbar Export pull-down, which Tab does not reach
             // while Full Keyboard Access is off (the macOS default).
             Menu("Export") {
-                exportButton(.exportSummaryJSON) { $0.exportSummaryJSON() }
-                exportButton(.exportDistanceSplitsCSV) { $0.exportDistanceSplitsCSV() }
-                exportButton(
-                    .exportRecordedLapsCSV,
-                    isEnabled: exportActions?.canExportRecordedLaps() ?? false
-                ) { $0.exportRecordedLapsCSV() }
-                exportButton(.exportSegmentsCSV) { $0.exportSegmentsCSV() }
+                Button("Summary (JSON)…") { exportActions?.exportSummaryJSON() }
+                    .help("Export the workout summary as JSON")
+                    .disabled(!exportAvailable)
+                Button("Distance Splits (CSV)…") { exportActions?.exportDistanceSplitsCSV() }
+                    .help("Export calculated kilometer splits as CSV")
+                    .disabled(!exportAvailable)
+                Button("Recorded Laps (CSV)…") { exportActions?.exportRecordedLapsCSV() }
+                    .help("Export source-recorded laps as CSV. Disabled when the workout has no recorded laps.")
+                    .disabled(!exportAvailable || !(exportActions?.canExportRecordedLaps() ?? false))
+                Button("Segments (CSV)…") { exportActions?.exportSegmentsCSV() }
+                    .help("Export detected segments as CSV")
+                    .disabled(!exportAvailable)
 
                 Divider()
 
-                exportButton(.exportSummaryCardPNG) { $0.exportSummaryCardPNG() }
-                exportButton(
-                    .exportRouteReplayMP4,
-                    isEnabled: exportActions?.canExportRouteReplay() ?? false
-                ) { $0.exportRouteReplayMP4() }
+                Button("Summary Card (PNG)…") { exportActions?.exportSummaryCardPNG() }
+                    .keyboardShortcut("e", modifiers: .command)
+                    .help("Open options for exporting the workout summary card as a PNG image")
+                    .disabled(!exportAvailable)
+                Button("Route Replay (MP4)…") { exportActions?.exportRouteReplayMP4() }
+                    .keyboardShortcut("e", modifiers: [.command, .shift])
+                    .help("Open options for exporting the route replay as an MP4 video. Disabled when the workout cannot be exported as video.")
+                    .disabled(!exportAvailable || !(exportActions?.canExportRouteReplay() ?? false))
 
                 Divider()
 
-                exportButton(.exportAllCSV) { $0.exportAllCSV() }
+                Button("All (CSV)…") { exportActions?.exportAllCSV() }
+                    .help("Export distance splits, recorded laps, and segments as one combined CSV")
+                    .disabled(!exportAvailable)
             }
             .disabled(!exportAvailable)
         }
 
         CommandMenu("Workout") {
-            Button(CommandRegistry.definition(for: .workoutOverview).menuTitle) {
+            Button("Overview") {
                 selectedTab = .overview
             }
             .keyboardShortcut("1", modifiers: .command)
+            .help("Show the workout overview and map")
             .disabled(selectedTab == nil || isSheetBlocking)
 
-            Button(CommandRegistry.definition(for: .workoutCharts).menuTitle) {
+            Button("Charts") {
                 selectedTab = .charts
             }
             .keyboardShortcut("2", modifiers: .command)
+            .help("Show metric charts")
             .disabled(selectedTab == nil || isSheetBlocking)
 
-            Button(CommandRegistry.definition(for: .workoutSplits).menuTitle) {
+            Button("Splits") {
                 selectedTab = .splits
             }
             .keyboardShortcut("3", modifiers: .command)
+            .help("Show distance splits and recorded laps")
             .disabled(selectedTab == nil || isSheetBlocking)
 
-            Button(CommandRegistry.definition(for: .workoutSegments).menuTitle) {
+            Button("Segments") {
                 selectedTab = .segments
             }
             .keyboardShortcut("4", modifiers: .command)
+            .help("Show detected segment highlights")
             .disabled(selectedTab == nil || isSheetBlocking)
 
             Divider()
 
-            Button(CommandRegistry.definition(for: .correctElevation).menuTitle) {
+            Button("Correct Elevation") {
                 elevationActions?.correct()
             }
-            .help(CommandRegistry.definition(for: .correctElevation).purpose)
+            .help("Correct this run's elevation from the DEM tile folder again, for example after adding tiles")
             .disabled(isSheetBlocking || !(elevationActions?.canCorrect() ?? false))
 
             Toggle(
-                CommandRegistry.definition(for: .useRecordedElevation).menuTitle,
+                "Use Recorded Elevation",
                 isOn: Binding(
                     get: { elevationActions?.usesRecordedElevation() ?? false },
                     set: { elevationActions?.setUsesRecordedElevation($0) }
                 )
             )
-            .help(CommandRegistry.definition(for: .useRecordedElevation).purpose)
+            .help("Keep this run's recorded altitude instead of DEM elevation")
             .disabled(isSheetBlocking || !(elevationActions?.canChooseRecorded() ?? false))
         }
 
         CommandMenu("Replay") {
-            Button(CommandRegistry.definition(for: .replayPlayPause).menuTitle) {
+            Button("Play/Pause") {
                 replayActions?.togglePlayPause()
             }
             .keyboardShortcut(.space, modifiers: [])
-            .help(CommandRegistry.definition(for: .replayPlayPause).purpose)
+            .help("Toggle route replay. Disabled while editing text.")
             .disabled(!replayAvailable)
 
-            Button(CommandRegistry.definition(for: .replaySeekBackward).menuTitle) {
+            Button("Seek Backward 5 Seconds") {
                 replayActions?.seekBackward()
             }
             .keyboardShortcut(.leftArrow, modifiers: .option)
+            .help("Seek replay backward by five elapsed seconds")
             .disabled(!replayAvailable)
 
-            Button(CommandRegistry.definition(for: .replaySeekForward).menuTitle) {
+            Button("Seek Forward 5 Seconds") {
                 replayActions?.seekForward()
             }
             .keyboardShortcut(.rightArrow, modifiers: .option)
+            .help("Seek replay forward by five elapsed seconds")
             .disabled(!replayAvailable)
 
-            Button(CommandRegistry.definition(for: .replaySlower).menuTitle) {
+            Button("Slower") {
                 replayActions?.slower()
             }
             .keyboardShortcut("[", modifiers: [])
+            .help("Choose the previous slower supported playback speed")
             .disabled(!replayAvailable)
 
-            Button(CommandRegistry.definition(for: .replayFaster).menuTitle) {
+            Button("Faster") {
                 replayActions?.faster()
             }
             .keyboardShortcut("]", modifiers: [])
+            .help("Choose the next faster supported playback speed")
             .disabled(!replayAvailable)
 
             Divider()
 
-            Button(CommandRegistry.definition(for: .replayRestart).menuTitle) {
+            Button("Restart") {
                 replayActions?.restart()
             }
             .keyboardShortcut(.leftArrow, modifiers: [.command, .shift])
+            .help("Restart replay from the beginning and pause")
             .disabled(!replayAvailable)
         }
 
         CommandMenu("Library") {
-            Button(CommandRegistry.definition(for: .showAllRuns).menuTitle) {
+            Button("All Runs") {
                 performWorkspaceCommand(.showAllRuns) { $0.showAllRuns() }
             }
             .keyboardShortcut("l", modifiers: [.command, .shift])
-            .help(CommandRegistry.definition(for: .showAllRuns).purpose)
+            .help("Browse and search the full local workout library")
             .disabled(isSheetBlocking)
 
-            Button(CommandRegistry.definition(for: .showPersonalHeatmap).menuTitle) {
+            Button("Personal Heatmap") {
                 performWorkspaceCommand(.showPersonalHeatmap) { $0.showPersonalHeatmap() }
             }
             .keyboardShortcut("h", modifiers: [.command, .shift])
-            .help(CommandRegistry.definition(for: .showPersonalHeatmap).purpose)
+            .help("Show personal route heatmap across the local library")
             .disabled(isSheetBlocking)
 
-            Button(CommandRegistry.definition(for: .showTrends).menuTitle) {
+            Button("Trends") {
                 performWorkspaceCommand(.showTrends) { $0.showTrends() }
             }
             .keyboardShortcut("r", modifiers: [.command, .shift])
-            .help(CommandRegistry.definition(for: .showTrends).purpose)
+            .help("Analyse the whole workout library over time by week, month, or year")
             .disabled(isSheetBlocking)
 
-            Button(CommandRegistry.definition(for: .showPersonalRecords).menuTitle) {
+            Button("Records") {
                 performWorkspaceCommand(.showPersonalRecords) { $0.showPersonalRecords() }
             }
             .keyboardShortcut("p", modifiers: [.command, .shift])
-            .help(CommandRegistry.definition(for: .showPersonalRecords).purpose)
+            .help("Show personal records across the local workout library")
             .disabled(isSheetBlocking)
 
-            Button(CommandRegistry.definition(for: .showRouteGroups).menuTitle) {
+            Button("Routes") {
                 performWorkspaceCommand(.showRouteGroups) { $0.showRouteGroups() }
             }
             .keyboardShortcut("g", modifiers: [.command, .shift])
-            .help(CommandRegistry.definition(for: .showRouteGroups).purpose)
+            .help("Group runs that follow the same route and show pace progression on each")
             .disabled(isSheetBlocking)
 
             Divider()
 
-            Button(CommandRegistry.definition(for: .focusLibrarySearch).menuTitle) {
+            Button("Find in All Runs") {
                 libraryActions?.focusSearch()
             }
             .keyboardShortcut("f", modifiers: .command)
-            .help(CommandRegistry.definition(for: .focusLibrarySearch).purpose)
+            .help("Focus the All Runs search field")
             .disabled(!libraryAvailable)
 
-            Button(CommandRegistry.definition(for: .editSelectedTags).menuTitle) {
+            Button("Edit Tags…") {
                 libraryActions?.editTags()
             }
             .keyboardShortcut("t", modifiers: [.command, .shift])
-            .help(CommandRegistry.definition(for: .editSelectedTags).purpose)
+            .help("Edit tags for the selected library workout(s)")
             .disabled(
                 !libraryAvailable
                     || !(libraryActions?.canEditTags() ?? false)
@@ -290,42 +308,48 @@ struct WorkoutViewCommands: Commands {
         // A `CommandMenu("View")` would add a second View menu beside the
         // standard one; the map commands go at the top of the standard menu.
         CommandGroup(before: .toolbar) {
-            Button(CommandRegistry.definition(for: .mapFit).menuTitle) {
+            Button("Fit Map") {
                 mapActions?.fit()
             }
             .keyboardShortcut("0", modifiers: .command)
-            .help(CommandRegistry.definition(for: .mapFit).purpose)
+            .help("Fit the visible route, comparison routes, or heatmap")
             .disabled(!mapAvailable)
 
-            Button(CommandRegistry.definition(for: .mapTogglePresentation).menuTitle) {
+            Button("Toggle 2D/3D") {
                 mapActions?.togglePresentation()
             }
-            .help(CommandRegistry.definition(for: .mapTogglePresentation).purpose)
+            .help("Toggle the visible map between 2D and 3D presentation")
             .disabled(!mapAvailable || !(mapActions?.canTogglePresentation() ?? false))
 
-            Toggle(CommandRegistry.definition(for: .mapFollowRunner).menuTitle, isOn: Binding(
+            Toggle("Follow Runner", isOn: Binding(
                 get: { mapActions?.isFollowingRunner() ?? false },
                 set: { mapActions?.setFollowingRunner($0) }
             ))
-            .help(CommandRegistry.definition(for: .mapFollowRunner).purpose)
+            .help("Keep the map on the runner during replay")
             .disabled(!mapAvailable || !(mapActions?.canFollowRunner() ?? false))
 
-            Button(CommandRegistry.definition(for: .mapOpenInMaps).menuTitle) {
+            Button("Open in Maps") {
                 mapActions?.openInMaps()
             }
-            .help(CommandRegistry.definition(for: .mapOpenInMaps).purpose)
+            .help("Opens the replay position in Apple Maps. This hands the location of that point to Apple Maps.")
             .disabled(!mapAvailable || !(mapActions?.canOpenInMaps() ?? false))
 
             Menu {
-                ForEach(RouteMapStyleChoice.allCases, id: \.self) { style in
-                    Toggle(style.displayName, isOn: Binding(
-                        get: { mapStyleRaw == style.rawValue },
-                        set: { isOn in
-                            if isOn { mapStyleRaw = style.rawValue }
-                        }
-                    ))
-                    .help(CommandRegistry.definition(for: CommandRegistry.mapStyleCommand(for: style)).purpose)
-                }
+                Toggle(RouteMapStyleChoice.standard.displayName, isOn: Binding(
+                    get: { mapStyleRaw == RouteMapStyleChoice.standard.rawValue },
+                    set: { if $0 { mapStyleRaw = RouteMapStyleChoice.standard.rawValue } }
+                ))
+                .help("Show route maps as a standard map")
+                Toggle(RouteMapStyleChoice.satellite.displayName, isOn: Binding(
+                    get: { mapStyleRaw == RouteMapStyleChoice.satellite.rawValue },
+                    set: { if $0 { mapStyleRaw = RouteMapStyleChoice.satellite.rawValue } }
+                ))
+                .help("Show route maps as satellite imagery")
+                Toggle(RouteMapStyleChoice.hybrid.displayName, isOn: Binding(
+                    get: { mapStyleRaw == RouteMapStyleChoice.hybrid.rawValue },
+                    set: { if $0 { mapStyleRaw = RouteMapStyleChoice.hybrid.rawValue } }
+                ))
+                .help("Show route maps as satellite imagery with roads and labels")
             } label: {
                 Text(studioLocalized("Map Style"))
                 Text((RouteMapStyleChoice(rawValue: mapStyleRaw) ?? .standard).displayName)
@@ -337,23 +361,41 @@ struct WorkoutViewCommands: Commands {
             // Mirrors the map's Route Color pull-down, which Tab does not reach
             // while Full Keyboard Access is off (the macOS default).
             Menu {
-                ForEach(WorkoutRouteColorMode.allCases, id: \.self) { mode in
-                    let command = CommandRegistry.definition(
-                        for: CommandRegistry.routeColorCommand(for: mode)
-                    )
-                    Toggle(mode.displayName, isOn: Binding(
-                        get: { mapActions?.routeColorMode() == mode },
-                        set: { isOn in
-                            if isOn { mapActions?.selectRouteColor(mode) }
-                        }
-                    ))
-                    .keyboardShortcut(command.menuKeyboardShortcut)
-                    .help(command.purpose)
-                    .disabled(
-                        !routeColorAvailable
-                            || !(mapActions?.canSelectRouteColor(mode) ?? false)
-                    )
-                }
+                Toggle(WorkoutRouteColorMode.solid.displayName, isOn: Binding(
+                    get: { mapActions?.routeColorMode() == .solid },
+                    set: { if $0 { mapActions?.selectRouteColor(.solid) } }
+                ))
+                .keyboardShortcut("0", modifiers: [.command, .option])
+                .help("Show the workout route in the primary color")
+                .disabled(!routeColorAvailable || !(mapActions?.canSelectRouteColor(.solid) ?? false))
+                Toggle(WorkoutRouteColorMode.pace.displayName, isOn: Binding(
+                    get: { mapActions?.routeColorMode() == .pace },
+                    set: { if $0 { mapActions?.selectRouteColor(.pace) } }
+                ))
+                .keyboardShortcut("1", modifiers: [.command, .option])
+                .help("Color the workout route by relative pace. Disabled when pace coloring is unavailable.")
+                .disabled(!routeColorAvailable || !(mapActions?.canSelectRouteColor(.pace) ?? false))
+                Toggle(WorkoutRouteColorMode.heartRate.displayName, isOn: Binding(
+                    get: { mapActions?.routeColorMode() == .heartRate },
+                    set: { if $0 { mapActions?.selectRouteColor(.heartRate) } }
+                ))
+                .keyboardShortcut("2", modifiers: [.command, .option])
+                .help("Color the workout route by relative heart rate. Disabled when heart-rate coloring is unavailable.")
+                .disabled(!routeColorAvailable || !(mapActions?.canSelectRouteColor(.heartRate) ?? false))
+                Toggle(WorkoutRouteColorMode.power.displayName, isOn: Binding(
+                    get: { mapActions?.routeColorMode() == .power },
+                    set: { if $0 { mapActions?.selectRouteColor(.power) } }
+                ))
+                .keyboardShortcut("3", modifiers: [.command, .option])
+                .help("Color the workout route by relative running power. Disabled when power coloring is unavailable.")
+                .disabled(!routeColorAvailable || !(mapActions?.canSelectRouteColor(.power) ?? false))
+                Toggle(WorkoutRouteColorMode.correctedElevation.displayName, isOn: Binding(
+                    get: { mapActions?.routeColorMode() == .correctedElevation },
+                    set: { if $0 { mapActions?.selectRouteColor(.correctedElevation) } }
+                ))
+                .keyboardShortcut("4", modifiers: [.command, .option])
+                .help("Color the workout route by corrected elevation. Disabled when elevation coloring is unavailable.")
+                .disabled(!routeColorAvailable || !(mapActions?.canSelectRouteColor(.correctedElevation) ?? false))
             } label: {
                 Text(studioLocalized("Route Color"))
                 if let mode = mapActions?.routeColorMode() {
@@ -365,26 +407,7 @@ struct WorkoutViewCommands: Commands {
             Divider()
         }
 
-        CommandGroup(replacing: .help) {
-            Button(CommandRegistry.definition(for: .keyboardShortcutsHelp).menuTitle) {
-                presentationActions?.showKeyboardShortcuts()
-            }
-            .keyboardShortcut("/", modifiers: .command)
-            .help(CommandRegistry.definition(for: .keyboardShortcutsHelp).purpose)
-        }
-    }
-
-    private func exportButton(
-        _ id: CommandID,
-        isEnabled: Bool = true,
-        perform: @escaping (ExportActions) -> Void
-    ) -> some View {
-        let command = CommandRegistry.definition(for: id)
-        return Button(command.menuTitle) {
-            if let exportActions { perform(exportActions) }
-        }
-        .keyboardShortcut(command.menuKeyboardShortcut)
-        .help(command.purpose)
-        .disabled(!exportAvailable || !isEnabled)
+        // The app has no help book, so the Help menu keeps only its search field.
+        CommandGroup(replacing: .help) {}
     }
 }
