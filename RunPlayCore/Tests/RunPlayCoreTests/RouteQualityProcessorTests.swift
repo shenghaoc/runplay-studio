@@ -537,6 +537,23 @@ import Testing
         ))
     }
 
+    /// Points that share one timestamp and carry a negative elapsed time, as
+    /// a JSON workout can supply them, give neither source of elapsed time.
+    /// The elapsed time is then each point's position.
+    @Test func testElapsedTimeFallsBackToThePointIndex() throws {
+        var points = (0..<4).map { index in
+            point(northMeters: Double(index) * 3, time: 0)
+        }
+        for (index, elapsed) in [-30.0, -20, -10, 0].enumerated() {
+            points[index].elapsedSeconds = elapsed
+        }
+
+        let result = try processor.process(points)
+
+        #expect(result.routePoints.map(\.id) == points.map(\.id))
+        #expect(result.routePoints.map(\.elapsedSeconds) == [0, 1, 2, 3])
+    }
+
     private func point(
         northMeters: Double,
         time: Double,

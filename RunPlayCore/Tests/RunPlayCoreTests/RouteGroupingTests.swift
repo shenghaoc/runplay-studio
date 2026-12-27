@@ -280,8 +280,6 @@ import Testing
         #expect(outcome.noMatchReason == .filteredOut)
     }
 
-    // MARK: - Participation minimums
-
     // MARK: - Facts
 
     @Test func testFactsCaptureBoundsEndpointsAndDistance() {
@@ -301,10 +299,6 @@ import Testing
         #expect(facts.maxLatitude > facts.minLatitude)
         #expect(facts.maxLongitude > facts.minLongitude)
     }
-
-    // MARK: - Reversal sample mirroring
-
-    // MARK: - Policy
 
     // MARK: - Derived default name
 

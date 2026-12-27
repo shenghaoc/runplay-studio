@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RunPlayCore
 
@@ -136,5 +137,53 @@ import Testing
             #expect(error is CancellationError)
         }
         #expect(routes.appendedCount == 0)
+    }
+
+    /// A build cancelled partway through a long route drops that route's
+    /// partial samples. Appending the route again gives the heatmap of a build
+    /// that was never cancelled.
+    @Test func testCancellationPartwayThroughARouteLeavesNoPartialSamples() throws {
+        // 3,000 points: with the first run's 240, the build's 2,048th point is
+        // inside this route.
+        let longRun = RunWorkout(
+            metadata: WorkoutMetadata(name: "Long run", startDate: start.addingTimeInterval(86_400)),
+            source: .gpx,
+            routePoints: (0..<3_000).map { step in
+                RoutePoint(
+                    timestamp: start.addingTimeInterval(86_400 + Double(step)),
+                    latitude: 47.37 + Double(step) * 0.00003,
+                    longitude: 8.54 + Double(step % 7) * 0.00002,
+                    elapsedSeconds: Double(step)
+                )
+            },
+            summary: RunSummary(totalDistanceMeters: 10_000, totalElapsedSeconds: 3_000)
+        )
+        let workouts = [makeLibrary()[0], longRun]
+        let configuration = configurations[0]
+        var routes = PersonalHeatmapRoutes(
+            workouts: workouts.map(WorkoutSummary.init), dateFilter: configuration.dateFilter
+        )
+        try routes.append(workouts[0])
+
+        // The check before the route passes; the one inside it cancels.
+        let checks = Mutex(0)
+        let error = #expect(throws: (any Error).self) {
+            try routes.append(longRun) {
+                checks.withLock { count in
+                    count += 1
+                    return count > 1
+                }
+            }
+        }
+        if let error {
+            #expect(error is CancellationError)
+        }
+        #expect(checks.withLock { $0 } == 2)
+        #expect(routes.appendedCount == 1)
+
+        try routes.append(longRun)
+        let resumed = try PersonalHeatmapBuilder().build(routes: routes, configuration: configuration)
+        #expect(resumed.statistics.includedWorkoutCount == 2)
+        #expect(try resumed == streamed(workouts, configuration: configuration))
     }
 }
