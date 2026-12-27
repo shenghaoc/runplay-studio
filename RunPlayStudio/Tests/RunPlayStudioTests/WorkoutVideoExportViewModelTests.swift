@@ -25,13 +25,6 @@ import UniformTypeIdentifiers
             averageBitRate: 400_000,
             maximumFrameCount: 900
         )
-        let posterPolicy = WorkoutVideoExportPolicy(
-            width: 160,
-            height: 90,
-            framesPerSecond: 10,
-            averageBitRate: 200_000,
-            maximumFrameCount: 900
-        )
         let vm = WorkoutVideoExportViewModel(
             workout: sampleWorkout(),
             initialConfiguration: WorkoutVideoExportConfiguration(
@@ -41,13 +34,14 @@ import UniformTypeIdentifiers
             ),
             exporter: WorkoutVideoExporter(panelRenderer: VideoPanelRenderer(), mapPreparer: preparer),
             announcementPolicy: .silent(),
-            policy: smallPolicy,
-            posterPolicy: posterPolicy
+            policy: smallPolicy
         )
 
         vm.onAppear()
         await vm.previewTask?.value
-        #expect(vm.posterImage != nil, "Poster should be ready before duration change")
+        // As large as a frame of the video: the panels have a fixed size in pixels.
+        let poster = try #require(vm.posterImage, "Poster should be ready before duration change")
+        #expect(poster.width == smallPolicy.width && poster.height == smallPolicy.height)
         let preparesAfterFirst = preparer.prepareCount
         #expect(preparesAfterFirst >= 1)
 
@@ -77,13 +71,6 @@ import UniformTypeIdentifiers
                 height: 180,
                 framesPerSecond: 10,
                 averageBitRate: 400_000,
-                maximumFrameCount: 600
-            ),
-            posterPolicy: WorkoutVideoExportPolicy(
-                width: 160,
-                height: 90,
-                framesPerSecond: 10,
-                averageBitRate: 200_000,
                 maximumFrameCount: 600
             )
         )
@@ -123,13 +110,6 @@ import UniformTypeIdentifiers
                 framesPerSecond: 10,
                 averageBitRate: 400_000,
                 maximumFrameCount: 200
-            ),
-            posterPolicy: WorkoutVideoExportPolicy(
-                width: 160,
-                height: 90,
-                framesPerSecond: 10,
-                averageBitRate: 200_000,
-                maximumFrameCount: 200
             )
         )
         vm.onAppear()
@@ -159,13 +139,6 @@ import UniformTypeIdentifiers
                 height: 180,
                 framesPerSecond: 10,
                 averageBitRate: 400_000,
-                maximumFrameCount: 200
-            ),
-            posterPolicy: WorkoutVideoExportPolicy(
-                width: 160,
-                height: 90,
-                framesPerSecond: 10,
-                averageBitRate: 200_000,
                 maximumFrameCount: 200
             )
         )
@@ -729,13 +702,6 @@ import UniformTypeIdentifiers
                 height: 180,
                 framesPerSecond: 10,
                 averageBitRate: 400_000,
-                maximumFrameCount: 200
-            ),
-            posterPolicy: WorkoutVideoExportPolicy(
-                width: 160,
-                height: 90,
-                framesPerSecond: 10,
-                averageBitRate: 200_000,
                 maximumFrameCount: 200
             ),
             temporaryRoot: temporaryRoot,

@@ -52,10 +52,11 @@ import ZIPFoundation
 
     @Test func testAFileThatIsNoArchiveThrows() async throws {
         try Data("not a zip".utf8).write(to: url)
-        await #expect(throws: AppleHealthArchiveError.self) {
+        let reason = "It is damaged or is not a ZIP file."
+        await #expect(throws: AppleHealthArchiveError.cannotOpenArchive(reason)) {
             try await AppleHealthArchiveService().containsHealthExport(archiveAt: self.url)
         }
-        await #expect(throws: WorkoutArchiveError.self) {
+        await #expect(throws: WorkoutArchiveError.cannotOpenArchive(reason)) {
             try await StravaArchiveService().containsActivityTable(archiveAt: self.url)
         }
     }

@@ -438,28 +438,31 @@ struct ContentView: View {
         .background(AppDesign.workspaceBackground)
     }
 
+    /// The card keeps the text readable over a map.
+    private func operationProgress(_ title: Text) -> some View {
+        ProgressView { title }
+            .padding()
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: AppDesign.Radius.large))
+    }
+
     @ViewBuilder
     private var operationStateOverlay: some View {
         switch appState.operationState {
         case .loadingLibrary:
-            ProgressView("Loading workout library…")
-                .padding()
+            operationProgress(Text("Loading workout library…"))
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Loading workout library")
         case .importing(let filename):
-            ProgressView("Importing \(filename)…")
-                .padding()
+            operationProgress(Text("Importing \(filename)…"))
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Importing \(filename)")
         case .deleting:
-            ProgressView("Deleting…")
-                .padding()
+            operationProgress(Text("Deleting…"))
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Deleting stored workout copy")
         case .scanning(let filename):
             if imports.batchScan == nil {
-                ProgressView("Scanning \(filename)…")
-                    .padding()
+                operationProgress(Text("Scanning \(filename)…"))
                     .accessibilityElement(children: .combine)
             }
         case .importingBatch, .idle:

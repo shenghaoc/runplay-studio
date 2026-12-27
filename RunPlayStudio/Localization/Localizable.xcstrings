@@ -1610,6 +1610,22 @@
         }
       }
     },
+    "A run counts in the period it starts in, and ascent uses corrected elevation when available." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每次跑步计入开始时所在的周期，爬升在有校正海拔时使用校正海拔。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每次跑步計入開始時所在的週期，爬升在有校正海拔時使用校正海拔。"
+          }
+        }
+      }
+    },
     "Activate to change assignment for all selected runs" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1826,22 +1842,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "運動配速變化趨勢"
-          }
-        }
-      }
-    },
-    "ACTIVE PACE RESULT" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "运动配速结果"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "運動配速結果"
           }
         }
       }
@@ -3707,22 +3707,6 @@
       }
     },
     "Compare" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "对比"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "比較"
-          }
-        }
-      }
-    },
-    "COMPARE" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -13662,22 +13646,6 @@
         }
       }
     },
-    "Runs count entirely in the period they start in, on their recorded local date. “Last N months” always starts on a whole period. Ascent uses corrected elevation when available, otherwise the raw source ascent." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每次跑步按其记录的当地日期，完整计入开始时所在的周期。“最近 N 个月”始终从完整的周期开始。爬升在有校正海拔时使用校正海拔，否则使用来源的原始爬升。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每次跑步依其記錄的當地日期，完整計入開始時所在的週期。「最近 N 個月」一律從完整的週期開始。爬升在有校正海拔時使用校正海拔，否則使用來源的原始爬升。"
-          }
-        }
-      }
-    },
     "Runs on this Route" : {
       "localizations" : {
         "zh-Hans" : {
@@ -15172,22 +15140,6 @@
         }
       }
     },
-    "Standing personal records across the scoped runs. Paused time counts, like a race clock. A window longer than any single run is not attempted; equal efforts never replace the earlier holder. Select a record to see its improvement history." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所选范围内跑步的当前个人纪录。暂停时间计入成绩，与比赛计时相同。长于任何单次跑步的区间不予尝试；成绩相同时，不会取代较早的纪录保持者。选择一项纪录可查看其进步历程。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所選範圍內跑步的目前個人紀錄。暫停時間計入成績，與比賽計時相同。長於任何單次跑步的區間不予嘗試；成績相同時，不會取代較早的紀錄保持者。選擇一項紀錄可檢視其進步歷程。"
-          }
-        }
-      }
-    },
     "Start" : {
       "localizations" : {
         "zh-Hans" : {
@@ -16091,18 +16043,18 @@
         }
       }
     },
-    "Totals use active time; pauses never contribute. Missing heart-rate or elevation shows as a gap, not zero." : {
+    "Totals use active time, and a gap means missing heart-rate or elevation data." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "合计值基于运动时间；暂停时间从不计入。缺少心率或海拔数据时显示为空缺，而不是零。"
+            "value" : "合计值基于运动时间，空缺表示没有心率或海拔数据。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "總計值以運動時間為準；暫停時間絕不計入。缺少心率或海拔資料時會顯示為空缺，而非零。"
+            "value" : "總計值以運動時間為準，空缺表示沒有心率或海拔資料。"
           }
         }
       }
@@ -16822,7 +16774,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "對比"
+            "value" : "比較"
           }
         }
       }
@@ -16843,71 +16795,7 @@
         }
       }
     },
-    "Whole-library trends by month." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整个资料库的每月趋势。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整個資料庫的每月趨勢。"
-          }
-        }
-      }
-    },
-    "Whole-library trends by week." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整个资料库的每周趋势。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整個資料庫的每週趨勢。"
-          }
-        }
-      }
-    },
-    "Whole-library trends by year." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整个资料库的每年趋势。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整個資料庫的每年趨勢。"
-          }
-        }
-      }
-    },
     "Workout" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "运动"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "運動"
-          }
-        }
-      }
-    },
-    "WORKOUT" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -17054,6 +16942,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "黃色"
+          }
+        }
+      }
+    },
+    "Your best results in the selected runs, with paused time counted, like a race clock." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所选跑步中的最好成绩，暂停时间也计入，与比赛计时相同。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所選跑步中的最佳成績，暫停時間也計入，與比賽計時相同。"
           }
         }
       }

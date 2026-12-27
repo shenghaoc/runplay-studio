@@ -297,15 +297,15 @@ struct ComparisonMapView: View {
             metrics: metricsGrid(
                 [
                     (studioLocalized("Elapsed"), metrics.primaryElapsedFormatted, metrics.comparisonElapsedFormatted,
-                     metrics.elapsedTimeDeltaFormatted, metrics.elapsedTimeDeltaSeconds),
+                     metrics.elapsedTimeDeltaFormatted),
                     (studioLocalized("Active"), metrics.primaryActiveFormatted, metrics.comparisonActiveFormatted,
-                     metrics.activeTimeDeltaFormatted, metrics.activeTimeDeltaSeconds),
+                     metrics.activeTimeDeltaFormatted),
                     (studioLocalized("Moving (est.)"), metrics.primaryMovingFormatted, metrics.comparisonMovingFormatted,
-                     metrics.movingTimeDeltaFormatted, metrics.movingTimeDeltaSeconds),
+                     metrics.movingTimeDeltaFormatted),
                     (studioLocalized("Stopped (est.)"), metrics.primaryStoppedFormatted, metrics.comparisonStoppedFormatted,
-                     metrics.stoppedTimeDeltaFormatted, metrics.stoppedTimeDeltaSeconds),
+                     metrics.stoppedTimeDeltaFormatted),
                     (studioLocalized("Active Pace"), metrics.primaryPaceFormatted, metrics.comparisonPaceFormatted,
-                     metrics.paceDeltaFormatted, metrics.paceDeltaSecondsPerKm),
+                     metrics.paceDeltaFormatted),
                 ],
                 help: Text("Elapsed includes pauses. Active excludes recording gaps. Moving and stopped time are estimates.")
             )
@@ -350,15 +350,15 @@ struct ComparisonMapView: View {
             metrics: metricsGrid(
                 [
                     (studioLocalized("Elapsed"), metrics.primaryElapsedFormatted, metrics.comparisonElapsedFormatted,
-                     metrics.elapsedDeltaFormatted, metrics.elapsedDeltaSeconds),
+                     metrics.elapsedDeltaFormatted),
                     (studioLocalized("Active"), metrics.primaryActiveFormatted, metrics.comparisonActiveFormatted,
-                     metrics.activeDeltaFormatted, metrics.activeDeltaSeconds),
+                     metrics.activeDeltaFormatted),
                     (studioLocalized("Moving (est.)"), metrics.primaryMovingFormatted, metrics.comparisonMovingFormatted,
-                     metrics.movingDeltaFormatted, metrics.movingDeltaSeconds),
+                     metrics.movingDeltaFormatted),
                     (studioLocalized("Stopped (est.)"), metrics.primaryStoppedFormatted, metrics.comparisonStoppedFormatted,
-                     metrics.stoppedDeltaFormatted, metrics.stoppedDeltaSeconds),
+                     metrics.stoppedDeltaFormatted),
                     (studioLocalized("Active Pace"), metrics.primaryPaceFormatted, metrics.comparisonPaceFormatted,
-                     metrics.paceDeltaFormatted, metrics.activePaceDeltaSecondsPerKm),
+                     metrics.paceDeltaFormatted),
                 ],
                 help: Text("Matched-section clocks begin at the current alignment block start. Unmatched prefixes are excluded.")
             )
@@ -440,17 +440,15 @@ struct ComparisonMapView: View {
         .panelBackground()
     }
 
-    /// One row of the metrics grid; `deltaValue` picks the delta's colour.
-    private typealias MetricRow = (
-        label: String, primary: String, comparison: String, delta: String, deltaValue: Double?
-    )
+    /// One row of the metrics grid.
+    private typealias MetricRow = (label: String, primary: String, comparison: String, delta: String)
 
     private func metricsGrid(_ rows: [MetricRow], help: Text) -> some View {
         Grid(horizontalSpacing: AppDesign.Spacing.large, verticalSpacing: AppDesign.Spacing.xSmall) {
             GridRow {
                 Text("")
-                Text(studioLocalized("Primary"))
-                Text("Comparison")
+                Text.runHeader(studioLocalized("Primary"), color: AppDesign.primaryBlue)
+                Text.runHeader(studioLocalized("Comparison"), color: AppDesign.comparisonOrange)
                 Text("Delta")
             }
             .font(AppDesign.Typography.compactLabel)
@@ -459,9 +457,9 @@ struct ComparisonMapView: View {
             ForEach(rows, id: \.label) { row in
                 GridRow {
                     metricLabel(row.label)
-                    metricValue(row.primary, color: AppDesign.primaryBlue)
-                    metricValue(row.comparison, color: AppDesign.comparisonOrange)
-                    metricValue(row.delta, color: AppDesign.deltaColor(row.deltaValue))
+                    metricValue(row.primary)
+                    metricValue(row.comparison)
+                    metricValue(row.delta)
                 }
             }
         }
@@ -475,10 +473,9 @@ struct ComparisonMapView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func metricValue(_ value: String, color: Color) -> some View {
+    private func metricValue(_ value: String) -> some View {
         Text(value)
             .font(AppDesign.Typography.compactMetric.monospacedDigit())
-            .foregroundStyle(color)
             .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }

@@ -256,6 +256,15 @@ struct ComparisonChartEmptyView: View {
 
 // MARK: - Comparison Table
 
+extension Text {
+    /// A column header with the run's colour as a dot, so that the numbers
+    /// below it need none.
+    static func runHeader(_ title: String, color: Color) -> Text {
+        let dot = Text(Image(systemName: "circle.fill")).font(.system(size: 7)).foregroundStyle(color)
+        return Text("\(dot) \(title)" as LocalizedStringKey).accessibilityLabel(Text(title))
+    }
+}
+
 /// One row of a comparison table: a kilometre split or a recorded lap.
 struct ComparisonTableRow: Identifiable {
     let id: UUID
@@ -327,19 +336,18 @@ struct ComparisonTableView: View {
                     }
                     .width(min: Self.indexWidth, ideal: Self.indexWidth)
 
-                    TableColumn(studioLocalized("Primary")) { row in
-                        paceCell(row.primary, color: AppDesign.primaryBlue)
+                    TableColumn(Text.runHeader(studioLocalized("Primary"), color: AppDesign.primaryBlue)) { row in
+                        paceCell(row.primary)
                     }
                     .width(min: Self.selectedWidth, ideal: Self.selectedWidth)
 
-                    TableColumn("Comparison") { row in
-                        paceCell(row.comparison, color: AppDesign.comparisonOrange)
+                    TableColumn(Text.runHeader(studioLocalized("Comparison"), color: AppDesign.comparisonOrange)) { row in
+                        paceCell(row.comparison)
                     }
                     .width(min: Self.comparisonWidth, ideal: Self.comparisonWidth)
 
                     TableColumn(deltaHeader) { row in
                         deltaCell(row)
-                            .foregroundStyle(AppDesign.deltaColor(row.deltaSecondsPerKm, threshold: 5))
                     }
                     .width(min: Self.deltaWidth, ideal: Self.deltaWidth)
                 }
@@ -351,11 +359,10 @@ struct ComparisonTableView: View {
     }
 
     @ViewBuilder
-    private func paceCell(_ pace: String?, color: Color) -> some View {
+    private func paceCell(_ pace: String?) -> some View {
         if let pace {
             Text(pace)
                 .monospacedDigit()
-                .foregroundStyle(color)
         } else {
             Text("—")
                 .foregroundStyle(.quaternary)
@@ -368,6 +375,7 @@ struct ComparisonTableView: View {
             HStack(spacing: AppDesign.Spacing.xxSmall) {
                 Image(systemName: winnerIcon(for: winner))
                     .font(AppDesign.Typography.compactLabel)
+                    .foregroundStyle(AppDesign.deltaColor(row.deltaSecondsPerKm))
                     .accessibilityHidden(true)
                 Text(row.delta)
                     .monospacedDigit()
@@ -385,7 +393,7 @@ struct ComparisonTableView: View {
     // "59:59 /公里", and "+59:59 /km slower" beside the winner icon.
     static let indexWidth: CGFloat = 36
     static let selectedWidth: CGFloat = 80
-    static let comparisonWidth: CGFloat = 82
+    static let comparisonWidth: CGFloat = 94
     static let deltaWidth: CGFloat = 140
 
     /// Width the inset-style table needs (17 pt between columns, 16 pt at

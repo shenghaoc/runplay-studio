@@ -5,8 +5,8 @@ import SwiftUI
 ///
 /// RunPlayCore has no UI: it composites these images over the map and draws
 /// the marker and the progress bar itself. A panel is rendered again only when
-/// what it shows changes. Sizes are output pixels, so the same panels serve
-/// the 1920×1080 video and the 960×540 poster.
+/// what it shows changes. Sizes are pixels of the 1920×1080 video, so the
+/// poster is drawn at that size too and the sheet scales it down.
 @MainActor
 final class VideoPanelRenderer: WorkoutVideoPanelRendering {
     private lazy var header = PanelImage(VideoHeaderPanel())

@@ -73,7 +73,6 @@ final class WorkoutVideoExportViewModel: Identifiable {
     private let exporter: any WorkoutVideoExportClient
     private let announcementPolicy: AccessibilityAnnouncementPolicy
     private let policy: WorkoutVideoExportPolicy
-    private let posterPolicy: WorkoutVideoExportPolicy
     private let temporaryRoot: URL
     private let system: any VideoExportSystemSupport
 
@@ -148,7 +147,6 @@ final class WorkoutVideoExportViewModel: Identifiable {
         exporter: (any WorkoutVideoExportClient)? = nil,
         announcementPolicy: AccessibilityAnnouncementPolicy,
         policy: WorkoutVideoExportPolicy = .production,
-        posterPolicy: WorkoutVideoExportPolicy = .poster,
         temporaryRoot: URL = FileManager.default.temporaryDirectory,
         system: any VideoExportSystemSupport = NoVideoExportSystemSupport()
     ) {
@@ -157,7 +155,6 @@ final class WorkoutVideoExportViewModel: Identifiable {
         self.configuration = initialConfiguration
         self.announcementPolicy = announcementPolicy
         self.policy = policy
-        self.posterPolicy = posterPolicy
         self.temporaryRoot = temporaryRoot
         self.system = system
         self.exporter = exporter ?? WorkoutVideoExporter(panelRenderer: VideoPanelRenderer())
@@ -458,7 +455,6 @@ final class WorkoutVideoExportViewModel: Identifiable {
         let config = configuration
         let exporter = self.exporter
         let policy = self.policy
-        let posterPolicy = self.posterPolicy
         let workout = self.workout
         let existingMap = forceMapRefresh ? nil : mapPreparation
 
@@ -507,7 +503,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
                         workout: workout,
                         configuration: config,
                         mapPreparation: map,
-                        policy: posterPolicy,
+                        policy: policy,
                         analysisContext: context
                     )
                 }

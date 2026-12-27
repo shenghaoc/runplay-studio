@@ -321,7 +321,6 @@ private struct DistanceSplitsTableView: View {
         if let value {
             Text(DisplayFormatter.formatPower(value))
                 .monospacedDigit()
-                .foregroundStyle(AppDesign.MetricColor.power)
         } else {
             Text("—").foregroundStyle(.quaternary)
         }
@@ -332,7 +331,6 @@ private struct DistanceSplitsTableView: View {
         if let value {
             Text(DisplayFormatter.formatHeartRate(value))
                 .monospacedDigit()
-                .foregroundStyle(AppDesign.MetricColor.heartRate)
         } else {
             Text("—").foregroundStyle(.quaternary)
         }
@@ -343,7 +341,6 @@ private struct DistanceSplitsTableView: View {
         if let value {
             Text(DisplayFormatter.formatMeters(value, signed: true))
                 .monospacedDigit()
-                .foregroundStyle(AppDesign.MetricColor.elevation)
         } else {
             Text("—").foregroundStyle(.quaternary)
         }
@@ -398,7 +395,7 @@ private struct RecordedLapsTableView: View {
                     TableColumn("Moving Pace (est.)") { (lap: RecordedLap) in metric(lap.formattedMovingPace) }
                     TableColumn("HR") { (lap: RecordedLap) in
                         if let hr = lap.averageHeartRateBPM {
-                            metric(DisplayFormatter.formatHeartRate(hr)).foregroundStyle(AppDesign.MetricColor.heartRate)
+                            metric(DisplayFormatter.formatHeartRate(hr))
                         } else {
                             metric("—").foregroundStyle(.quaternary)
                         }
@@ -406,7 +403,6 @@ private struct RecordedLapsTableView: View {
                     TableColumn("Elev") { (lap: RecordedLap) in
                         if let elev = lap.elevationGainMeters {
                             metric(DisplayFormatter.formatMeters(elev, signed: true))
-                                .foregroundStyle(AppDesign.MetricColor.elevation)
                         } else {
                             metric("—").foregroundStyle(.quaternary)
                         }

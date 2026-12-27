@@ -136,8 +136,9 @@ private nonisolated enum HealthTranslationRows {
             let name = locale.identifier
             let pace = DisplayFormatter.formatPace(3_599, locale: locale)
             #expect(ComparisonTableView.indexWidth >= max(header("km", locale), header("Lap", locale), cell("999")), "\(name)")
-            #expect(ComparisonTableView.selectedWidth >= max(header("Primary", locale), cell(pace)), "\(name)")
-            #expect(ComparisonTableView.comparisonWidth >= max(header("Comparison", locale), cell(pace)), "\(name)")
+            // 12 pt for the coloured dot and its space.
+            #expect(ComparisonTableView.selectedWidth >= max(header("Primary", locale) + 12, cell(pace)), "\(name)")
+            #expect(ComparisonTableView.comparisonWidth >= max(header("Comparison", locale) + 12, cell(pace)), "\(name)")
             #expect(ComparisonTableView.deltaWidth >= header("Δ Active", locale), "\(name)")
             for seconds in [3_599.0, -3_599, 0] {
                 let delta = DisplayFormatter.formatSignedDurationDelta(
@@ -149,6 +150,14 @@ private nonisolated enum HealthTranslationRows {
                     "\(name): the delta column is narrower than \"\(delta)\""
                 )
             }
+        }
+    }
+
+    @Test func testAllRunsSourceColumnFitsEverySource() {
+        for source in WorkoutSource.allCases {
+            let width = TextMeasure.width(of: source.displayName, font: SplitTableColumnWidths.cellFont)
+                + SplitTableColumnWidths.cellPadding
+            #expect(WorkoutLibraryView.sourceColumnWidth >= width, "\(source.displayName) needs \(width) pt")
         }
     }
 

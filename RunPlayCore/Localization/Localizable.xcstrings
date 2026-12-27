@@ -4947,6 +4947,22 @@
         }
       }
     },
+    "It is damaged or is not a ZIP file." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件已损坏或不是 ZIP 文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檔案已損毀或不是 ZIP 檔案。"
+          }
+        }
+      }
+    },
     "it is empty" : {
       "localizations" : {
         "zh-Hans" : {

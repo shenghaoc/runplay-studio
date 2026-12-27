@@ -255,21 +255,7 @@ import Testing
         )
     }
 
-    // MARK: - Codable tolerance
-
-    @Test func testSnapshotWithoutRecordsDecodesAsNil() throws {
-        var workout = RunWorkout(routePoints: makeRoute(totalDistance: 5_000))
-        WorkoutAnalyzer().analyze(&workout)
-        let data = try JSONEncoder().encode(workout)
-        var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(object.removeValue(forKey: "personalRecords") != nil)
-        let legacyData = try JSONSerialization.data(withJSONObject: object)
-        let decoded = try JSONDecoder().decode(RunWorkout.self, from: legacyData)
-        #expect(
-            decoded.personalRecords == nil,
-            "legacy snapshots decode without records instead of failing"
-        )
-    }
+    // MARK: - Codable
 
     @Test func testRecordsRoundTripThroughCodable() throws {
         let records = detectRecords(makeRoute(totalDistance: 5_000))

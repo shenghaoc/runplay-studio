@@ -377,7 +377,7 @@ public actor AppleHealthArchiveService {
 
         var data = Data()
         data.reserveCapacity(Int(min(entry.uncompressedSize, UInt64(limitBytes))))
-        let checksum = try archive.extract(entry, bufferSize: Self.extractionBufferSize) { chunk in
+        let checksum = try Self.extract(entry, from: archive) { chunk in
             guard Int64(data.count) + Int64(chunk.count) <= limitBytes else {
                 throw AppleHealthArchiveError.entryTooLarge(
                     path: normalized,
@@ -393,6 +393,16 @@ public actor AppleHealthArchiveService {
             throw AppleHealthArchiveError.entryChecksumMismatch(path: normalized)
         }
         return data
+    }
+
+    /// Extracts an entry and returns its checksum. A damaged ZIP becomes an
+    /// error that a reader understands.
+    private static func extract(_ entry: Entry, from archive: Archive, consumer: Consumer) throws -> CRC32 {
+        do {
+            return try archive.extract(entry, bufferSize: extractionBufferSize, consumer: consumer)
+        } catch where error.isZIPFoundationError {
+            throw AppleHealthArchiveError.cannotOpenArchive(error.zipFailureDescription)
+        }
     }
 
     // MARK: - Route path validation
@@ -449,7 +459,7 @@ public actor AppleHealthArchiveService {
         do {
             return try Archive(url: url, accessMode: .read)
         } catch {
-            throw AppleHealthArchiveError.cannotOpenArchive(error.localizedDescription)
+            throw AppleHealthArchiveError.cannotOpenArchive(error.zipFailureDescription)
         }
     }
 
@@ -602,7 +612,7 @@ public actor AppleHealthArchiveService {
         } catch is ProbeComplete {
             // The head is complete; the rest of the entry was never needed.
         } catch {
-            throw AppleHealthArchiveError.cannotOpenArchive(error.localizedDescription)
+            throw AppleHealthArchiveError.cannotOpenArchive(error.zipFailureDescription)
         }
 
         guard let name = Self.firstElementName(in: head) else { return false }
@@ -685,7 +695,7 @@ public actor AppleHealthArchiveService {
         defer { try? handle.close() }
 
         var written: UInt64 = 0
-        let checksum = try archive.extract(entry, bufferSize: Self.extractionBufferSize) { chunk in
+        let checksum = try Self.extract(entry, from: archive) { chunk in
             // Check before writing and subtract before adding, avoiding overflow
             // while guaranteeing the on-disk file never exceeds its declaration.
             guard UInt64(chunk.count) <= declaredBytes - written else {

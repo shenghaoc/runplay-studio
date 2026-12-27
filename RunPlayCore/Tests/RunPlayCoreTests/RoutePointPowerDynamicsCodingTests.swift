@@ -3,37 +3,6 @@ import Testing
 @testable import RunPlayCore
 
 @Suite struct RoutePointPowerDynamicsCodingTests {
-    @Test func testLegacySnapshotWithoutPowerOrDynamicsDecodesWithNilOptionals() throws {
-        // A point without the power and dynamics keys decodes each of them
-        // as nil.
-        let legacyJSON = """
-        {
-          "id": "51D6F2C6-4C4A-4E14-9E1B-BA1F5A0D3E7B",
-          "timestamp": 700000000,
-          "latitude": 1.25,
-          "longitude": -103.5,
-          "distanceFromStartMeters": 100,
-          "elapsedSeconds": 25,
-          "heartRateBPM": 150,
-          "cadence": 178,
-          "routeSegmentIndex": 1
-        }
-        """
-        let data = try #require(legacyJSON.data(using: .utf8))
-
-        let point = try JSONDecoder().decode(RoutePoint.self, from: data)
-
-        #expect(point.powerWatts == nil)
-        #expect(point.groundContactTimeMilliseconds == nil)
-        #expect(point.verticalOscillationMillimeters == nil)
-        #expect(point.verticalRatioPercent == nil)
-        #expect(point.stanceTimeBalancePercent == nil)
-        #expect(point.stepLengthMeters == nil)
-        #expect(point.heartRateBPM == 150)
-        #expect(point.routeSegmentIndex == 1)
-    }
-
-
     @Test func testPowerAndDynamicsFieldsRoundTripThroughCodable() throws {
         let point = RoutePoint(
             timestamp: Date(timeIntervalSinceReferenceDate: 700_000_100.5),

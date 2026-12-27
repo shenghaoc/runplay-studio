@@ -253,7 +253,7 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: destination.path))
     }
 
-    /// The poster is the half-size frame, with the footer row that carries
+    /// The poster is a frame of the video, with the footer row that carries
     /// the Apple Maps credit.
     @Test(arguments: PNGSummaryExportAppearance.allCases)
     func testPosterCarriesTheFooterRow(appearance: PNGSummaryExportAppearance) async throws {
@@ -262,8 +262,6 @@ import Testing
             panelRenderer: SolidVideoPanelRenderer(),
             mapPreparer: SyntheticWorkoutVideoMapPreparer()
         )
-        // The sheet prepares the map at the video size and renders the poster
-        // from it at half size.
         let map = try await exporter.prepareMap(
             workout: workout,
             configuration: WorkoutVideoExportConfiguration(),
@@ -276,11 +274,10 @@ import Testing
                 appearance: appearance,
                 routeColorMode: .solid
             ),
-            mapPreparation: map,
-            policy: .poster
+            mapPreparation: map
         )
-        #expect(poster.image.width == WorkoutVideoExportPolicy.poster.width)
-        let footer = SolidVideoPanelRenderer.footerFrame(frameSize: CGSize(width: 960, height: 540))
+        #expect(poster.image.width == 1920)
+        let footer = SolidVideoPanelRenderer.footerFrame(frameSize: CGSize(width: 1920, height: 1080))
         #expect(
             try VideoFramePixels(poster.image).region(footer)
                 .allSatisfy { $0 == SolidVideoPanelRenderer.footerPixel }

@@ -557,21 +557,15 @@ private struct WorkoutHeaderView: View {
     private static let titleMinimumWidth: CGFloat = 96
 
     private func title(maxWidth: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: AppDesign.Spacing.xSmall) {
-            Text("WORKOUT")
-                .font(.caption2.weight(.semibold))
-                .tracking(1.2)
-                .foregroundStyle(.tertiary)
-            Text(workout.displayName)
-                .font(AppDesign.Typography.heading2)
-                .lineLimit(1)
-                .truncationMode(.tail)
-        }
-        .frame(maxWidth: maxWidth, alignment: .leading)
-        // The name takes its width before the metrics shrink toward their
-        // minimum, so it truncates last.
-        .layoutPriority(1)
-        .help(workout.displayName)
+        Text(workout.displayName)
+            .font(AppDesign.Typography.heading2)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .frame(maxWidth: maxWidth, alignment: .leading)
+            // The name takes its width before the metrics shrink toward their
+            // minimum, so it truncates last.
+            .layoutPriority(1)
+            .help(workout.displayName)
     }
 
     private func metrics(labelsWrap: Bool) -> some View {
@@ -580,42 +574,36 @@ private struct WorkoutHeaderView: View {
             headerMetric(
                 studioLocalized("Distance"),
                 workout.summary.formattedDistance,
-                AppDesign.MetricColor.distance,
                 help: DistanceProvenancePresentation.distanceHelp(for: workout),
                 labelsWrap: labelsWrap
             )
             headerMetric(
                 studioLocalized("Elapsed"),
                 workout.summary.formattedElapsed,
-                AppDesign.MetricColor.duration,
                 help: studioLocalized("Elapsed time includes pauses and recording gaps."),
                 labelsWrap: labelsWrap
             )
             headerMetric(
                 studioLocalized("Active"),
                 workout.summary.formattedActive,
-                AppDesign.MetricColor.duration,
                 help: studioLocalized("Active time excludes recording gaps between route segments."),
                 labelsWrap: labelsWrap
             )
             headerMetric(
                 studioLocalized("Moving (est.)"),
                 workout.summary.formattedMoving,
-                AppDesign.MetricColor.duration,
                 help: studioLocalized("Estimated moving time. Uncertain active intervals count as moving."),
                 labelsWrap: labelsWrap
             )
             headerMetric(
                 studioLocalized("Moving Pace (est.)"),
                 workout.summary.formattedMovingPace,
-                AppDesign.MetricColor.pace,
                 help: studioLocalized("Estimated pace while moving. The canonical Pace remains active-time based."),
                 labelsWrap: labelsWrap
             )
             headerMetric(
                 studioLocalized("Pace"),
                 workout.summary.formattedPace,
-                AppDesign.MetricColor.pace,
                 help: studioLocalized("Pace uses active time and excludes recording gaps."),
                 labelsWrap: labelsWrap
             )
@@ -629,7 +617,6 @@ private struct WorkoutHeaderView: View {
                 elevationAvailable
                     ? DisplayFormatter.formatElevation(workout.summary.elevationGainMeters)
                     : "—",
-                AppDesign.MetricColor.elevation,
                 help: elevationAvailable
                     ? studioLocalized("Corrected, threshold-confirmed elevation gain.")
                     : studioLocalized("Elevation analysis is unavailable for this workout."),
@@ -639,7 +626,6 @@ private struct WorkoutHeaderView: View {
                 headerMetric(
                     studioLocalized("Avg HR"),
                     DisplayFormatter.formatHeartRate(heartRate),
-                    AppDesign.MetricColor.heartRate,
                     help: studioLocalized("Average recorded heart rate."),
                     labelsWrap: labelsWrap
                 )
@@ -647,12 +633,11 @@ private struct WorkoutHeaderView: View {
         }
     }
 
-    private func headerMetric(_ label: String, _ value: String, _ color: Color, help: String, labelsWrap: Bool) -> some View {
+    private func headerMetric(_ label: String, _ value: String, help: String, labelsWrap: Bool) -> some View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.xxSmall) {
             Text(value)
                 .font(AppDesign.Typography.metricLarge.monospacedDigit())
                 .fixedSize()
-                .foregroundStyle(color)
             Text(label)
                 .font(AppDesign.Typography.compactLabel)
                 .foregroundStyle(.tertiary)

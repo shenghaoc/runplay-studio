@@ -127,7 +127,6 @@ struct CompareView: View {
                 Text("Alignment")
                     .font(AppDesign.Typography.compactLabel)
                     .foregroundStyle(.tertiary)
-                    .textCase(.uppercase)
 
                 Picker("Alignment", selection: Binding(
                     get: { vm.alignmentMode },
@@ -145,13 +144,14 @@ struct CompareView: View {
                 .accessibilityValue(vm.alignmentMode.displayName)
                 .accessibilityHint(vm.alignmentMode.helpText)
 
-                Text(vm.alignmentMode.helpText)
-                    .font(AppDesign.Typography.compactLabel)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-
                 Spacer(minLength: 0)
             }
+
+            // On its own line: beside the picker it was cut in a small window.
+            Text(vm.alignmentMode.helpText)
+                .font(AppDesign.Typography.compactLabel)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             if vm.alignmentMode == .routeAware {
                 routeAwareStatusPanel
@@ -246,11 +246,6 @@ struct CompareView: View {
 
     private var wideComparisonSelector: some View {
         HStack(spacing: AppDesign.Spacing.xxLarge) {
-            Text("COMPARE")
-                .font(.caption2.weight(.semibold))
-                .tracking(1.2)
-                .foregroundStyle(.tertiary)
-
             workoutLabel(
                 studioLocalized("Primary Run"),
                 name: appState.selectedWorkout?.displayName ?? studioLocalized("None")
@@ -309,7 +304,6 @@ struct CompareView: View {
             Text(role)
                 .font(AppDesign.Typography.compactLabel)
                 .foregroundStyle(.tertiary)
-                .textCase(.uppercase)
             Text(name)
                 .font(.subheadline)
                 .fontWeight(.semibold)
@@ -323,7 +317,6 @@ struct CompareView: View {
             Text("Compare With")
                 .font(AppDesign.Typography.compactLabel)
                 .foregroundStyle(.tertiary)
-                .textCase(.uppercase)
 
             if comparison.availableForComparison.isEmpty {
                 if appState.workouts.count < 2 {
@@ -385,19 +378,12 @@ struct ComparisonSummaryView: View {
 
     var body: some View {
         HStack(spacing: AppDesign.Spacing.large) {
-            VStack(alignment: .leading, spacing: AppDesign.Spacing.xxSmall) {
-                HStack(spacing: AppDesign.Spacing.small) {
-                    Image(systemName: winnerIcon)
-                        .foregroundStyle(winnerColor)
-                    Text(summary.winner.label)
-                        .font(.headline)
-                        .foregroundStyle(winnerColor)
-                }
-
-                Text("ACTIVE PACE RESULT")
-                    .font(.caption2.weight(.semibold))
-                    .tracking(1)
-                    .foregroundStyle(.tertiary)
+            HStack(spacing: AppDesign.Spacing.small) {
+                Image(systemName: winnerIcon)
+                    .foregroundStyle(winnerColor)
+                Text(summary.winner.label)
+                    .font(.headline)
+                    .foregroundStyle(winnerColor)
             }
             .frame(minWidth: 150, alignment: .leading)
 
