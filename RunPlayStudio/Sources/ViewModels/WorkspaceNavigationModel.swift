@@ -216,9 +216,7 @@ final class WorkspaceNavigationModel {
             trends.cancel()
         case .personalRecords:
             personalRecords.cancel()
-        case .routeGroups:
-            routeGroupsViewModel.cancelRouteGroupRecluster()
-        case .workout, .comparison, .workoutLibrary:
+        case .routeGroups, .workout, .comparison, .workoutLibrary:
             break
         }
     }

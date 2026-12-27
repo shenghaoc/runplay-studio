@@ -6,13 +6,11 @@ import Testing
 @Suite struct RouteGroupingStateTests {
     private func makeGroup(
         name: String? = nil,
-        pin: UUID? = nil,
         summary: WorkoutRouteGroupSummary? = nil
     ) -> WorkoutRouteGroup {
         WorkoutRouteGroup(
             id: UUID(),
             name: name,
-            pinnedRepresentativeWorkoutID: pin,
             representativeSummary: summary
         )
     }
@@ -88,12 +86,11 @@ import Testing
         #expect(state.routeGroupAssignment(forWorkoutID: stray) == nil, "the nil marker: absence means pending")
     }
 
-    @Test func testSettlingClearsPinAndSummaryThatLeftTheGroup() {
+    @Test func testSettlingClearsASummaryThatLeftTheGroup() {
         let member = UUID()
         let leaver = UUID()
         let group = makeGroup(
             name: "Kept",
-            pin: leaver,
             summary: emptySummary(workoutID: leaver)
         )
         var state = WorkoutLibraryState(
@@ -109,7 +106,6 @@ import Testing
 
         let repaired = state.routeGroups.first { $0.id == group.id }
         #expect(repaired != nil)
-        #expect(repaired?.pinnedRepresentativeWorkoutID == nil)
         #expect(repaired?.representativeSummary == nil)
         // The group still has a member, so it survives with a pending
         // representative refresh.

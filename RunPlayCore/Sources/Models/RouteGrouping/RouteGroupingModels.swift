@@ -285,12 +285,12 @@ public struct RouteGroupingRouteFacts: Codable, Hashable, Sendable {
     }
 }
 
-/// Cached identity + facts of a group's effective representative, persisted
-/// with the group and refreshed whenever membership changes. Incremental
-/// assignment matches against these summaries so a new import never loads or
-/// scans the whole library; drift is repaired by a full re-cluster.
+/// Cached identity + facts of a group's representative, persisted with the
+/// group and refreshed whenever membership changes. Incremental assignment
+/// matches against these summaries so a new import never loads or scans the
+/// whole library.
 public struct WorkoutRouteGroupSummary: Codable, Hashable, Sendable {
-    /// The effective (derived, unless pinned) representative workout.
+    /// The representative workout.
     public var workoutID: UUID
     /// Canonical start date used as the representative tiebreak.
     public var startDate: Date?
@@ -325,29 +325,21 @@ public struct WorkoutRouteGroup: Codable, Hashable, Identifiable, Sendable {
     /// so it never passes for a user-assigned one. See `displayName`.
     public var derivedName: String?
 
-    /// User-pinned representative. When set (and still a member) it overrides
-    /// the derived representative. A full re-cluster clears stale pins but
-    /// preserves one whose workout still clusters into the same group.
-    public var pinnedRepresentativeWorkoutID: UUID?
-
-    /// Cached effective representative identity + stage-1 facts. `nil` when the
-    /// group needed a new representative and no member's snapshot could be
-    /// loaded, or when the representative is not a member any more. An
-    /// assignment pass, a pin, a manual removal from the group, or a re-cluster
-    /// can repair it; a merge into the group or the deletion of another member
-    /// does not.
+    /// Cached representative identity + stage-1 facts. `nil` when the group
+    /// needed a new representative and no member's snapshot could be loaded,
+    /// or when the representative is not a member any more. An assignment
+    /// pass or a manual removal from the group can repair it; a merge into
+    /// the group or the deletion of another member does not.
     public var representativeSummary: WorkoutRouteGroupSummary?
 
     public init(
         id: UUID = UUID(),
         name: String? = nil,
-        pinnedRepresentativeWorkoutID: UUID? = nil,
         representativeSummary: WorkoutRouteGroupSummary? = nil,
         derivedName: String? = nil
     ) {
         self.id = id
         self.name = name
-        self.pinnedRepresentativeWorkoutID = pinnedRepresentativeWorkoutID
         self.representativeSummary = representativeSummary
         self.derivedName = derivedName
     }
@@ -393,7 +385,7 @@ public struct WorkoutRouteGroupAssignment: Codable, Hashable, Sendable {
     public let groupID: UUID?
 
     /// The user removed this workout from its route. Only a manual removal
-    /// sets it; a full re-cluster recomputes the record.
+    /// sets it.
     public let removedByUser: Bool
 
     public init(workoutID: UUID, groupID: UUID?, removedByUser: Bool = false) {

@@ -20,10 +20,7 @@ enum RouteGroupPassMerge {
             guard var passGroup = passGroupsByID[fresh.id] else { return fresh }
             passGroup.name = fresh.name
             passGroup.derivedName = fresh.derivedName
-            passGroup.pinnedRepresentativeWorkoutID = fresh.pinnedRepresentativeWorkoutID
-            if fresh.pinnedRepresentativeWorkoutID != nil {
-                passGroup.representativeSummary = fresh.representativeSummary
-            } else if let freshSummary = fresh.representativeSummary,
+            if let freshSummary = fresh.representativeSummary,
                       let preAwait = preAwaitGroupsByID[fresh.id],
                       preAwait.representativeSummary != freshSummary {
                 // A writer changed this group's summary inside the window (a
@@ -106,14 +103,13 @@ enum RouteGroupPassMerge {
         into current: inout WorkoutLibraryState
     ) {
         // A redirected newcomer reaches the target the way it would have had
-        // it joined the source before the merge: the target keeps its pin,
-        // and an unpinned target adopts the pass's source summary — computed
-        // over the source's members plus the newcomer — only when it
-        // outranks the target's own, the same rule `mergeRouteGroups` uses.
+        // it joined the source before the merge: the target adopts the
+        // pass's source summary — computed over the source's members plus
+        // the newcomer — only when it outranks the target's own, the same
+        // rule `mergeRouteGroups` uses.
         for (sourceID, targetID) in redirectedTargetsBySourceID {
             guard let sourceSummary = passGroupsByID[sourceID]?.representativeSummary,
                   let targetIndex = current.routeGroups.firstIndex(where: { $0.id == targetID }),
-                  current.routeGroups[targetIndex].pinnedRepresentativeWorkoutID == nil,
                   let targetSummary = current.routeGroups[targetIndex].representativeSummary,
                   sourceSummary.ranksAbove(targetSummary)
             else { continue }
@@ -146,8 +142,8 @@ enum RouteGroupPassMerge {
     /// Reconciles route-group state transplanted from an assignment pass
     /// that ran across a suspension against the state's final
     /// assignment set: records of workouts that left the library are
-    /// dropped, a group with no members left is removed, and a pin or
-    /// cached representative summary referencing a workout that is not a
+    /// dropped, a group with no members left is removed, and a cached
+    /// representative summary referencing a workout that is not a
     /// member — deleted, or deliberately ungrouped while the pass was
     /// suspended — is repaired with `bestSummary` over the surviving
     /// members, the same primitives `deleteWorkout`'s repair path uses.
@@ -168,10 +164,6 @@ enum RouteGroupPassMerge {
         for group in state.routeGroups {
             guard let members = memberSetsByGroupID[group.id], !members.isEmpty else { continue }
             var reconciled = group
-            if let pinned = reconciled.pinnedRepresentativeWorkoutID,
-               !members.contains(pinned) {
-                reconciled.pinnedRepresentativeWorkoutID = nil
-            }
             if let summary = reconciled.representativeSummary,
                !members.contains(summary.workoutID) {
                 reconciled.representativeSummary = bestSummary(

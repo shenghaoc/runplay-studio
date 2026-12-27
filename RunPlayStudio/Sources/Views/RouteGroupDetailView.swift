@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Detail for one route group: run count and pace summary, the
 /// representative-route map overlay, the active-pace-over-date progression
-/// chart, and the member list with direction markers and manual controls.
+/// chart, and the member list with manual controls.
 struct RouteGroupDetailView: View {
     var appState: AppState
     var viewModel: RouteGroupsViewModel
@@ -29,7 +29,7 @@ struct RouteGroupDetailView: View {
                     progressionSection
                     memberSection
                 } else {
-                    Text("This route no longer exists. Re-cluster or pick another route.")
+                    Text("This route no longer exists. Pick another route.")
                         .font(AppDesign.Typography.metricLabel)
                         .foregroundStyle(.secondary)
                 }
@@ -194,11 +194,6 @@ struct RouteGroupDetailView: View {
                                 .font(AppDesign.Typography.compactLabel)
                                 .foregroundStyle(AppDesign.energeticGreen)
                         }
-                        if member.isReversed {
-                            Text("Reversed")
-                                .font(AppDesign.Typography.compactLabel)
-                                .foregroundStyle(AppDesign.comparisonOrange)
-                        }
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel(memberAccessibilityLabel(member))
@@ -211,16 +206,6 @@ struct RouteGroupDetailView: View {
             }
             .contextMenu(forSelectionType: UUID.self) { selection in
                 if let id = selection.first, let member = viewModel.memberRows.first(where: { $0.id == id }) {
-                    Button {
-                        Task {
-                            await viewModel.pinRouteGroupRepresentative(groupID: groupID, workoutID: member.id)
-                        }
-                    } label: {
-                        Label("Pin as Representative", systemImage: "pin")
-                    }
-                    .disabled(member.isRepresentative)
-                    .accessibilityHint("Draw this run's route as the route overlay")
-
                     Button(role: .destructive) {
                         Task {
                             await viewModel.removeWorkoutFromRouteGroup(workoutID: member.id)
@@ -258,9 +243,6 @@ struct RouteGroupDetailView: View {
         parts.append(DisplayFormatter.formatPace(member.paceSecondsPerKilometer))
         if member.isRepresentative {
             parts.append(String(localized: "route_group.member.representative.ax", defaultValue: "representative", bundle: .main))
-        }
-        if member.isReversed {
-            parts.append(String(localized: "route_group.member.reversed.ax", defaultValue: "run in the opposite direction", bundle: .main))
         }
         return parts.joined(separator: ", ")
     }

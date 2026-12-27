@@ -156,9 +156,8 @@ Timer ticks never announce.
 - Heatmap summary: included runs, distance, max overlap, cell sizes, date
   filter, minimum repeats. Cells are not individual VoiceOver elements.
 - The route progression chart carries an `AXChartDescriptor`. Member rows read
-  name, date, pace, "representative" and "run in the opposite direction", so
-  reversal is conveyed in words, not by the badge colour alone. The Routes view
-  and its view model post no announcements.
+  name, date, pace and "representative". The Routes view and its view model
+  post no announcements.
 
 ## Comparison accessibility
 

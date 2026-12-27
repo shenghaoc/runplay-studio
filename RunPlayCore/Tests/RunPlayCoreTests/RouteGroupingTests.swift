@@ -100,20 +100,6 @@ import Testing
         #expect(outcome.noMatchReason == .oppositeDirectionExcluded)
     }
 
-    @Test func testMemberReversalMarkerUsesCoarseDirectionProbe() {
-        let forward = RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: 0, noiseMeters: 0)
-        let reversedPoints = RouteGroupingFixtures.reversed(
-            forward.routePoints,
-            date: RouteGroupingFixtures.epoch.addingTimeInterval(86_400)
-        )
-        let reversed = RouteGroupingFixtures.workout(points: reversedPoints, date: reversedPoints[0].timestamp)
-
-        // A closed loop's start and finish coincide, so endpoint proximity
-        // cannot detect direction — the coarse ordered-sequence probe must.
-        #expect(RouteGroupingMatcher.memberRunsOppositeDirection(member: reversed, representative: forward))
-        #expect(!RouteGroupingMatcher.memberRunsOppositeDirection(member: forward, representative: forward))
-    }
-
     // MARK: - Containment
 
     @Test func testLoopPlusSpurDoesNotGroupWithLoop() throws {
