@@ -40,18 +40,4 @@ public struct WorkoutImportProvenance: Codable, Hashable, Sendable {
     /// Lowercase hex SHA-256 of the complete original container that produced
     /// this workout, when the workout is one of several extracted from it.
     public var sourceContainerSHA256: String?
-
-    public init(
-        provider: WorkoutImportProvider = .unknown,
-        providerActivityID: String? = nil,
-        contentSHA256: String? = nil,
-        originalFilename: String? = nil,
-        sourceContainerSHA256: String? = nil
-    ) {
-        self.provider = provider
-        self.providerActivityID = providerActivityID
-        self.contentSHA256 = contentSHA256
-        self.originalFilename = originalFilename
-        self.sourceContainerSHA256 = sourceContainerSHA256
-    }
 }

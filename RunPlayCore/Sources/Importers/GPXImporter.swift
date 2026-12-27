@@ -10,7 +10,6 @@ import Foundation
 ///   else from a `<speed>` that is a direct child of `<trkpt>` (GPX 1.0). An
 ///   Apple Health export writes it directly in the point's `<extensions>`.
 public struct GPXImporter: WorkoutImporting {
-    public init() {}
     public var supportedExtensions: [String] { ["gpx"] }
 
     public func importWorkout(from url: URL) throws -> RunWorkout {

@@ -8,11 +8,6 @@ public enum DistanceWeightedStatistics: Sendable {
     public struct WeightedSample: Hashable, Sendable {
         public let value: Double
         public let weight: Double
-
-        public init(value: Double, weight: Double) {
-            self.value = value
-            self.weight = weight
-        }
     }
 
     /// Deterministic distance-weighted quantile in `0...1`.

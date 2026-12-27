@@ -63,18 +63,6 @@ public struct StravaActivityMetadataTable: Hashable, Sendable {
     public var hasFilenameColumn: Bool
     public var recognizedHeaders: [String]
     public var unknownHeaders: [String]
-
-    public init(
-        rows: [StravaActivityMetadataRow] = [],
-        hasFilenameColumn: Bool = false,
-        recognizedHeaders: [String] = [],
-        unknownHeaders: [String] = []
-    ) {
-        self.rows = rows
-        self.hasFilenameColumn = hasFilenameColumn
-        self.recognizedHeaders = recognizedHeaders
-        self.unknownHeaders = unknownHeaders
-    }
 }
 
 /// Strava activities.csv reader on TabularData, with resource limits and

@@ -115,8 +115,6 @@ public struct FITEventMessage: Sendable {
     public var event: UInt8?        // field 0: event type enum
     public var eventType: UInt8?    // field 1: event trigger type
 
-    public init() {}
-
     /// Returns the timer event type if this is a timer event (event == 0).
     public var timerEventType: FITTimerEventType? {
         guard event == 0 else { return nil }
@@ -146,8 +144,6 @@ public struct FITLapMessage: Sendable {
     public var maximumHeartRate: UInt8?
     public var averageCadence: UInt8?
     public var lapTrigger: UInt8?
-
-    public init() {}
 }
 
 // MARK: - Session (Global Message 18)
@@ -166,8 +162,6 @@ public struct FITSessionMessage: Sendable {
     public var firstLapIndex: UInt16?
     /// Number of lap messages belonging to this session.
     public var numberOfLaps: UInt16?
-
-    public init() {}
 }
 
 // MARK: - Device Info (Global Message 23)
@@ -179,8 +173,6 @@ public struct FITDeviceInfoMessage: Sendable {
     /// Raw `source_type` (field 25): how the device is connected; 5 = local.
     public var sourceType: UInt8?
     public var productName: String?
-
-    public init() {}
 }
 
 // MARK: - FIT Profile Constants

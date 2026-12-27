@@ -8,22 +8,6 @@ public struct RouteQualityResult: Sendable {
     public let distanceSource: RouteDistanceSource
     public let distanceProvenance: RouteDistanceProvenance
     public let analysisWarnings: [WorkoutAnalysisWarning]
-
-    public init(
-        routePoints: [RoutePoint],
-        elevationProfile: ElevationProfile,
-        diagnostics: RouteQualityDiagnostics,
-        distanceSource: RouteDistanceSource,
-        distanceProvenance: RouteDistanceProvenance,
-        analysisWarnings: [WorkoutAnalysisWarning]
-    ) {
-        self.routePoints = routePoints
-        self.elevationProfile = elevationProfile
-        self.diagnostics = diagnostics
-        self.distanceSource = distanceSource
-        self.distanceProvenance = distanceProvenance
-        self.analysisWarnings = analysisWarnings
-    }
 }
 
 /// Deterministic GPS and elevation quality pipeline.

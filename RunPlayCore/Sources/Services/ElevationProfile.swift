@@ -73,12 +73,6 @@ public struct ElevationProfile: Sendable {
         public let ascentMeters: Double
         public let descentMeters: Double
         public let signedChangeMeters: Double
-
-        public init(ascentMeters: Double, descentMeters: Double, signedChangeMeters: Double) {
-            self.ascentMeters = ascentMeters
-            self.descentMeters = descentMeters
-            self.signedChangeMeters = signedChangeMeters
-        }
     }
 
     public let samples: [ElevationProfileSample]

@@ -558,26 +558,6 @@ final class WorkoutLibraryViewModel {
         }
     }
 
-    /// Capture the ordinary All Runs query even while a smart collection is
-    /// active. Result IDs, counts, selection, and query caches are excluded.
-    func sessionManualQuery() -> WorkoutLibrarySavedQuery {
-        guard let manualQuerySnapshot else {
-            return currentSavedQuery()
-        }
-        return WorkoutLibrarySavedQuery.capture(
-            searchText: manualQuerySnapshot.searchText,
-            filter: WorkoutLibraryFilter(
-                favorite: manualQuerySnapshot.favoriteFilter,
-                date: manualQuerySnapshot.dateFilter,
-                source: manualQuerySnapshot.sourceFilter,
-                data: manualQuerySnapshot.dataFilters,
-                tags: manualQuerySnapshot.tagFilter,
-                route: manualQuerySnapshot.routeFilter
-            ),
-            sort: manualQuerySnapshot.sort
-        )
-    }
-
     /// After a successful Update Collection persistence, mark unmodified and sync.
     func markActiveCollectionUpdated(_ collection: WorkoutSmartCollection) {
         if let index = smartCollections.firstIndex(where: { $0.id == collection.id }) {
@@ -696,22 +676,6 @@ final class WorkoutLibraryViewModel {
             return groups.contains(where: { $0.id == resolved }) ? .group(resolved) : .anyRoute
         }
         return groups.contains(where: { $0.id == groupID }) ? filter : .anyRoute
-    }
-
-    private func makeManualSnapshot(from query: WorkoutLibrarySavedQuery) -> ManualQuerySnapshot {
-        let customBounds = rememberedCustomDates(for: query.filter.date)
-        return ManualQuerySnapshot(
-            searchText: query.searchText,
-            sort: query.sort,
-            favoriteFilter: query.filter.favorite,
-            sourceFilter: query.filter.source,
-            dateFilter: query.filter.date,
-            customDateStart: customBounds.start,
-            customDateEnd: customBounds.end,
-            dataFilters: query.filter.data,
-            tagFilter: query.filter.tags,
-            routeFilter: query.filter.route
-        )
     }
 
     /// The custom dates to remember for `filter`: a custom range's own

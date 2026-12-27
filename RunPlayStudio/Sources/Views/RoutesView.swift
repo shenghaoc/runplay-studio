@@ -13,7 +13,6 @@ struct RoutesView: View {
     var viewModel: RouteGroupsViewModel
 
     @State private var renamingGroup: RouteGroupRow?
-    @State private var renameDraft = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -113,7 +112,6 @@ struct RoutesView: View {
                 .tag(row.id)
                 .contextMenu {
                     Button {
-                        renameDraft = row.userNamed ? row.displayName : ""
                         renamingGroup = row
                     } label: {
                         Label("Rename Route…", systemImage: "pencil")
@@ -161,7 +159,6 @@ struct RoutesView: View {
                 viewModel: viewModel,
                 groupID: groupID,
                 onRename: { row in
-                    renameDraft = row.userNamed ? row.displayName : ""
                     renamingGroup = row
                 }
             )
@@ -246,12 +243,10 @@ private struct RouteGroupListRow: View {
 private struct RouteRenameSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
-    private let isUserNamed: Bool
     private let onCommit: (String?) -> Void
 
     init(initialName: String, isUserNamed: Bool, onCommit: @escaping (String?) -> Void) {
         _name = State(initialValue: isUserNamed ? initialName : "")
-        self.isUserNamed = isUserNamed
         self.onCommit = onCommit
     }
 

@@ -306,9 +306,4 @@ final class WorkspaceNavigationModel {
         )
         workoutLibrary.applyTrendsPeriodFilter(start: bounds.start, end: bounds.end)
     }
-
-    func enterComparisonWorkspace() {
-        cancelActiveWorkspaceWork()
-        workspaceMode = .comparison
-    }
 }

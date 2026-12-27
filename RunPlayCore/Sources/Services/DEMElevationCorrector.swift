@@ -8,11 +8,6 @@ import Foundation
 public struct DEMDecodedTile: Sendable {
     public let key: DEMTileKey
     public let heightsMeters: [Float]
-
-    public init(key: DEMTileKey, heightsMeters: [Float]) {
-        self.key = key
-        self.heightsMeters = heightsMeters
-    }
 }
 
 /// What a tile source produced for one request.

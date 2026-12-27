@@ -59,16 +59,6 @@ public struct FITPreparedSessions: Sendable {
     /// Guaranteed pairwise non-overlapping, so one advancing cursor is correct.
     public let orderedRanges: [FITSessionRange]
 
-    public init(
-        resolutions: [FITSessionBoundaryResolution],
-        ambiguousIndexes: Set<Int>,
-        orderedRanges: [FITSessionRange]
-    ) {
-        self.resolutions = resolutions
-        self.ambiguousIndexes = ambiguousIndexes
-        self.orderedRanges = orderedRanges
-    }
-
     public func range(at sourceIndex: Int) -> FITSessionRange? {
         guard resolutions.indices.contains(sourceIndex) else { return nil }
         if case .resolved(let range) = resolutions[sourceIndex] {

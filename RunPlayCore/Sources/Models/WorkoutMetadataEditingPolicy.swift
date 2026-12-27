@@ -43,11 +43,6 @@ public struct WorkoutMetadataEditingPolicy: Hashable, Sendable {
     public struct NormalizedMetadata: Hashable, Sendable {
         public let name: String?
         public let notes: String?
-
-        public init(name: String?, notes: String?) {
-            self.name = name
-            self.notes = notes
-        }
     }
 
     /// Validate and normalize editable fields.

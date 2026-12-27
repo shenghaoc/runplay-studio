@@ -124,26 +124,6 @@ public struct RouteMetricInterval: Hashable, Sendable {
     public var distanceMeters: Double {
         max(0, endDistanceMeters - startDistanceMeters)
     }
-
-    public init(
-        startPointIndex: Int,
-        endPointIndex: Int,
-        routeSegmentIndex: Int,
-        startDistanceMeters: Double,
-        endDistanceMeters: Double,
-        metricValue: Double?,
-        normalizedValue: Double?,
-        bucket: RouteMetricColorBucket
-    ) {
-        self.startPointIndex = startPointIndex
-        self.endPointIndex = endPointIndex
-        self.routeSegmentIndex = routeSegmentIndex
-        self.startDistanceMeters = startDistanceMeters
-        self.endDistanceMeters = endDistanceMeters
-        self.metricValue = metricValue
-        self.normalizedValue = normalizedValue
-        self.bucket = bucket
-    }
 }
 
 // MARK: - Diagnostics
@@ -152,11 +132,6 @@ public struct RouteMetricInterval: Hashable, Sendable {
 public struct RouteMetricDiagnostics: Hashable, Sendable {
     public let validIntervalCount: Int
     public let noDataIntervalCount: Int
-
-    public init(validIntervalCount: Int, noDataIntervalCount: Int) {
-        self.validIntervalCount = validIntervalCount
-        self.noDataIntervalCount = noDataIntervalCount
-    }
 }
 
 // MARK: - Profile
@@ -173,22 +148,6 @@ public struct RouteMetricProfile: Hashable, Sendable {
     public var validCoverageFraction: Double {
         guard totalRouteDistanceMeters > 0 else { return 0 }
         return min(1, max(0, validCoverageDistanceMeters / totalRouteDistanceMeters))
-    }
-
-    public init(
-        mode: WorkoutRouteColorMode,
-        intervals: [RouteMetricInterval],
-        scale: RouteMetricScale?,
-        validCoverageDistanceMeters: Double,
-        totalRouteDistanceMeters: Double,
-        diagnostics: RouteMetricDiagnostics
-    ) {
-        self.mode = mode
-        self.intervals = intervals
-        self.scale = scale
-        self.validCoverageDistanceMeters = validCoverageDistanceMeters
-        self.totalRouteDistanceMeters = totalRouteDistanceMeters
-        self.diagnostics = diagnostics
     }
 }
 
@@ -249,20 +208,6 @@ public struct RouteMetricProfileProbe: Hashable, Sendable {
     public let heartRateProfile: RouteMetricProfile
     public let powerProfile: RouteMetricProfile
     public let correctedElevationProfile: RouteMetricProfile
-
-    public init(
-        availability: RouteMetricModeAvailability,
-        paceProfile: RouteMetricProfile,
-        heartRateProfile: RouteMetricProfile,
-        powerProfile: RouteMetricProfile = RouteMetricProfileBuilder.emptyPowerProfile,
-        correctedElevationProfile: RouteMetricProfile
-    ) {
-        self.availability = availability
-        self.paceProfile = paceProfile
-        self.heartRateProfile = heartRateProfile
-        self.powerProfile = powerProfile
-        self.correctedElevationProfile = correctedElevationProfile
-    }
 
     public func profile(for mode: WorkoutRouteColorMode) -> RouteMetricProfile? {
         switch mode {

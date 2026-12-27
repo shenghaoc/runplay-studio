@@ -279,11 +279,6 @@ final class WorkoutVideoExportViewModel: Identifiable {
         availability.isAvailable(mode)
     }
 
-    func unavailableReason(for mode: WorkoutRouteColorMode) -> String? {
-        guard !isModeAvailable(mode) else { return nil }
-        return mode.unavailableReason
-    }
-
     func updateAvailabilityProbe() async {
         isLoadingAvailability = true
         do {

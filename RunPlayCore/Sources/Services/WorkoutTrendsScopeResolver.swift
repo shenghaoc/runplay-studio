@@ -4,10 +4,6 @@ import Foundation
 public struct WorkoutTrendsScopeResolution: Hashable, Sendable {
     /// Workouts in scope, or `nil` for the entire library.
     public let matchingWorkoutIDs: Set<UUID>?
-
-    public init(matchingWorkoutIDs: Set<UUID>?) {
-        self.matchingWorkoutIDs = matchingWorkoutIDs
-    }
 }
 
 /// Resolves a Trends scope to a workout ID set over lightweight entries.

@@ -222,22 +222,6 @@ public struct AppleHealthWorkoutStatistic: Equatable, Hashable, Sendable {
     public var minimum: Double?
     /// `maximum`, when present.
     public var maximum: Double?
-
-    public init(
-        type: String,
-        unit: String? = nil,
-        sum: Double? = nil,
-        average: Double? = nil,
-        minimum: Double? = nil,
-        maximum: Double? = nil
-    ) {
-        self.type = type
-        self.unit = unit
-        self.sum = sum
-        self.average = average
-        self.minimum = minimum
-        self.maximum = maximum
-    }
 }
 
 /// Streaming reader for Apple Health's `export.xml`.

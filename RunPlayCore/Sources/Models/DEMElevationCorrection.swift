@@ -25,11 +25,6 @@ public struct DEMTileKey: Hashable, Comparable, Codable, Sendable {
     public let x: Int
     public let y: Int
 
-    public init(x: Int, y: Int) {
-        self.x = x
-        self.y = y
-    }
-
     public static func < (lhs: DEMTileKey, rhs: DEMTileKey) -> Bool {
         lhs.y != rhs.y ? lhs.y < rhs.y : lhs.x < rhs.x
     }

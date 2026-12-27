@@ -36,12 +36,6 @@ public struct AppleHealthHeartRateReading: Equatable, Hashable, Sendable {
     /// sample is not a price worth paying for that risk.
     public var beatsPerMinute: Double
 
-    public init(startSeconds: Int64, durationSeconds: UInt32, beatsPerMinute: Double) {
-        self.startSeconds = startSeconds
-        self.durationSeconds = durationSeconds
-        self.beatsPerMinute = beatsPerMinute
-    }
-
     /// Last second this reading covers.
     ///
     /// Saturates rather than wrapping, so a hostile duration cannot turn the end
@@ -81,18 +75,6 @@ public struct AppleHealthWorkoutWindow: Equatable, Hashable, Sendable {
     /// start, which is the instant `WorkoutMetadata.recordedUTCOffsetSeconds`
     /// records; the end's offset is not a second value.
     public var utcOffsetSeconds: Int
-
-    public init(
-        startSeconds: Int64,
-        endSeconds: Int64,
-        activityType: String,
-        utcOffsetSeconds: Int
-    ) {
-        self.startSeconds = startSeconds
-        self.endSeconds = endSeconds
-        self.activityType = activityType
-        self.utcOffsetSeconds = utcOffsetSeconds
-    }
 }
 
 /// The compact single-pass heart-rate buffer, with a fixed ceiling.

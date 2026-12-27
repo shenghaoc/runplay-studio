@@ -170,7 +170,6 @@ final class AppState {
     }
 
     let replayController = ReplayController()
-    let comparisonService = WorkoutComparisonService()
     let personalHeatmap: PersonalHeatmapViewModel
     let trends: TrendsViewModel
     let personalRecords: PersonalRecordsViewModel
@@ -898,14 +897,6 @@ extension AppState {
 }
 
 extension AppState {
-    func showWorkoutLibrary(restoreManualQuery: Bool) {
-        navigation.showWorkoutLibrary(restoreManualQuery: restoreManualQuery)
-    }
-
-    func showPersonalHeatmap() {
-        navigation.showPersonalHeatmap()
-    }
-
     func adoptCommittedImport(_ workout: RunWorkout) {
         libraryLoader.adoptCommittedImport(workout)
     }

@@ -1,5 +1,4 @@
 import SwiftUI
-import RunPlayCore
 
 /// Shown when no workout is selected, prompting the user to import a run.
 ///

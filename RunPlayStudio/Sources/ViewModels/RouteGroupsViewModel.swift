@@ -63,7 +63,6 @@ final class RouteGroupsViewModel {
 
     // Feature-local pass progress. Never a library-wide invalidation token.
     private(set) var isAssigning = false
-    private(set) var assignmentCurrentName = ""
 
     /// Persisted route groups, kept in step with the library.
     var routeGroups: [WorkoutRouteGroup] = []
@@ -87,7 +86,6 @@ final class RouteGroupsViewModel {
     private var workoutsByID: [UUID: WorkoutSummary] = [:]
     private var groups: [WorkoutRouteGroup] = []
     private var assignments: [WorkoutRouteGroupAssignment] = []
-    private var assignmentByWorkout: [UUID: WorkoutRouteGroupAssignment] = [:]
 
     init(store: (any WorkoutRouteGroupStoring)? = nil, workoutDetails: WorkoutDetailLoader) {
         self.store = store
@@ -119,7 +117,6 @@ final class RouteGroupsViewModel {
         for assignment in organization.routeGroupAssignments {
             indexed[assignment.workoutID] = assignment
         }
-        assignmentByWorkout = indexed
         pendingAssignmentCount = workouts.filter { indexed[$0.id] == nil }.count
 
         rebuildRows()
@@ -288,13 +285,8 @@ final class RouteGroupsViewModel {
         isAssigning = true
     }
 
-    func assignmentProgress(currentWorkoutName: String) {
-        assignmentCurrentName = currentWorkoutName
-    }
-
     func assignmentFinished() {
         isAssigning = false
-        assignmentCurrentName = ""
     }
 
     // MARK: - Geometry helpers
@@ -347,12 +339,11 @@ extension RouteGroupsViewModel {
             return
         }
         assignmentStarted()
-        let progress = makeRouteGroupProgressHandler()
         routeGroupAssignmentTask = Task(name: "assignRouteGroups") { [weak self] in
             let result = try? await store.assignRouteGroups(
                 for: workoutIDs,
                 policy: .default,
-                progress: progress
+                progress: nil
             )
             self?.finishRouteGroupAssignmentPass(result)
         }
@@ -369,22 +360,10 @@ extension RouteGroupsViewModel {
             return
         }
         assignmentStarted()
-        let progress = makeRouteGroupProgressHandler()
         routeGroupBackfillTask = Task(name: "backfillRouteGroups") { [weak self] in
-            let result = try? await store.backfillRouteGroupAssignments(policy: .default, progress: progress)
+            let result = try? await store.backfillRouteGroupAssignments(policy: .default, progress: nil)
             self?.routeGroupBackfillTask = nil
             self?.finishRouteGroupAssignmentPass(result)
-        }
-    }
-
-    private func makeRouteGroupProgressHandler() -> @Sendable (RouteGroupingPassProgress) -> Void {
-        { [weak self] update in
-            guard let self else { return }
-            Task { @MainActor in
-                self.assignmentProgress(
-                    currentWorkoutName: update.currentWorkoutName
-                )
-            }
         }
     }
 

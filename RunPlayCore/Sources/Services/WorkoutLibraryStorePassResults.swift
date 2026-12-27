@@ -27,20 +27,6 @@ extension WorkoutLibraryStoreActor {
         /// False when `computedWorkout` could not be written: it is newer than
         /// the stored run until a later pass saves it.
         public let isSaved: Bool
-
-        public init(
-            completedCount: Int,
-            totalCount: Int,
-            currentWorkoutName: String,
-            computedWorkout: RunWorkout?,
-            isSaved: Bool = true
-        ) {
-            self.isSaved = isSaved
-            self.completedCount = completedCount
-            self.totalCount = totalCount
-            self.currentWorkoutName = currentWorkoutName
-            self.computedWorkout = computedWorkout
-        }
     }
 
     /// Final totals for one backfill pass.
@@ -154,19 +140,5 @@ extension WorkoutLibraryStoreActor {
         /// Workouts that could not be loaded in the pass's pre-await scan
         /// and stay unassigned.
         public let failedCount: Int
-
-        public init(
-            groups: [WorkoutRouteGroup],
-            assignments: [WorkoutRouteGroupAssignment],
-            joinedCount: Int,
-            createdCount: Int,
-            failedCount: Int
-        ) {
-            self.groups = groups
-            self.assignments = assignments
-            self.joinedCount = joinedCount
-            self.createdCount = createdCount
-            self.failedCount = failedCount
-        }
     }
 }

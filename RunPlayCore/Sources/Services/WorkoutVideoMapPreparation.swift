@@ -13,18 +13,6 @@ public struct WorkoutVideoRoutePixel: Hashable, Sendable {
     public let routePointIndex: Int
     public let routeSegmentIndex: Int
     public let point: CGPoint
-
-    public init(
-        routePointID: UUID,
-        routePointIndex: Int,
-        routeSegmentIndex: Int,
-        point: CGPoint
-    ) {
-        self.routePointID = routePointID
-        self.routePointIndex = routePointIndex
-        self.routeSegmentIndex = routeSegmentIndex
-        self.point = point
-    }
 }
 
 // MARK: - Request / result

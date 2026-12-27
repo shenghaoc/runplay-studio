@@ -37,21 +37,13 @@ final class ReplayController {
     /// Available playback speeds.
     static let speedOptions: [Double] = PlaybackEngine.speedOptions
 
-    /// Called after a logical replay state change.
-    var onStateChange: (@MainActor () -> Void)?
-
-    /// Called when replay transitions from playing to paused/stopped or reaches
-    /// its end.
-    var onPause: (@MainActor () -> Void)?
-
     // MARK: - Public Interface
 
     /// Load a workout for replay.
     func load(_ workout: RunWorkout) {
         stopTimer()
         engine.load(workout)
-        // A newly loaded workout is not a playback change, so nobody is notified.
-        syncFromEngine(notifyState: false, notifyPause: false)
+        syncFromEngine()
     }
 
     /// Load a workout at a given replay position, for example the same run
@@ -68,7 +60,7 @@ final class ReplayController {
         engine.setSpeed(speed)
         engine.seekToTime(elapsedSeconds.isFinite ? max(0, elapsedSeconds) : 0)
         engine.pause()
-        syncFromEngine(notifyState: false, notifyPause: false)
+        syncFromEngine()
         stopTimer()
     }
 
@@ -227,19 +219,8 @@ final class ReplayController {
     }
 
     private func syncFromEngine() {
-        syncFromEngine(notifyState: true, notifyPause: true)
-    }
-
-    private func syncFromEngine(notifyState: Bool, notifyPause: Bool) {
-        let wasPlaying = isPlaying
         state = engine.state
         isPlaying = engine.isPlaying
-        if notifyState {
-            onStateChange?()
-        }
-        if notifyPause, wasPlaying, !isPlaying {
-            onPause?()
-        }
     }
 
     private func startTimer() {

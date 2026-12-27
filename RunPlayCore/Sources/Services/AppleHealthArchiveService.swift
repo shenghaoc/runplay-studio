@@ -181,11 +181,6 @@ public struct AppleHealthArchiveScanResult: Sendable {
 
     /// Runs whose dates the scan could not read.
     public var droppedWorkoutCount: Int
-
-    public init(candidates: [AppleHealthWorkoutCandidate], droppedWorkoutCount: Int) {
-        self.candidates = candidates
-        self.droppedWorkoutCount = droppedWorkoutCount
-    }
 }
 
 // MARK: - Service
