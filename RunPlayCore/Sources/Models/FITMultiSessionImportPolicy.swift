@@ -13,9 +13,6 @@ public struct FITMultiSessionImportPolicy: Hashable, Sendable {
     /// Maximum session messages considered during a scan.
     public var maxScannedSessions: Int
 
-    /// Maximum sessions the user may import in one transaction.
-    public var maxSelectedSessions: Int
-
     /// Maximum record messages attributed across the container.
     public var maxRecords: Int
 
@@ -34,7 +31,6 @@ public struct FITMultiSessionImportPolicy: Hashable, Sendable {
     public init(
         maxContainerBytes: Int = WorkoutImportResourceLimits.maxSourceFileBytes,
         maxScannedSessions: Int = 256,
-        maxSelectedSessions: Int = 100,
         maxRecords: Int = WorkoutImportResourceLimits.maxRoutePointCount,
         maxEvents: Int = 200_000,
         maxLaps: Int = 50_000,
@@ -43,7 +39,6 @@ public struct FITMultiSessionImportPolicy: Hashable, Sendable {
     ) {
         self.maxContainerBytes = maxContainerBytes
         self.maxScannedSessions = maxScannedSessions
-        self.maxSelectedSessions = maxSelectedSessions
         self.maxRecords = maxRecords
         self.maxEvents = maxEvents
         self.maxLaps = maxLaps

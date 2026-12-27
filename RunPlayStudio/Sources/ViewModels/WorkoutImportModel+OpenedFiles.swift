@@ -33,8 +33,6 @@ extension WorkoutImportModel {
             isImportingOpenedFile = true
             defer { isImportingOpenedFile = false }
             let filename = url.lastPathComponent
-            let accessing = url.startAccessingSecurityScopedResource()
-            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
 
             guard Self.isSupported(url) else {
                 summary.unsupported.append(filename)
@@ -98,63 +96,54 @@ extension WorkoutImportModel {
 
     // MARK: - Archives
 
-    /// Open the review that the archive's contents call for.
+    /// Open the import screen for the kind of export that the archive holds.
     private func openArchive(at url: URL) async -> FileImportOutcome {
         isRoutingOpenedArchive = true
         openedArchiveFailure = nil
         defer { isRoutingOpenedArchive = false }
 
-        host?.operationState = .scanningArchive(filename: url.lastPathComponent)
-        let isHealthExport: Bool
-        let isStravaExport: Bool
+        host?.operationState = .scanning(filename: url.lastPathComponent)
+        let archive: BatchImportArchive?
         do {
-            isHealthExport = try await appleHealthScanner?.containsHealthExport(archiveAt: url) ?? false
-            isStravaExport = isHealthExport
-                ? false
-                : try await archiveService?.containsActivityTable(archiveAt: url) ?? false
+            if try await appleHealthArchiveService?.containsHealthExport(archiveAt: url) ?? false {
+                archive = .appleHealth
+            } else if try await archiveService?.containsActivityTable(archiveAt: url) ?? false {
+                archive = .strava
+            } else {
+                archive = nil
+            }
         } catch {
             host?.operationState = .idle
             return error is CancellationError ? .cancelled : .failed(error.localizedDescription)
         }
         host?.operationState = .idle
 
-        if isHealthExport {
-            beginAppleHealthImport(from: url)
-            await appleHealthTask?.value
-        } else if isStravaExport {
-            beginArchiveImport(from: url)
-            await archiveTask?.value
-        } else {
+        guard let archive else {
             return .failed(studioLocalized(
                 "This ZIP holds neither an Apple Health export nor a Strava bulk export."
             ))
         }
+        beginArchiveImport(from: url, as: archive)
+        await batchTask?.value
         if let openedArchiveFailure { return .failed(openedArchiveFailure) }
-        return isPresentingImportSession ? .reviewing : .cancelled
+        return batchSession != nil ? .reviewing : .cancelled
     }
 
     /// Wait until the user closes the open review, and record how it ended.
     /// Returns whether it added runs, the newest of which it selected.
     private func finishReview(of filename: String, summary: inout OpenedFilesSummary) async -> Bool {
-        let archive = archiveSession
-        let fitSessions = fitSessionImportSession
-        let healthExport = appleHealthSession
+        let session = batchSession
         guard await waitUntilFileCanBeImported() else { return false }
 
-        let importedCount = archive?.report?.importedCount
-            ?? fitSessions?.report?.importedCount
-            ?? healthExport?.report?.addedWorkoutCount
-            ?? 0
-        let hasReport = archive?.report != nil || fitSessions?.report != nil || healthExport?.report != nil
-        let error = archive?.errorMessage ?? fitSessions?.errorMessage ?? healthExport?.errorMessage
+        let importedCount = session?.report?.importedCount ?? 0
         if importedCount > 0 {
             summary.imported.append(filename)
-        } else if let error {
+        } else if let error = session?.report?.errorMessage {
             summary.failures.append((filename, error))
         } else {
             summary.notImported.append(filename)
         }
-        if hasReport { summary.shownReportCount += 1 }
+        if session?.report != nil { summary.shownReportCount += 1 }
         return importedCount > 0
     }
 

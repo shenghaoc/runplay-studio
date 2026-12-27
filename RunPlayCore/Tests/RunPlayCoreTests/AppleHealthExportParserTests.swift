@@ -344,7 +344,10 @@ import Testing
         let malformed = "<Workout workoutActivityType=\"HKWorkoutActivityTypeRunning\" "
             + "startDate=\"2026-09-03 08:00:00 +0800\" endDate=\"\"/>"
 
-        let scan = try parse(document(records: "", workouts: valid + malformed))
+        // A swim with unreadable dates is not a run that went missing.
+        let swim = malformed.replacingOccurrences(of: "TypeRunning", with: "TypeSwimming")
+
+        let scan = try parse(document(records: "", workouts: valid + malformed + swim))
 
         #expect(scan.workouts.count == 1)
         #expect(scan.droppedWorkoutCount == 1)

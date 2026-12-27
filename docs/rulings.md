@@ -413,7 +413,7 @@ deliberately supplies no HealthKit entitlement or provisioning profile. It does
 not pursue the capability-backed direct access path. This holds regardless of
 membership eligibility or the unresolved native macOS availability discrepancy.
 The supported path is **Import Apple Health Export…**: read a user-selected
-archive locally, review running-workout candidates, and persist only selected
+archive locally, count the running workouts it holds, and persist only the new
 runs and their supported route/HR data. The current documentation does not
 establish a universal paid-membership requirement for HealthKit, and that
 requirement must not be asserted. No HealthKit importer is presented as support. See the

@@ -152,7 +152,7 @@ struct SplitTableColumnWidths: Equatable {
 
     /// Width a `Table` of `columnCount` inset-style columns needs at these
     /// widths: the columns, 17 pt between neighbours, and 16 pt at each edge
-    /// (measured on macOS 27; see `InsetTableColumnLayout.chromeWidth`).
+    /// (measured on macOS 27).
     func tableWidth(columns: [SplitTableColumn]) -> CGFloat {
         columns.reduce(0) { $0 + width($1) } + 17 * CGFloat(max(columns.count - 1, 0)) + 32
     }

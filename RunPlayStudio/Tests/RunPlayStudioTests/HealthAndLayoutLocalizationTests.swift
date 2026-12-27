@@ -3,14 +3,12 @@ import RunPlayCore
 import Testing
 @testable import RunPlayStudio
 
-/// Keys from the Apple Health sheets, the route-less run text and the File
-/// menu, with their Simplified and Traditional Chinese translations.
+/// Keys from the import screen, the route-less run text and the File menu,
+/// with their Simplified and Traditional Chinese translations.
 private nonisolated enum HealthTranslationRows {
     static let all: [(key: String.LocalizationValue, hans: String, hant: String)] = [
-        ("Workouts", "运动", "運動"),
-        ("With a route", "含路线", "含路線"),
-        ("Running", "跑步", "跑步"),
-        ("Import cancelled", "导入已取消", "匯入已取消"),
+        ("Possible duplicates", "疑似重复", "疑似重複"),
+        ("Import Cancelled", "导入已取消", "匯入已取消"),
         ("Import Apple Health Export…", "导入 Apple 健康导出文件…", "匯入 Apple 健康匯出檔案…"),
         ("No GPS route", "无 GPS 路线", "無 GPS 路線"),
     ]
@@ -23,8 +21,8 @@ private nonisolated enum HealthTranslationRows {
 
     // MARK: - Health sentences
 
-    /// A count in a Health report sentence picks its English plural form and
-    /// reads as one Chinese sentence.
+    /// A count on the import screen picks its English plural form and reads
+    /// as one Chinese sentence.
     @Test func testReportSentencesPickTheirPluralFormAndTranslate() {
         #expect(
             studioLocalized("\(1) runs were already in your library.", locale: english) == "1 run was already in your library."
@@ -38,8 +36,11 @@ private nonisolated enum HealthTranslationRows {
         #expect(
             studioLocalized("\(2) runs were already in your library.", locale: traditional) == "2 次跑步已在你的資料庫中。"
         )
-        #expect(studioLocalized("Import \(1) Workouts", locale: english) == "Import 1 Workout")
-        #expect(studioLocalized("Import \(4) Workouts", locale: simplified) == "导入 4 项运动")
+        #expect(studioLocalized("\(1) new runs", locale: english) == "1 new run")
+        #expect(studioLocalized("\(4) new runs", locale: simplified) == "4 次新跑步")
+        #expect(
+            studioLocalized("Importing \(2) of \(4)…", locale: traditional) == "正在匯入第 2 項，共 4 項…"
+        )
         #expect(
             studioLocalized("\(1) readings over \("3 minutes").", locale: english) == "1 reading over 3 minutes."
         )
@@ -48,7 +49,7 @@ private nonisolated enum HealthTranslationRows {
         )
     }
 
-    /// Health report titles, chips, row labels and the route-less notices all
+    /// Import screen titles, row labels and the route-less notices all
     /// resolve in both scripts, not just the keys the catalog check can see.
     @Test(arguments: HealthTranslationRows.all)
     func testHealthAndRouteLessTextIsTranslated(
@@ -58,25 +59,6 @@ private nonisolated enum HealthTranslationRows {
         let traditional = Locale(identifier: "zh-Hant_TW")
         #expect(studioLocalized(key, locale: simplified) == hans)
         #expect(studioLocalized(key, locale: traditional) == hant)
-    }
-
-    /// Durations and distances go through formatters, so a Chinese reader does
-    /// not see "20m 0s" or "5.00 km".
-    @Test func testHealthDurationAndDistanceUseTheLocalesFormatters() {
-        let window = AppleHealthWorkoutWindow(
-            startSeconds: 0, endSeconds: 1_200, activityType: "HKWorkoutActivityTypeRunning", utcOffsetSeconds: 0
-        )
-        #expect(AppleHealthReviewPresentation.durationText(window, locale: english) == "20m 0s")
-        for locale in [simplified, traditional] {
-            let text = AppleHealthReviewPresentation.durationText(window, locale: locale)
-            #expect(text.contains("分"), "\(locale.identifier): \(text)")
-            #expect(text.range(of: "[A-Za-z]", options: .regularExpression) == nil, "\(locale.identifier): \(text)")
-        }
-        let long = AppleHealthWorkoutWindow(
-            startSeconds: 0, endSeconds: 3_900, activityType: "HKWorkoutActivityTypeRunning", utcOffsetSeconds: 0
-        )
-        #expect(AppleHealthReviewPresentation.durationText(long, locale: english) == "1h 5m")
-        #expect(AppleHealthReviewPresentation.durationText(long, locale: simplified).contains("小时"))
     }
 
     // MARK: - Layouts that size to content

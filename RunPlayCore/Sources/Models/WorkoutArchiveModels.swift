@@ -223,162 +223,24 @@ public struct WorkoutArchiveScanResult: Hashable, Sendable {
         self.rejectionMessage = rejectionMessage
     }
 
-    public var readyCount: Int {
-        candidates.count(where: { $0.status == .ready || $0.status == .possibleDuplicate })
+    /// The candidates an import adds, in archive order.
+    public var newRuns: [WorkoutArchiveCandidate] {
+        candidates.filter { $0.status == .ready }.sorted { $0.archiveOrder < $1.archiveOrder }
     }
 
-    public var duplicateCount: Int {
-        candidates.count(where: { $0.status == .duplicate })
-    }
-
-    public var unsupportedActivityTypeCount: Int {
-        candidates.count(where: { $0.status == .unsupportedActivityType })
-    }
-
-    public var defaultSelectedCount: Int {
-        candidates.count(where: \.isSelectedByDefault)
-    }
-}
-
-// MARK: - Selection & progress
-
-/// User selection for a batch import.
-public struct WorkoutBatchImportSelection: Hashable, Sendable {
-    public var selectedCandidateIDs: [String]
-    /// Snapshot of candidates from the scan (needed for paths and metadata).
-    public var candidates: [WorkoutArchiveCandidate]
-
-    public init(
-        selectedCandidateIDs: [String] = [],
-        candidates: [WorkoutArchiveCandidate] = []
-    ) {
-        self.selectedCandidateIDs = selectedCandidateIDs
-        self.candidates = candidates
-    }
-
-    public var selectedCandidates: [WorkoutArchiveCandidate] {
-        let idSet = Set(selectedCandidateIDs)
-        return candidates
-            .filter { idSet.contains($0.id) }
-            .sorted { $0.archiveOrder < $1.archiveOrder }
-    }
-}
-
-/// High-level phase of archive scan/import.
-public enum WorkoutBatchImportPhase: String, Codable, Hashable, Sendable {
-    case openingArchive
-    case readingMetadata
-    case scanningEntries
-    case awaitingSelection
-    case importing
-    case staging
-    case committing
-    case completed
-    case cancelled
-    case failed
-}
-
-/// Structured progress for UI and tests.
-public struct WorkoutBatchImportProgress: Hashable, Sendable {
-    public var phase: WorkoutBatchImportPhase
-    public var completedCount: Int
-    public var totalCount: Int
-    public var currentFilename: String?
-    public var stagedCount: Int
-    public var skippedCount: Int
-    public var failedCount: Int
-
-    public init(
-        phase: WorkoutBatchImportPhase = .openingArchive,
-        completedCount: Int = 0,
-        totalCount: Int = 0,
-        currentFilename: String? = nil,
-        stagedCount: Int = 0,
-        skippedCount: Int = 0,
-        failedCount: Int = 0
-    ) {
-        self.phase = phase
-        self.completedCount = completedCount
-        self.totalCount = totalCount
-        self.currentFilename = currentFilename
-        self.stagedCount = stagedCount
-        self.skippedCount = skippedCount
-        self.failedCount = failedCount
-    }
-}
-
-// MARK: - Item & report
-
-/// Outcome for a single candidate during import.
-public struct WorkoutBatchImportItemResult: Hashable, Sendable {
-    public var candidateID: String
-    public var archiveRelativePath: String
-    public var activityName: String?
-    public var status: WorkoutArchiveCandidateStatus
-    public var detail: String?
-    public var importedWorkoutID: UUID?
-    /// The DEM correction the staged workout carries; `nil` when the import
-    /// did not correct elevation or the correction could not finish.
-    public var elevationCorrection: DEMElevationCorrection?
-
-    public init(
-        candidateID: String,
-        archiveRelativePath: String,
-        activityName: String? = nil,
-        status: WorkoutArchiveCandidateStatus,
-        detail: String? = nil,
-        importedWorkoutID: UUID? = nil,
-        elevationCorrection: DEMElevationCorrection? = nil
-    ) {
-        self.candidateID = candidateID
-        self.archiveRelativePath = archiveRelativePath
-        self.activityName = activityName
-        self.status = status
-        self.detail = detail
-        self.importedWorkoutID = importedWorkoutID
-        self.elevationCorrection = elevationCorrection
-    }
-}
-
-/// Final structured report after a batch import attempt.
-public struct WorkoutBatchImportReport: Hashable, Sendable {
-    public var items: [WorkoutBatchImportItemResult]
-    public var importedWorkoutIDs: [UUID]
-    public var selectedWorkoutID: UUID?
-    public var wasCancelled: Bool
-    public var commitFailed: Bool
-    public var errorMessage: String?
-
-    public init(
-        items: [WorkoutBatchImportItemResult] = [],
-        importedWorkoutIDs: [UUID] = [],
-        selectedWorkoutID: UUID? = nil,
-        wasCancelled: Bool = false,
-        commitFailed: Bool = false,
-        errorMessage: String? = nil
-    ) {
-        self.items = items
-        self.importedWorkoutIDs = importedWorkoutIDs
-        self.selectedWorkoutID = selectedWorkoutID
-        self.wasCancelled = wasCancelled
-        self.commitFailed = commitFailed
-        self.errorMessage = errorMessage
-    }
-
-    public var importedCount: Int { importedWorkoutIDs.count }
-
-    public func count(for status: WorkoutArchiveCandidateStatus) -> Int {
-        items.count(where: { $0.status == status })
-    }
-}
-
-// MARK: - Batch token
-
-/// Opaque handle for a staged library batch transaction.
-public struct WorkoutLibraryBatchToken: Hashable, Sendable {
-    public let id: UUID
-
-    public init(id: UUID = UUID()) {
-        self.id = id
+    public var counts: WorkoutBatchScanCounts {
+        var counts = WorkoutBatchScanCounts()
+        for candidate in candidates {
+            switch candidate.status {
+            case .ready: counts.newCount += 1
+            case .duplicate: counts.alreadyImportedCount += 1
+            case .possibleDuplicate: counts.possibleDuplicateCount += 1
+            case .unsupportedActivityType: break
+            case .unsupportedFormat, .missingActivityFile, .invalidMetadata, .unsafeArchiveEntry,
+                 .exceedsResourceLimit, .parseFailed, .noGPSRoute, .providerConflict:
+                counts.unreadableCount += 1
+            }
+        }
+        return counts
     }
 }

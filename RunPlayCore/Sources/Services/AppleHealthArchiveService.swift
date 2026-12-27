@@ -190,9 +190,8 @@ public struct AppleHealthArchiveReport: Hashable, Sendable {
 
     /// Workouts the scan built from the export document, of every activity type.
     ///
-    /// A workout element the scan could not build is not among them: it is
-    /// counted in `droppedWorkoutCount`, so the two together are every workout
-    /// the document described.
+    /// A workout element the scan could not build is not among them: a run is
+    /// counted in `droppedWorkoutCount`, another activity nowhere.
     public var workoutCount: Int
 
     /// Candidates built from those workouts, before any selection.
@@ -205,7 +204,7 @@ public struct AppleHealthArchiveReport: Hashable, Sendable {
     public var excludedWorkoutsByActivityType: [String: Int]
     public var excludedWorkoutCount: Int { excludedWorkoutsByActivityType.values.reduce(0, +) }
 
-    /// Workouts the scan could not build.
+    /// Runs whose dates the scan could not read.
     public var droppedWorkoutCount: Int
 
     /// Workouts naming a route the archive does not contain.
@@ -292,23 +291,6 @@ public struct AppleHealthArchiveScanResult: Sendable {
 
 // MARK: - Service
 
-/// Reads an Apple Health export far enough to offer its workouts for review:
-/// the one archive operation the app calls directly.
-public protocol AppleHealthArchiveScanning: Sendable {
-    /// Whether the archive holds an Apple Health export document. Reads the
-    /// entry list, and a translated document's first bytes. Throws when the
-    /// file is no archive or holds several possible documents.
-    func containsHealthExport(archiveAt archiveURL: URL) async throws -> Bool
-
-    /// Scan the archive and build candidates. A cancellation throws
-    /// `CancellationError` and returns nothing.
-    func scan(
-        archiveAt archiveURL: URL,
-        existingLibraryRuns: [AppleHealthLibraryRunWindow],
-        isCancelled: @escaping @Sendable () -> Bool
-    ) async throws -> AppleHealthArchiveScanResult
-}
-
 /// Reads an Apple Health `export.zip` into a scan and its candidates.
 ///
 /// This is the only type that reads entries from an Apple Health export's ZIP;
@@ -329,7 +311,7 @@ public protocol AppleHealthArchiveScanning: Sendable {
 /// thrown error, cancellation, and a ceiling refusal alike. A crash can outlive a
 /// `defer`, so each import first sweeps any stale extraction file a previous run
 /// left behind.
-public actor AppleHealthArchiveService: AppleHealthArchiveScanning {
+public actor AppleHealthArchiveService {
 
     /// Finite limits for untrusted archives.
     public let policy: WorkoutArchiveSecurityPolicy

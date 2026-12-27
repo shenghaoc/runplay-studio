@@ -1,28 +1,5 @@
 import Foundation
 
-/// Scans a FIT container and reports every session it contains.
-public protocol FITFileScanning: Sendable {
-    func scanFITFile(
-        at url: URL,
-        existingWorkouts: [WorkoutSummary],
-        progress: @Sendable (WorkoutBatchImportProgress) async -> Void
-    ) async throws -> FITSessionScanResult
-}
-
-/// Imports selected FIT sessions as separate workouts in one staged transaction.
-public protocol FITSessionBatchImporting: Sendable {
-    /// `elevationCorrection`, when present, corrects each session's elevation
-    /// before it is staged; a failed correction never fails the session.
-    func importSessions(
-        _ selection: FITSessionImportSelection,
-        from url: URL,
-        existingWorkouts: [WorkoutSummary],
-        storeActor: any WorkoutBatchImportStaging,
-        elevationCorrection: DEMImportElevationCorrection?,
-        progress: @Sendable (WorkoutBatchImportProgress) async -> Void
-    ) async throws -> FITSessionBatchImportReport
-}
-
 /// Actor that owns multi-session FIT scanning and batch import.
 ///
 /// Never runs on the main actor. Parses the container **once per phase** and
@@ -31,7 +8,7 @@ public protocol FITSessionBatchImporting: Sendable {
 ///
 /// Ordinary one-session FIT, GPX, TCX and JSON files import through
 /// `WorkoutImportServicing.importWorkout`, which returns exactly one workout.
-public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting {
+public actor FITSessionImportService {
 
     public let policy: FITMultiSessionImportPolicy
     private let digest: any ContentDigesting
@@ -48,10 +25,8 @@ public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting 
 
     public func scanFITFile(
         at url: URL,
-        existingWorkouts: [WorkoutSummary],
-        progress: @Sendable (WorkoutBatchImportProgress) async -> Void = { _ in }
+        existingWorkouts: [WorkoutSummary]
     ) async throws -> FITSessionScanResult {
-        await progress(WorkoutBatchImportProgress(phase: .openingArchive))
         try Task.checkCancellation()
 
         let data = try readContainer(at: url)
@@ -59,14 +34,12 @@ public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting 
         let fileName = url.lastPathComponent
 
         try Task.checkCancellation()
-        await progress(WorkoutBatchImportProgress(phase: .scanningEntries))
 
         let decodedFile = try parseContainer(data)
 
         // Zero or one session message keeps the single-workout path.
         // A legacy sessionless FIT file must never open a review sheet.
         guard decodedFile.sessions.count > 1 else {
-            await progress(WorkoutBatchImportProgress(phase: .awaitingSelection))
             return FITSessionScanResult(
                 routing: .direct,
                 fileName: fileName,
@@ -91,350 +64,98 @@ public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting 
         )
         result.routing = .review
 
-        await progress(WorkoutBatchImportProgress(
-            phase: .awaitingSelection,
-            totalCount: result.candidates.count
-        ))
         return result
     }
 
     // MARK: - Import
 
-    public func importSessions(
-        _ selection: FITSessionImportSelection,
+    /// Imports the new runs of a scan, each as its own workout, in one staged
+    /// transaction.
+    ///
+    /// `elevationCorrection`, when present, corrects each session's elevation
+    /// before it is staged; a failed correction never fails the session.
+    public func importNewRuns(
+        of scan: FITSessionScanResult,
         from url: URL,
         existingWorkouts: [WorkoutSummary],
-        storeActor: any WorkoutBatchImportStaging,
+        storeActor: WorkoutLibraryStoreActor,
         elevationCorrection: DEMImportElevationCorrection? = nil,
         progress: @Sendable (WorkoutBatchImportProgress) async -> Void = { _ in }
-    ) async throws -> FITSessionBatchImportReport {
-        do {
-            return try await performImport(
-                selection,
-                from: url,
-                existingWorkouts: existingWorkouts,
-                storeActor: storeActor,
-                elevationCorrection: elevationCorrection,
-                progress: progress
-            )
-        } catch is CancellationError {
-            // Cancellation before the transaction opens still reports a
-            // structured cancelled result rather than a bare error.
-            await progress(WorkoutBatchImportProgress(phase: .cancelled))
-            return FITSessionBatchImportReport(wasCancelled: true)
-        }
-    }
-
-    private func performImport(
-        _ selection: FITSessionImportSelection,
-        from url: URL,
-        existingWorkouts: [WorkoutSummary],
-        storeActor: any WorkoutBatchImportStaging,
-        elevationCorrection: DEMImportElevationCorrection?,
-        progress: @Sendable (WorkoutBatchImportProgress) async -> Void
-    ) async throws -> FITSessionBatchImportReport {
+    ) async throws -> WorkoutBatchImportReport {
         try Task.checkCancellation()
 
-        let selected = selection.selectedCandidates
-        guard selected.count <= policy.maxSelectedSessions else {
-            throw FITSessionImportError.tooManySelectedSessions(policy.maxSelectedSessions)
-        }
-
-        await progress(WorkoutBatchImportProgress(
-            phase: .openingArchive,
-            totalCount: selected.count
-        ))
-
-        // Reopen and reparse once. The review sheet deliberately does not hold
-        // the decoded container open while the user deliberates.
+        // Reopen and reparse once. The review does not hold the decoded
+        // container open while the user decides.
         let data = try readContainer(at: url)
         let containerSHA256 = digest.sha256Hex(of: data)
-        let decodedFile = try parseContainer(data)
         let index = try FITSessionMessageIndex.build(
-            decodedFile: decodedFile,
+            decodedFile: try parseContainer(data),
             cancellationCheckStride: policy.cancellationCheckStride
         )
 
-        // Re-derive statuses from the file as it is *now*, so a container that
-        // changed between review and import cannot import stale selections.
-        let liveCandidates = try makeScanResult(
+        // Classify the file as it is now, so a container that changed since
+        // the review imports nothing stale.
+        var liveByID: [String: FITSessionDescriptor] = [:]
+        for candidate in try makeScanResult(
             index: index,
             containerSHA256: containerSHA256,
             fileName: url.lastPathComponent,
             existingWorkouts: existingWorkouts
-        ).candidates
-        var liveByID: [String: FITSessionDescriptor] = [:]
-        for candidate in liveCandidates {
+        ).candidates {
             liveByID[candidate.providerActivityID] = candidate
         }
 
-        let batch: WorkoutLibraryBatchToken
-        do {
-            batch = try await storeActor.beginBatchImport()
-        } catch is CancellationError {
-            // Cooperative cancel must not look like a library batch conflict.
-            throw CancellationError()
-        } catch {
-            throw FITSessionImportError.batchConflict
-        }
-
-        var items: [FITSessionImportItemResult] = []
-        /// Lightweight staged metadata only — full workouts are released after
-        /// staging so a large batch never holds every route array at once.
-        var stagedSummaries: [(id: UUID, startDate: Date?, sourceIndex: Int)] = []
-        var stagedIDsInBatch = Set<String>()
-        var completed = 0
-        var failed = 0
-        var skipped = 0
-        let importer = FITImporter()
-
-        func makeProgress(_ phase: WorkoutBatchImportPhase, name: String?) -> WorkoutBatchImportProgress {
-            WorkoutBatchImportProgress(
-                phase: phase,
-                completedCount: completed,
-                totalCount: selected.count,
-                currentFilename: name,
-                stagedCount: stagedSummaries.count,
-                skippedCount: skipped,
-                failedCount: failed
-            )
-        }
-
-        func record(
-            candidateID: String,
-            sourceIndex: Int,
-            sessionName: String,
-            status: FITSessionCandidateStatus,
-            detail: String? = nil,
-            workoutID: UUID? = nil,
-            elevationCorrection: DEMElevationCorrection? = nil
-        ) {
-            items.append(FITSessionImportItemResult(
-                candidateID: candidateID,
-                sourceIndex: sourceIndex,
-                sessionName: sessionName,
-                status: status,
-                detail: detail,
-                importedWorkoutID: workoutID,
-                elevationCorrection: elevationCorrection
-            ))
-        }
-
-        /// The live descriptor of a selected candidate when it is still in the
-        /// container, ready, and not a second session with an identity already
-        /// staged in this batch; otherwise records why it is not imported.
-        func admittedDescriptor(for candidate: FITSessionDescriptor) -> FITSessionDescriptor? {
-            // The live descriptor is authoritative. A missing entry means
-            // this session no longer exists in the container.
-            guard let live = liveByID[candidate.providerActivityID] else {
-                failed += 1
-                record(
-                    candidateID: candidate.providerActivityID,
-                    sourceIndex: candidate.sourceIndex,
-                    sessionName: candidate.displayName,
-                    status: .parseFailed,
-                    detail: coreLocalized("This session is no longer present in the file.")
-                )
-                return nil
-            }
-
-            guard live.status == .ready else {
-                // Force-selected or newly-invalid candidates are reported,
-                // never imported.
-                if live.status == .parseFailed {
-                    failed += 1
-                } else {
-                    skipped += 1
+        let selected = scan.newRuns
+        var stagedIDs = Set<String>()
+        let fileName = url.lastPathComponent
+        return try await WorkoutBatchImport.run(
+            count: selected.count,
+            unreadableInScanCount: scan.counts.unreadableCount,
+            into: storeActor,
+            elevationCorrection: elevationCorrection,
+            progress: progress,
+            read: { position -> WorkoutBatchRead<FITSessionDescriptor> in
+                let candidate = selected[position]
+                guard let live = liveByID[candidate.providerActivityID] else {
+                    return .item(.failed(.init(
+                        name: candidate.displayName,
+                        reason: coreLocalized("This session is no longer present in the file.")
+                    )))
                 }
-                record(
-                    candidateID: live.providerActivityID,
-                    sourceIndex: live.sourceIndex,
-                    sessionName: live.displayName,
-                    status: live.status,
-                    detail: live.statusDetail
-                )
-                return nil
-            }
-
-            // Within-batch identity guard: never stage two workouts that
-            // would claim the same provider identity.
-            guard stagedIDsInBatch.insert(live.providerActivityID).inserted else {
-                skipped += 1
-                record(
-                    candidateID: live.providerActivityID,
-                    sourceIndex: live.sourceIndex,
-                    sessionName: live.displayName,
-                    status: .duplicate,
-                    detail: coreLocalized("Duplicate session identity within this file.")
-                )
-                return nil
-            }
-            return live
-        }
-
-        /// The session's workout, or nil after recording why it failed to
-        /// build. Cancellation propagates.
-        func buildWorkout(
-            for live: FITSessionDescriptor, provenance: WorkoutImportProvenance
-        ) throws -> RunWorkout? {
-            do {
-                return try importer.buildSession(
-                    index: index,
-                    sessionIndex: live.sourceIndex,
-                    suggestedName: live.displayName,
-                    provenance: provenance
-                )
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch let error as WorkoutImportError {
-                failed += 1
-                let status: FITSessionCandidateStatus =
-                    if case .missingData = error { .noGPSRoute } else { .parseFailed }
-                record(
-                    candidateID: live.providerActivityID,
-                    sourceIndex: live.sourceIndex,
-                    sessionName: live.displayName,
-                    status: status,
-                    detail: error.localizedDescription
-                )
-                return nil
-            } catch {
-                failed += 1
-                record(
-                    candidateID: live.providerActivityID,
-                    sourceIndex: live.sourceIndex,
-                    sessionName: live.displayName,
-                    status: .parseFailed,
-                    detail: error.localizedDescription
-                )
-                return nil
-            }
-        }
-
-        /// Stages the workout and records it, or records a staging failure and
-        /// releases its identity. Cancellation propagates.
-        func stage(
-            _ workout: RunWorkout, for live: FITSessionDescriptor, elevationRecord: DEMElevationCorrection?
-        ) async throws {
-            do {
-                let workoutID = workout.id
-                let startDate = workout.metadata.startDate
-                let displayName = workout.displayName
-                try await storeActor.stageWorkout(workout, in: batch)
-                // Release the full workout; retain only report metadata.
-                stagedSummaries.append((
-                    id: workoutID,
-                    startDate: startDate,
-                    sourceIndex: live.sourceIndex
-                ))
-                record(
-                    candidateID: live.providerActivityID,
-                    sourceIndex: live.sourceIndex,
-                    sessionName: displayName,
-                    status: .ready,
-                    workoutID: workoutID,
-                    elevationCorrection: elevationRecord
-                )
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch {
-                failed += 1
-                stagedIDsInBatch.remove(live.providerActivityID)
-                record(
-                    candidateID: live.providerActivityID,
-                    sourceIndex: live.sourceIndex,
-                    sessionName: live.displayName,
-                    status: .parseFailed,
-                    detail: error.localizedDescription
-                )
-            }
-        }
-
-        do {
-            for candidate in selected {
-                try Task.checkCancellation()
-                completed += 1
-                await progress(makeProgress(.importing, name: candidate.displayName))
-
-                guard let live = admittedDescriptor(for: candidate) else { continue }
-
+                guard live.status == .ready else {
+                    return .item(live.status == .duplicate ? .skipped : .failed(.init(
+                        name: live.displayName,
+                        reason: live.statusDetail ?? live.status.userFacingSummary
+                    )))
+                }
+                // Never stage two workouts with the same provider identity.
+                guard stagedIDs.insert(live.providerActivityID).inserted else { return .item(.skipped) }
+                return .parse(live)
+            },
+            parse: { live in
                 let provenance = WorkoutImportProvenance(
                     provider: .fitMultiSessionFile,
                     providerActivityID: live.providerActivityID,
                     // Every sibling shares the container, so a whole-file hash
                     // here would make them look like the same activity.
                     contentSHA256: nil,
-                    originalFilename: url.lastPathComponent,
+                    originalFilename: fileName,
                     sourceContainerSHA256: containerSHA256
                 )
-
-                guard var workout = try buildWorkout(for: live, provenance: provenance) else { continue }
-
-                let elevationRecord = try elevationCorrection?.apply(
-                    to: &workout,
-                    isCancelled: { Task.isCancelled }
-                )
-
-                await progress(makeProgress(.staging, name: live.displayName))
-                try Task.checkCancellation()
-
-                try await stage(workout, for: live, elevationRecord: elevationRecord)
+                do {
+                    return .workout(try FITImporter().buildSession(
+                        index: index,
+                        sessionIndex: live.sourceIndex,
+                        suggestedName: live.displayName,
+                        provenance: provenance
+                    ))
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    return .failed(.init(name: live.displayName, reason: error.localizedDescription))
+                }
             }
-
-            try Task.checkCancellation()
-            let selectedWorkoutID = Self.selectNewest(stagedSummaries)
-            await progress(makeProgress(.committing, name: nil))
-
-            guard !stagedSummaries.isEmpty else {
-                await storeActor.rollbackBatchImport(batch)
-                await progress(makeProgress(.completed, name: nil))
-                return FITSessionBatchImportReport(items: items)
-            }
-
-            let committedIDs: [UUID]
-            do {
-                committedIDs = try await storeActor.commitBatchImport(
-                    batch,
-                    selectedWorkoutID: selectedWorkoutID
-                )
-            } catch is CancellationError {
-                // Cancel at commit is still a structured cancellation, not a
-                // hard commit failure.
-                throw CancellationError()
-            } catch {
-                // Commit failed: nothing is imported. Items keep their staged
-                // status but `importedWorkoutIDs` stays empty, so the report
-                // never claims a workout was imported.
-                await storeActor.rollbackBatchImport(batch)
-                return FITSessionBatchImportReport(
-                    items: items,
-                    importedWorkoutIDs: [],
-                    selectedWorkoutID: nil,
-                    wasCancelled: false,
-                    commitFailed: true,
-                    errorMessage: error.localizedDescription
-                )
-            }
-
-            await progress(makeProgress(.completed, name: nil))
-            return FITSessionBatchImportReport(
-                items: items,
-                importedWorkoutIDs: committedIDs,
-                selectedWorkoutID: selectedWorkoutID
-            )
-        } catch is CancellationError {
-            await storeActor.rollbackBatchImport(batch)
-            await progress(WorkoutBatchImportProgress(phase: .cancelled))
-            return FITSessionBatchImportReport(
-                items: items,
-                importedWorkoutIDs: [],
-                selectedWorkoutID: nil,
-                wasCancelled: true
-            )
-        } catch {
-            await storeActor.rollbackBatchImport(batch)
-            throw error
-        }
+        )
     }
 
     // MARK: - Candidate construction
@@ -627,17 +348,4 @@ public actor FITSessionImportService: FITFileScanning, FITSessionBatchImporting 
         formatter.dateFormat = "yyyy-MM-dd HH:mm"  // l10n-exempt: fixed POSIX pattern
         return formatter
     }()
-
-    private static func selectNewest(
-        _ staged: [(id: UUID, startDate: Date?, sourceIndex: Int)]
-    ) -> UUID? {
-        guard !staged.isEmpty else { return nil }
-        // Newest by start date; FIT source order is the deterministic tie break.
-        return staged.max { lhs, rhs in
-            let left = lhs.startDate ?? .distantPast
-            let right = rhs.startDate ?? .distantPast
-            if left != right { return left < right }
-            return lhs.sourceIndex < rhs.sourceIndex
-        }?.id
-    }
 }

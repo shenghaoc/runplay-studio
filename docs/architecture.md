@@ -51,7 +51,7 @@ The app has its String Catalog in `Bundle.main`, and Core has its own
 
 1. **Choose the path.** `WorkoutImportModel` receives every file, from a
    command, a drop or Finder. A Strava ZIP, an Apple Health ZIP or a FIT file
-   with several sessions goes to a review sheet. Any other file goes straight to
+   with several sessions goes to the import screen. Any other file goes straight to
    the import.
 2. **Parse.** `WorkoutImporterFactory` picks the importer by file extension. An
    importer turns the file into route points and metadata. Parsing never runs on
@@ -198,7 +198,7 @@ pauses and gaps leave.
 - `RouteMapCanvas` is the only map view. On a comparison, blue is the primary run
   and orange is the other one, so route colours apply only to a single run.
 - Exports draw their own card and frames. They never capture the window.
-- Review sheets own their progress. Do not block the main window for them.
+- The import screen owns its progress. Do not block the main window for it.
 
 ## Computational kernels
 

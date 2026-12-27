@@ -84,21 +84,6 @@ import ZIPFoundation
         #expect(result.rejectionMessage != nil)
     }
 
-    /// A scan cancelled while activities.csv is parsed is cancelled, not an
-    /// unsupported archive.
-    @Test func testScanCancelledDuringMetadataReportsCancellation() async throws {
-        let zip = try writeZip(named: "cancelled.zip", entries: [
-            ("activities.csv", activitiesCSV(rows: [("1", "Run", "Run", "activities/1.gpx")])),
-            ("activities/1.gpx", makeGPX(name: "Run"))
-        ])
-        let scan = Task {
-            try await StravaArchiveService().scanArchive(at: zip, existingWorkouts: []) { update in
-                if update.phase == .readingMetadata { withUnsafeCurrentTask { $0?.cancel() } }
-            }
-        }
-        await #expect(throws: WorkoutArchiveError.cancelled) { try await scan.value }
-    }
-
     @Test func testUnsupportedCyclingUnselected() async throws {
         let gpx = makeGPX(name: "Ride")
         let csv = activitiesCSV(rows: [
@@ -118,6 +103,24 @@ import ZIPFoundation
         #expect(!(ride?.isSelectedByDefault ?? true))
         #expect(run?.status == .ready)
         #expect(run?.isSelectedByDefault ?? false)
+    }
+
+    @Test func testActivitiesThatAreNotRunsAreInNoCount() async throws {
+        let csv = activitiesCSV(rows: [
+            (id: "1", name: "No file", type: "Ride", file: "activities/missing.gpx"),
+            (id: "2", name: "Other format", type: "Swim", file: "activities/2.txt"),
+            (id: "3", name: "Listed twice", type: "Ride", file: "activities/3.gpx"),
+            (id: "3", name: "Listed twice", type: "Ride", file: "activities/3.gpx"),
+            (id: "4", name: "Run without a file", type: "Run", file: "activities/gone.gpx"),
+        ])
+        let zip = try writeZip(named: "no-runs.zip", entries: [
+            ("activities.csv", csv),
+            ("activities/2.txt", Data("swim".utf8)),
+            ("activities/3.gpx", makeGPX(name: "Ride")),
+        ])
+        let result = try await StravaArchiveService().scanArchive(at: zip, existingWorkouts: [])
+        #expect(result.candidates.count == 5)
+        #expect(result.counts == WorkoutBatchScanCounts(unreadableCount: 1))
     }
 
     @Test func testPathTraversalEntrySkippedAsUnsafe() async throws {
@@ -191,16 +194,15 @@ import ZIPFoundation
         let service = StravaArchiveService(policy: policy)
         let scan = try await service.scanArchive(at: zip, existingWorkouts: [])
         #expect(scan.candidates.first?.status == .exceedsResourceLimit)
-        #expect(!(scan.candidates.first?.isSelectedByDefault ?? true))
+        #expect(scan.newRuns.isEmpty)
 
+        // The import applies the limit to a scan that did not.
+        let unlimitedScan = try await StravaArchiveService().scanArchive(at: zip, existingWorkouts: [])
+        #expect(unlimitedScan.newRuns.count == 1)
         let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("size-limit-lib"))
-        let selection = WorkoutBatchImportSelection(
-            selectedCandidateIDs: scan.candidates.map(\.id),
-            candidates: scan.candidates
-        )
         let error = await #expect(throws: WorkoutArchiveError.self) {
-            _ = try await service.importCandidates(
-                selection,
+            _ = try await service.importNewRuns(
+                of: unlimitedScan,
                 from: zip,
                 existingWorkouts: [],
                 storeActor: WorkoutLibraryStoreActor(store: store)
@@ -222,8 +224,8 @@ import ZIPFoundation
         let service = StravaArchiveService()
         let scan = try await service.scanArchive(at: zip, existingWorkouts: [])
 
-        let report = try await service.importCandidates(
-            WorkoutBatchImportSelection(selectedCandidateIDs: scan.candidates.map(\.id), candidates: scan.candidates),
+        let report = try await service.importNewRuns(
+            of: scan,
             from: zip,
             existingWorkouts: [],
             storeActor: storeActor,
@@ -231,10 +233,10 @@ import ZIPFoundation
         )
 
         #expect(report.importedCount == 1)
-        let record = try #require(report.items.first?.elevationCorrection)
+        let record = try #require(report.elevationCorrections.first ?? nil)
         #expect(record.outcome == .applied)
         #expect(record.coverage.replacedRecordedPointCount == 3, "the GPX states no altitude sensor")
-        let saved = try store.loadWorkout(id: try #require(report.items.first?.importedWorkoutID))
+        let saved = try store.loadWorkout(id: try #require(report.importedWorkoutIDs.first))
         #expect(saved.routePoints.allSatisfy { $0.demAltitudeMeters == 1_234 })
     }
 
@@ -257,14 +259,10 @@ import ZIPFoundation
         let service = StravaArchiveService()
 
         let scan = try await service.scanArchive(at: zip, existingWorkouts: [])
-        #expect(scan.readyCount == 2)
+        #expect(scan.counts == WorkoutBatchScanCounts(newCount: 2))
 
-        let selection = WorkoutBatchImportSelection(
-            selectedCandidateIDs: scan.candidates.map(\.id),
-            candidates: scan.candidates
-        )
-        let report = try await service.importCandidates(
-            selection,
+        let report = try await service.importNewRuns(
+            of: scan,
             from: zip,
             existingWorkouts: [],
             storeActor: storeActor
@@ -281,20 +279,19 @@ import ZIPFoundation
         #expect(workouts.first?.importProvenance?.provider == .stravaBulkExport)
         #expect(workouts.first?.importProvenance?.contentSHA256 != nil)
 
-        // Second import: zero new workouts.
+        // Second scan: zero new workouts.
         let scan2 = try await service.scanArchive(at: zip, existingWorkouts: workouts)
-        #expect(scan2.duplicateCount == 2)
-        let selection2 = WorkoutBatchImportSelection(
-            selectedCandidateIDs: scan2.candidates.map(\.id),
-            candidates: scan2.candidates
-        )
-        let report2 = try await service.importCandidates(
-            selection2,
+        #expect(scan2.counts == WorkoutBatchScanCounts(alreadyImportedCount: 2))
+        #expect(scan2.newRuns.isEmpty)
+        // Second import of the first scan: the import skips what the library holds.
+        let report2 = try await service.importNewRuns(
+            of: scan,
             from: zip,
             existingWorkouts: workouts,
             storeActor: storeActor
         )
         #expect(report2.importedCount == 0)
+        #expect(report2.skippedCount == 2)
 
         let loaded2 = await storeActor.loadLibrary()
         guard case .workouts(let workouts2, _, _, _, _) = loaded2 else {
@@ -316,12 +313,8 @@ import ZIPFoundation
         let service = StravaArchiveService()
 
         let initialScan = try await service.scanArchive(at: zip, existingWorkouts: [])
-        let initialSelection = WorkoutBatchImportSelection(
-            selectedCandidateIDs: initialScan.candidates.map(\.id),
-            candidates: initialScan.candidates
-        )
-        _ = try await service.importCandidates(
-            initialSelection,
+        _ = try await service.importNewRuns(
+            of: initialScan,
             from: zip,
             existingWorkouts: [],
             storeActor: storeActor
@@ -336,19 +329,24 @@ import ZIPFoundation
         ])
         let conflictScan = try await service.scanArchive(at: zip, existingWorkouts: existing)
         #expect(conflictScan.candidates.first?.status == .duplicate)
+        #expect(conflictScan.newRuns.isEmpty)
 
-        let conflictSelection = WorkoutBatchImportSelection(
-            selectedCandidateIDs: conflictScan.candidates.map(\.id),
-            candidates: conflictScan.candidates
-        )
-        let report = try await service.importCandidates(
-            conflictSelection,
+        // A scan that did not see the library offers the run; the import
+        // still refuses the conflict.
+        let staleScan = try await service.scanArchive(at: zip, existingWorkouts: [])
+        #expect(staleScan.newRuns.count == 1)
+        let report = try await service.importNewRuns(
+            of: staleScan,
             from: zip,
             existingWorkouts: existing,
             storeActor: storeActor
         )
         #expect(report.importedCount == 0)
-        #expect(report.count(for: .providerConflict) == 1)
+        #expect(report.skippedCount == 1)
+        guard case .workouts(let afterConflict, _, _, _, _) = await storeActor.loadLibrary() else {
+            Issue.record("expected the library"); return
+        }
+        #expect(afterConflict.map(\.id) == existing.map(\.id))
     }
 
     @Test func testImportRevalidatesEntryCountAfterArchiveChanges() async throws {
@@ -363,10 +361,6 @@ import ZIPFoundation
             policy: WorkoutArchiveSecurityPolicy(maxEntryCount: 2)
         )
         let scan = try await service.scanArchive(at: zip, existingWorkouts: [])
-        let selection = WorkoutBatchImportSelection(
-            selectedCandidateIDs: scan.candidates.map(\.id),
-            candidates: scan.candidates
-        )
 
         _ = try writeZip(named: "entry-count.zip", entries: [
             ("activities.csv", csv),
@@ -375,8 +369,8 @@ import ZIPFoundation
         ])
         let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("entry-count-lib"))
         await #expect(throws: WorkoutArchiveError.tooManyEntries) {
-            _ = try await service.importCandidates(
-                selection,
+            _ = try await service.importNewRuns(
+                of: scan,
                 from: zip,
                 existingWorkouts: [],
                 storeActor: WorkoutLibraryStoreActor(store: store)
@@ -400,26 +394,22 @@ import ZIPFoundation
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let service = StravaArchiveService()
         let scan = try await service.scanArchive(at: zip, existingWorkouts: [])
-        let selection = WorkoutBatchImportSelection(
-            selectedCandidateIDs: scan.candidates.map(\.id),
-            candidates: scan.candidates
-        )
-        let report = try await service.importCandidates(
-            selection,
+        let report = try await service.importNewRuns(
+            of: scan,
             from: zip,
             existingWorkouts: [],
             storeActor: storeActor
         )
         #expect(report.importedCount == 1)
-        #expect(report.count(for: .parseFailed) + report.count(for: .noGPSRoute) == 1)
+        #expect(report.failures.map(\.name) == ["Bad"])
     }
 
-    /// Twelve candidates, more than the parse window: the items, the
+    /// Twelve candidates, more than the parse window: the counts, the
     /// progress and the staged order are those of a serial import, whatever
     /// the policy's bound. A bound of one is a serial import.
     @Test(arguments: [1, 2])
-    func testImportBeyondTheParseWindowKeepsSelectionOrder(parsingConcurrency concurrency: Int) async throws {
-        try await assertImportKeepsSelectionOrder(parsingConcurrency: concurrency)
+    func testImportBeyondTheParseWindowKeepsArchiveOrder(parsingConcurrency concurrency: Int) async throws {
+        try await assertImportKeepsArchiveOrder(parsingConcurrency: concurrency)
     }
 
     /// The window is the policy's bound; the default is two.
@@ -437,7 +427,7 @@ import ZIPFoundation
         )
     }
 
-    private func assertImportKeepsSelectionOrder(parsingConcurrency concurrency: Int) async throws {
+    private func assertImportKeepsArchiveOrder(parsingConcurrency concurrency: Int) async throws {
         let existing = makeGPX(name: "Existing", lat: 36.0)
         let preZip = try writeZip(named: "pre-\(concurrency).zip", entries: [
             ("activities.csv", activitiesCSV(rows: [(id: "900", name: "Existing", type: "Run", file: "activities/900.gpx")])),
@@ -446,8 +436,8 @@ import ZIPFoundation
         let storeActor = WorkoutLibraryStoreActor(store: SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib-order-\(concurrency)")))
         let service = StravaArchiveService(policy: WorkoutArchiveSecurityPolicy(parsingConcurrency: concurrency))
         let preScan = try await service.scanArchive(at: preZip, existingWorkouts: [])
-        _ = try await service.importCandidates(
-            WorkoutBatchImportSelection(selectedCandidateIDs: preScan.candidates.map(\.id), candidates: preScan.candidates),
+        _ = try await service.importNewRuns(
+            of: preScan,
             from: preZip,
             existingWorkouts: [],
             storeActor: storeActor
@@ -471,37 +461,30 @@ import ZIPFoundation
             entries: [("activities.csv", activitiesCSV(rows: rows))]
                 + files.enumerated().map { ("activities/\($0.offset + 1).gpx", $0.element) }
         )
-        let scan = try await service.scanArchive(at: zip, existingWorkouts: library)
-        let selection = WorkoutBatchImportSelection(
-            selectedCandidateIDs: scan.candidates.map(\.id),
-            candidates: scan.candidates
-        )
+        // The scan does not see the library, so the import meets all twelve.
+        let scan = try await service.scanArchive(at: zip, existingWorkouts: [])
+        #expect(scan.newRuns.count == 12)
         let events = ProgressLog()
-        let report = try await service.importCandidates(
-            selection,
+        let report = try await service.importNewRuns(
+            of: scan,
             from: zip,
             existingWorkouts: library,
             storeActor: storeActor
         ) { await events.append($0) }
 
-        let expected: [String: WorkoutArchiveCandidateStatus] = [
-            "3": .parseFailed, "6": .duplicate, "9": .duplicate,
-        ]
-        #expect(report.items.map(\.candidateID) == selection.selectedCandidates.map(\.id))
+        #expect(report.failures.map(\.name) == ["Run 3"])
+        #expect(report.skippedCount == 2)
+        #expect(report.importedCount == 9)
+        let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib-order-\(concurrency)"))
+        #expect(try store.savedState().workoutIDs.suffix(9) == report.importedWorkoutIDs[...])
         #expect(
-            report.items.map(\.status) == selection.selectedCandidates.map { expected[$0.providerActivityID ?? ""] ?? .ready }
-        )
-        let staged = report.items.compactMap(\.importedWorkoutID)
-        #expect(staged.count == 9)
-        #expect(report.importedWorkoutIDs == staged)
-        #expect(
-            try SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib-order-\(concurrency)"))
-            .savedState().workoutIDs.suffix(9) == staged[...]
+            try report.importedWorkoutIDs.map { try store.loadWorkout(id: $0).metadata.name }
+                == [1, 2, 4, 5, 7, 8, 10, 11, 12].map { "Run \($0)" }
         )
 
-        let importing = await events.events.filter { $0.phase == .importing && $0.currentFilename != nil }
-        #expect(importing.map(\.completedCount) == Array(1...12))
-        #expect(importing.map(\.currentFilename) == selection.selectedCandidates.map(\.displayName))
+        let progress = await events.events
+        #expect(progress.map(\.completedCount) == Array(1...12))
+        #expect(progress.allSatisfy { $0.totalCount == 12 })
     }
 
     @Test func testCancellationLeavesLibraryUnchanged() async throws {
@@ -517,18 +500,14 @@ import ZIPFoundation
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let service = StravaArchiveService()
         let scan = try await service.scanArchive(at: zip, existingWorkouts: [])
-        let selection = WorkoutBatchImportSelection(
-            selectedCandidateIDs: scan.candidates.map(\.id),
-            candidates: scan.candidates
-        )
 
         let task = Task {
-            try await service.importCandidates(
-                selection,
+            try await service.importNewRuns(
+                of: scan,
                 from: zip,
                 existingWorkouts: [],
                 storeActor: storeActor
-            ) { _ in }
+            )
         }
         task.cancel()
         do {
@@ -546,44 +525,43 @@ import ZIPFoundation
         }
     }
 
-    /// A Cancel that lands as the commit begins ends as a cancelled pass, not a
-    /// failed commit: the commit refuses a cancelled task before saving anything.
-    @Test func testCancellingAtTheCommitReportsACancelledPassNotAFailure() async throws {
+    /// A Cancel that lands after the last run is staged ends as a cancelled
+    /// pass, not a failed commit, and saves nothing. The last candidate
+    /// repeats the first one's content, so the import skips it.
+    @Test func testCancellingBeforeTheCommitReportsACancelledPassNotAFailure() async throws {
         let csv = activitiesCSV(rows: [
-            (id: "1", name: "Commit", type: "Run", file: "activities/1.gpx")
+            (id: "1", name: "Commit", type: "Run", file: "activities/1.gpx"),
+            (id: "2", name: "Repeat", type: "Run", file: "activities/2.gpx")
         ])
         let zip = try writeZip(named: "commit-cancel.zip", entries: [
             ("activities.csv", csv),
-            ("activities/1.gpx", makeGPX(name: "Commit"))
+            ("activities/1.gpx", makeGPX(name: "Commit")),
+            ("activities/2.gpx", makeGPX(name: "Commit"))
         ])
         let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("lib-commit-cancel"))
         let storeActor = WorkoutLibraryStoreActor(store: store)
         let service = StravaArchiveService()
         let scan = try await service.scanArchive(at: zip, existingWorkouts: [])
-        let selection = WorkoutBatchImportSelection(
-            selectedCandidateIDs: scan.candidates.map(\.id),
-            candidates: scan.candidates
-        )
+        #expect(scan.newRuns.count == 2)
 
-        let task = Task {
-            try await service.importCandidates(
-                selection,
+        let report = try await Task {
+            try await service.importNewRuns(
+                of: scan,
                 from: zip,
                 existingWorkouts: [],
                 storeActor: storeActor
             ) { progress in
-                if progress.phase == .committing {
-                    withUnsafeCurrentTask { $0?.cancel() }
-                }
+                if progress.completedCount == 2 { withUnsafeCurrentTask { $0?.cancel() } }
             }
-        }
-        let report = try await task.value
+        }.value
 
         #expect(report.wasCancelled)
         #expect(!report.commitFailed)
         #expect(report.errorMessage == nil)
         #expect(report.importedCount == 0)
         #expect(try store.loadState() == nil)
+        let hasActiveBatch = await storeActor.hasActiveBatch
+        #expect(!hasActiveBatch)
     }
 
     // MARK: - Local file URL validation
@@ -602,17 +580,13 @@ import ZIPFoundation
         let remote = URL(string: "https://example.com/tmp/export.zip")!
         let store = SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library-nonfile"))
         let storeActor = WorkoutLibraryStoreActor(store: store)
-        let selection = WorkoutBatchImportSelection(
-            selectedCandidateIDs: [],
-            candidates: []
-        )
         await #expect(throws: WorkoutArchiveError.cannotOpenArchive("Only local file URLs are supported")) {
-            _ = try await service.importCandidates(
-                selection,
+            _ = try await service.importNewRuns(
+                of: WorkoutArchiveScanResult(),
                 from: remote,
                 existingWorkouts: [],
                 storeActor: storeActor
-            ) { _ in }
+            )
         }
     }
 

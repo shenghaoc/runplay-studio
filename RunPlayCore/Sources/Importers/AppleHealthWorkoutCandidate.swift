@@ -279,7 +279,7 @@ public enum AppleHealthWorkoutCandidateBuilder {
         var candidates: [AppleHealthWorkoutCandidate] = []
         var excluded: [String: Int] = [:]
         for (index, workout) in scan.workouts.enumerated() {
-            guard workout.window.activityType == "HKWorkoutActivityTypeRunning" else {
+            guard workout.window.activityType == AppleHealthExportParser.runningActivityType else {
                 excluded[workout.window.activityType, default: 0] += 1
                 continue
             }
