@@ -795,9 +795,8 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
 // MARK: - Kernel entry point
 
 extension RouteAlignmentDtw {
-    /// Solves one alignment attempt from Core's samples and policy, in one
-    /// kernel call; none is made per row, cell or sample. Cancellation is
-    /// checked while the samples are converted and before and after the solve,
+    /// Solves one alignment attempt in one kernel call; none is made per row,
+    /// cell or sample. Cancellation is checked before and after the solve,
     /// never inside it, and takes precedence over every kernel outcome.
     ///
     /// - Throws: `CancellationError`, or the kernel's `RouteAlignmentDtwError`.
@@ -810,32 +809,16 @@ extension RouteAlignmentDtw {
         policy: RouteAlignmentPolicy,
         isCancelled: @Sendable () -> Bool
     ) throws -> RouteAlignmentDtwPath {
-        let stride = max(1, policy.cancellationStride)
-        let primarySamples = try costSamples(primary, stride: stride, isCancelled: isCancelled)
-        let comparisonSamples = try costSamples(comparison, stride: stride, isCancelled: isCancelled)
         if isCancelled() { throw CancellationError() }
-
-        var kernelPolicy = RouteAlignmentDtwPolicy()
-        kernelPolicy.bandWidthFraction = policy.bandWidthFraction
-        kernelPolicy.maximumUnmatchedPrefixSuffixMeters = policy.maximumUnmatchedPrefixSuffixMeters
-        kernelPolicy.maximumUnmatchedPrefixSuffixFraction = policy.maximumUnmatchedPrefixSuffixFraction
-        kernelPolicy.nonDiagonalStepPenalty = policy.nonDiagonalStepPenalty
-        kernelPolicy.maximumConsecutiveWarpSteps = UInt64(max(0, policy.maximumConsecutiveWarpSteps))
-        kernelPolicy.spatialDistanceCostScaleMeters = policy.spatialDistanceCostScaleMeters
-        kernelPolicy.maximumSpatialCost = policy.maximumSpatialCost
-        kernelPolicy.headingPenaltyWeight = policy.headingPenaltyWeight
-        kernelPolicy.progressPenaltyWeight = policy.progressPenaltyWeight
-        kernelPolicy.maximumBandCells = UInt64(max(0, policy.maximumBandCells))
-
         let solved: RouteAlignmentDtwPath
         do {
             solved = try solve(
-                primary: primarySamples.span,
-                comparison: comparisonSamples.span,
+                primary: primary.span,
+                comparison: comparison.span,
                 primaryRouteDistanceMeters: primaryRouteDistanceMeters,
                 comparisonRouteDistanceMeters: comparisonRouteDistanceMeters,
                 effectiveSampleIntervalMeters: effectiveSampleIntervalMeters,
-                policy: kernelPolicy
+                policy: policy
             )
         } catch {
             if isCancelled() { throw CancellationError() }
@@ -843,20 +826,5 @@ extension RouteAlignmentDtw {
         }
         if isCancelled() { throw CancellationError() }
         return solved
-    }
-
-    private static func costSamples(
-        _ samples: [RouteAlignmentSample], stride: Int, isCancelled: @Sendable () -> Bool
-    ) throws -> [RouteAlignmentDtwSample] {
-        var result: [RouteAlignmentDtwSample] = []
-        result.reserveCapacity(samples.count)
-        for (index, sample) in samples.enumerated() {
-            if index.isMultiple(of: stride), isCancelled() { throw CancellationError() }
-            result.append(RouteAlignmentDtwSample(
-                xMeters: sample.xMeters, zMeters: sample.zMeters, normalizedProgress: sample.normalizedProgress,
-                headingRadians: sample.headingRadians
-            ))
-        }
-        return result
     }
 }

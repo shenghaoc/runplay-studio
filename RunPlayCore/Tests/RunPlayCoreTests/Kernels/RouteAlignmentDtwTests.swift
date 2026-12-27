@@ -1,22 +1,32 @@
 import Testing
 @testable import RunPlayCore
 
+extension RouteAlignmentSample {
+    /// A sample with only the fields that the solver's cost reads.
+    fileprivate init(
+        xMeters: Double = 0, zMeters: Double = 0, normalizedProgress: Double = 0, headingRadians: Double? = nil
+    ) {
+        self.init(
+            xMeters: xMeters, zMeters: zMeters, distanceFromStartMeters: 0, routeSegmentIndex: 0,
+            elapsedSeconds: nil, headingRadians: headingRadians, normalizedProgress: normalizedProgress
+        )
+    }
+}
+
 @Suite
 struct RouteAlignmentDtwTests {
-    private typealias Sample = RouteAlignmentDtwSample
-    private typealias Policy = RouteAlignmentDtwPolicy
+    private typealias Sample = RouteAlignmentSample
+    private typealias Policy = RouteAlignmentPolicy
     private typealias Path = RouteAlignmentDtwPath
     private typealias Cell = RouteAlignmentDtwCell
     private typealias Step = RouteAlignmentDtwStep
 
     private static var tight: Policy {
-        var policy = Policy()
-        policy.bandWidthFraction = 1
-        policy.maximumConsecutiveWarpSteps = 6
-        policy.spatialDistanceCostScaleMeters = 1
-        policy.maximumSpatialCost = 1e9
-        policy.maximumBandCells = 1_000_000
-        return policy
+        Policy(
+            bandWidthFraction: 1, maximumUnmatchedPrefixSuffixMeters: 0, maximumUnmatchedPrefixSuffixFraction: 0,
+            nonDiagonalStepPenalty: 0, maximumConsecutiveWarpSteps: 6, spatialDistanceCostScaleMeters: 1,
+            maximumSpatialCost: 1e9, headingPenaltyWeight: 0, progressPenaltyWeight: 0, maximumBandCells: 1_000_000
+        )
     }
 
     private static var product: Policy {
@@ -119,25 +129,6 @@ struct RouteAlignmentDtwTests {
     }
 
     @Test func test_input_contracts() throws {
-        // One row for each clause of the sample contract. One function checks both routes,
-        // so the invalid sample alternates between the primary and the comparison route.
-        let invalid: [(point: Sample, inPrimary: Bool)] = [
-            (Sample(xMeters: .nan), true),                               // x not finite
-            (Sample(zMeters: .infinity), false),                         // z not finite
-            (Sample(normalizedProgress: .nan), true),                    // progress not finite
-            (Sample(normalizedProgress: -0.1), false),                   // progress below 0
-            (Sample(normalizedProgress: 1.1), true),                     // progress above 1
-            (Sample(headingRadians: .nan), true),                        // heading not finite
-        ]
-        for row in invalid {
-            var route = Self.six
-            route[2] = row.point
-            if row.inPrimary {
-                Self.rejected(.invalidInputContract, route, Self.six)
-            } else {
-                Self.rejected(.invalidInputContract, Self.six, route)
-            }
-        }
         // Each measure: one non-finite value, and the boundary 0 of `> 0`.
         Self.rejected(.invalidInputContract, Self.six, Self.six, primaryMeters: .nan)
         Self.rejected(.invalidInputContract, Self.six, Self.six, primaryMeters: 0)

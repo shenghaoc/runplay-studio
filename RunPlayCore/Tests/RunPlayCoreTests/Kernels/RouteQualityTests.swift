@@ -4,12 +4,7 @@ import Foundation
 import Testing
 
 struct RouteQualityTests {
-    private let policy = RouteQualityKernelPolicy(
-        maximumRunningSpeed: 12, usefulAccuracy: 100,
-        minimumSpikeExcess: 200, minimumSpikeDistortion: 3, poorAccuracyMultiplier: 0.5,
-        minimumGapDistance: 200, minimumGapInterval: 120, minimumGapRatio: 3,
-        confirmationCount: 3, maximumClusterStep: 200
-    )
+    private let policy = RouteQualityPolicy.runningDefault
 
     /// One route point. `source` only labels the call site; the kernel reads
     /// points by position.
@@ -45,19 +40,12 @@ struct RouteQualityTests {
 
     private func process(
         _ samples: [RoutePoint],
-        _ strategy: RouteQualityDistancePolicy = .coordinates,
-        selection: [Bool]? = nil,
-        geometry: RouteQualityKernelPolicy? = nil
+        _ strategy: RouteDistancePolicy = .computeFromCoordinates,
+        geometry: RouteQualityPolicy? = nil
     ) throws(RouteQualityError) -> RouteQualityKernelResult {
-        if let selection {
-            return try RouteQuality.process(
-                samples.span, policy: geometry ?? policy, distancePolicy: strategy, selection: selection.span,
-                distanceMeters: Self.sphereDistance
-            )
-        }
-        return try RouteQuality.process(
-            samples.span, policy: geometry ?? policy, distancePolicy: strategy, selection: nil,
-                distanceMeters: Self.sphereDistance
+        try RouteQuality.process(
+            samples.span, policy: geometry ?? policy, distancePolicy: strategy,
+            distanceMeters: Self.sphereDistance
         )
     }
 
@@ -79,7 +67,7 @@ struct RouteQualityTests {
         #expect(throws: RouteQualityError.resourceLimit, "one past the ceiling") { try process(largest) }
 
         var bad = policy
-        bad.minimumSpikeDistortion = 0.5
+        bad.coordinateSpikeMinimumDistortionRatio = 0.5
         #expect(throws: RouteQualityError.invalidPolicy) { try process([one], geometry: bad) }
         #expect(throws: RouteQualityError.invalidInputContract) { try process([sample(0, 200, 0)]) }
     }
@@ -91,7 +79,7 @@ struct RouteQualityTests {
         #expect(ordinary.discardedCount == 0)
         #expect(ordinary.inferredGapCount == 0)
         #expect(ordinary.segmentCount == 1)
-        #expect(ordinary.distanceSource == .coordinates)
+        #expect(ordinary.distanceSource == .coordinateDerived)
         #expect(ordinary.samples[0].normalizedDistance.bitPattern == 0)
         #expect(abs(ordinary.samples[4].normalizedDistance - 400) <= 5)
         for output in ordinary.samples {
@@ -112,7 +100,7 @@ struct RouteQualityTests {
         #expect(antipodes.retainedCount == 2)
         #expect(antipodes.inferredGapCount == 0)
         #expect(antipodes.segmentCount == 1)
-        #expect(antipodes.distanceSource == .coordinates)
+        #expect(antipodes.distanceSource == .coordinateDerived)
         #expect(antipodes.samples[1].normalizedDistance.bitPattern == 0)
         #expect(antipodes.totalDistance.bitPattern == 0)
     }
@@ -145,30 +133,27 @@ struct RouteQualityTests {
 
     @Test func test_supplied_distance_policies() throws {
         var samples = (0..<4).map { sample($0, lat(100 * Double($0)), Double($0), supplied: 10 * Double($0)) }
-        let supplied = try process(samples, .allSupplied)
-        #expect(supplied.distanceSource == .supplied)
+        let supplied = try process(samples, .useSuppliedDistancesWhenValid)
+        #expect(supplied.distanceSource == .deviceSupplied)
         #expect(abs(supplied.samples[3].normalizedDistance - 30) <= 1e-9)
-        #expect(supplied.samples[1].distanceSource == .supplied)
+        #expect(supplied.samples[1].distanceSource == .deviceSupplied)
 
         samples[2] = sample(2, lat(200), 2, supplied: -5)
-        #expect(try process(samples, .allSupplied).distanceSource == .coordinates)
+        #expect(try process(samples, .useSuppliedDistancesWhenValid).distanceSource == .coordinateDerived)
         samples = (0..<3).map { sample($0, lat(50 * Double($0)), Double($0), supplied: 5 * Double($0)) }
         samples += (0..<3).map {
             sample(10 + $0, 1 + lat(50 * Double($0)), 10 + Double($0), supplied: $0 == 1 ? .nan : 5 * Double($0), segment: 1)
         }
-        let mixed = try process(samples, .suppliedPerSegment)
+        let mixed = try process(samples, .useSuppliedDistancesPerSegment)
         #expect(mixed.distanceSource == .mixed)
         #expect(mixed.segmentCount == 2)
-        #expect(mixed.samples[0].distanceSource == .supplied)
-        #expect(mixed.samples[3].distanceSource == .coordinates)
+        #expect(mixed.samples[0].distanceSource == .deviceSupplied)
+        #expect(mixed.samples[3].distanceSource == .coordinateDerived)
 
-        let selected = try process(samples, .suppliedForSelection, selection: [true, true, true, false, false, false])
-        #expect(selected.distanceSource == .mixed || selected.distanceSource == .supplied)
-        #expect(selected.samples[0].distanceSource == .supplied)
-        #expect(selected.samples[3].distanceSource == .coordinates)
-        #expect(throws: RouteQualityError.invalidSelectionBuffer) {
-            try process(samples, .suppliedForSelection, selection: [true])
-        }
+        let selected = try process(samples, .useSuppliedDistancesForSegments([0]))
+        #expect(selected.distanceSource == .mixed)
+        #expect(selected.samples[0].distanceSource == .deviceSupplied)
+        #expect(selected.samples[3].distanceSource == .coordinateDerived)
     }
 
     @Test func test_segment_contract_and_identity() throws {
@@ -182,8 +167,11 @@ struct RouteQualityTests {
         #expect(throws: RouteQualityError.invalidInputContract) { try process(samples) }
     }
 
-    @Test(arguments: [RouteQualityDistancePolicy.coordinates, .suppliedPerSegment, .allSupplied])
-    func test_many_segments(strategy: RouteQualityDistancePolicy) throws {
+    @Test(arguments: [
+        (RouteDistancePolicy.computeFromCoordinates, RouteDistanceSource.coordinateDerived),
+        (.useSuppliedDistancesPerSegment, .deviceSupplied), (.useSuppliedDistancesWhenValid, .deviceSupplied)
+    ])
+    func test_many_segments(strategy: RouteDistancePolicy, source: RouteDistanceSource) throws {
         let count = 100_000
         let length = 100
         let samples = (0..<count).map {
@@ -201,7 +189,7 @@ struct RouteQualityTests {
         }
         #expect(monotone)
         #expect(result.samples[0].normalizedDistance.bitPattern == 0)
-        #expect(result.distanceSource == (strategy == .coordinates ? .coordinates : .supplied))
+        #expect(result.distanceSource == source)
     }
 
     @Test func test_dem_altitude_is_never_read() throws {

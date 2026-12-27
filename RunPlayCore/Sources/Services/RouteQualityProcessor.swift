@@ -133,44 +133,10 @@ public struct RouteQualityProcessor: Sendable {
         distancePolicy: RouteDistancePolicy,
         isCancelled: @Sendable () -> Bool
     ) throws -> GeometryResult {
-        let kernelPolicy = RouteQualityKernelPolicy(
-            maximumRunningSpeed: policy.maximumPlausibleRunningSpeedMetersPerSecond,
-            usefulAccuracy: policy.maximumUsefulHorizontalAccuracyMeters,
-            minimumSpikeExcess: policy.coordinateSpikeMinimumExcessDistanceMeters,
-            minimumSpikeDistortion: policy.coordinateSpikeMinimumDistortionRatio,
-            poorAccuracyMultiplier: policy.poorAccuracyEvidenceMultiplier,
-            minimumGapDistance: policy.implicitGapMinimumDistanceMeters,
-            minimumGapInterval: policy.implicitGapMinimumTimeIntervalSeconds,
-            minimumGapRatio: policy.implicitGapMinimumTimeDiscontinuityRatio,
-            confirmationCount: UInt64(policy.relocatedClusterConfirmationPointCount),
-            maximumClusterStep: policy.relocatedClusterMaximumStepMeters
-        )
         if isCancelled() { throw CancellationError() }
         let result: RouteQualityKernelResult
         do {
-            switch distancePolicy {
-            case .computeFromCoordinates:
-                result = try RouteQuality.process(
-                    ordered.span, policy: kernelPolicy, distancePolicy: .coordinates,
-                    selection: nil
-                )
-            case .useSuppliedDistancesWhenValid:
-                result = try RouteQuality.process(
-                    ordered.span, policy: kernelPolicy, distancePolicy: .allSupplied,
-                    selection: nil
-                )
-            case .useSuppliedDistancesPerSegment:
-                result = try RouteQuality.process(
-                    ordered.span, policy: kernelPolicy, distancePolicy: .suppliedPerSegment,
-                    selection: nil
-                )
-            case .useSuppliedDistancesForSegments(let selected):
-                let selection = ordered.map { selected.contains($0.routeSegmentIndex) }
-                result = try RouteQuality.process(
-                    ordered.span, policy: kernelPolicy, distancePolicy: .suppliedForSelection,
-                    selection: selection.span
-                )
-            }
+            result = try RouteQuality.process(ordered.span, policy: policy, distancePolicy: distancePolicy)
         } catch {
             // Cancellation takes precedence over every kernel outcome.
             if isCancelled() { throw CancellationError() }
@@ -186,7 +152,7 @@ public struct RouteQualityProcessor: Sendable {
             try checkCancellation(index: index, isCancelled: isCancelled)
             guard sample.retained else { continue }
             if sample.normalizedSegmentIndex != previousSegment {
-                segmentSources.append(Self.distanceSource(sample.distanceSource))
+                segmentSources.append(sample.distanceSource)
                 previousSegment = sample.normalizedSegmentIndex
             }
             var point = ordered[index]
@@ -199,17 +165,9 @@ public struct RouteQualityProcessor: Sendable {
             routePoints: retained,
             discardedCoordinatePointCount: result.discardedCount,
             inferredRouteGapCount: result.inferredGapCount,
-            distanceSource: Self.distanceSource(result.distanceSource),
+            distanceSource: result.distanceSource,
             distanceProvenance: RouteDistanceProvenance(segmentSources: segmentSources)
         )
-    }
-
-    private static func distanceSource(_ source: RouteQualityDistanceSource) -> RouteDistanceSource {
-        switch source {
-        case .coordinates: .coordinateDerived
-        case .supplied: .deviceSupplied
-        case .mixed: .mixed
-        }
     }
 
     // MARK: - Stage 1: basic validation

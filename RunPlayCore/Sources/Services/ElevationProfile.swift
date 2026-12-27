@@ -236,7 +236,7 @@ public struct ElevationProfile: Sendable {
         let stride = max(1, policy.cancellationCheckStride)
         let inputs = try kernelInputs(routePoints, stride: stride, isCancelled: isCancelled)
         if isCancelled() { throw CancellationError() }
-        let native = try ElevationProfileKernel.build(samples: inputs.span, policy: kernelPolicy(policy))
+        let native = try ElevationProfileKernel.build(samples: inputs.span, policy: policy)
         if isCancelled() { throw CancellationError() }
 
         let count = routePoints.count
@@ -357,21 +357,6 @@ public struct ElevationProfile: Sendable {
             ))
         }
         return samples
-    }
-
-    private static func kernelPolicy(_ policy: RouteQualityPolicy) -> ElevationProfilePolicy {
-        ElevationProfilePolicy(
-            plausibleAltitudeMinimumMeters: policy.plausibleAltitudeRangeMeters.lowerBound,
-            plausibleAltitudeMaximumMeters: policy.plausibleAltitudeRangeMeters.upperBound,
-            spikeMinimumDeviationMeters: policy.altitudeSpikeMinimumDeviationMeters,
-            shortExcursionMinimumDeviationMeters: policy.altitudeShortExcursionMinimumDeviationMeters,
-            shortExcursionMaximumSampleCount: UInt64(max(0, policy.altitudeShortExcursionMaximumSampleCount)),
-            spikeMaximumNeighborDifferenceMeters: policy.altitudeSpikeMaximumNeighborDifferenceMeters,
-            spikeMaximumHorizontalSpanMeters: policy.altitudeSpikeMaximumHorizontalSpanMeters,
-            smoothingRadiusMeters: policy.elevationSmoothingRadiusMeters,
-            minimumReliableSampleCount: UInt64(max(0, policy.minimumReliableAltitudeSampleCount)),
-            gainLossDeadbandMeters: policy.elevationGainLossDeadbandMeters
-        )
     }
 
     private init(
