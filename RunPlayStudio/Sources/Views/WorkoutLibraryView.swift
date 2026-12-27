@@ -781,7 +781,7 @@ struct WorkoutLibraryView: View {
                     .help(entry.notes ?? entry.displayName)
                     .accessibilityLabel(entry.displayName)
             }
-            .width(min: 140, ideal: 220)
+            .width(min: 140, ideal: 185)
 
             TableColumn("Tags") { entry in
                 WorkoutTagChipRow(tags: tags(of: entry.id))
@@ -809,7 +809,7 @@ struct WorkoutLibraryView: View {
             TableColumn("Source") { entry in
                 Text(entry.source.displayName)
             }
-            .width(min: 50, ideal: 60)
+            .width(min: Self.sourceColumnWidth, ideal: Self.sourceColumnWidth)
 
             TableColumn("Device") { entry in
                 Text(entry.deviceName ?? studioLocalized("Unavailable"))
@@ -960,6 +960,8 @@ struct WorkoutLibraryView: View {
     /// Wide enough for the longest date in English, Simplified Chinese and
     /// Traditional Chinese: "2026年10月10日 上午10:28" is not cut.
     static let dateColumnWidth: CGFloat = 190
+    /// Fits "Apple Health", the longest source.
+    static let sourceColumnWidth: CGFloat = 95
 
     private static func formatDistance(_ meters: Double) -> String {
         guard meters.isFinite, meters > 0 else { return missing }

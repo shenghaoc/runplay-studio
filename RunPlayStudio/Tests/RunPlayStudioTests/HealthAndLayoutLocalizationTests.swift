@@ -152,6 +152,14 @@ private nonisolated enum HealthTranslationRows {
         }
     }
 
+    @Test func testAllRunsSourceColumnFitsEverySource() {
+        for source in WorkoutSource.allCases {
+            let width = TextMeasure.width(of: source.displayName, font: SplitTableColumnWidths.cellFont)
+                + SplitTableColumnWidths.cellPadding
+            #expect(WorkoutLibraryView.sourceColumnWidth >= width, "\(source.displayName) needs \(width) pt")
+        }
+    }
+
     /// The All Runs Date column fits the longest date each language writes, so
     /// "2026年6月25日 下午3:49" is not cut.
     @Test func testAllRunsDateColumnFitsTheLongestDateInEveryLanguage() throws {

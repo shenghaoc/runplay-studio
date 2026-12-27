@@ -16822,7 +16822,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "對比"
+            "value" : "比較"
           }
         }
       }
@@ -16839,54 +16839,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "週"
-          }
-        }
-      }
-    },
-    "Whole-library trends by month." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整个资料库的每月趋势。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整個資料庫的每月趨勢。"
-          }
-        }
-      }
-    },
-    "Whole-library trends by week." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整个资料库的每周趋势。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整個資料庫的每週趨勢。"
-          }
-        }
-      }
-    },
-    "Whole-library trends by year." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整个资料库的每年趋势。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整個資料庫的每年趨勢。"
           }
         }
       }

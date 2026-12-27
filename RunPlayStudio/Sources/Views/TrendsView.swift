@@ -90,7 +90,7 @@ struct TrendsView: View {
             VStack(alignment: .leading, spacing: AppDesign.Spacing.xSmall) {
                 Text("Trends")
                     .font(AppDesign.Typography.heading2)
-                Text(headerDescription)
+                Text("Totals use active time; pauses never contribute. Missing heart-rate or elevation shows as a gap, not zero.")
                     .font(AppDesign.Typography.compactLabel)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -106,18 +106,6 @@ struct TrendsView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// One complete sentence per period, so no translation has to splice in
-    /// a lowercased period word.
-    private var headerDescription: String {
-        let byPeriod: String
-        switch viewModel.period {
-        case .week: byPeriod = studioLocalized("Whole-library trends by week.")
-        case .month: byPeriod = studioLocalized("Whole-library trends by month.")
-        case .year: byPeriod = studioLocalized("Whole-library trends by year.")
-        }
-        return byPeriod + " " + studioLocalized("Totals use active time; pauses never contribute. Missing heart-rate or elevation shows as a gap, not zero.")
-    }
-
     private var inProgressNote: String {
         switch viewModel.period {
         case .week: return studioLocalized("The latest week is still in progress.")
@@ -129,29 +117,46 @@ struct TrendsView: View {
     // MARK: - Filters
 
     private var filterBar: some View {
-        HStack(spacing: AppDesign.Spacing.large) {
-            Picker("Period", selection: $viewModel.period) {
-                ForEach(WorkoutTrendsPeriod.allCases, id: \.self) { period in
-                    Text(period.title).tag(period)
-                }
+        // The scope gets its own row where its name would be cut beside the others.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: AppDesign.Spacing.large) {
+                periodPicker
+                rangePicker
+                scopePicker.fixedSize()
             }
-            .pickerStyle(.menu)
-            .fixedSize()
-            .help("Group workouts by week, calendar month, or calendar year. Weeks start on the first day of the week set in System Settings.")
-
-            Picker("Range", selection: $viewModel.range) {
-                ForEach(WorkoutTrendsRange.allCases, id: \.self) { range in
-                    Text(range.title).tag(range)
+            VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
+                HStack(spacing: AppDesign.Spacing.large) {
+                    periodPicker
+                    rangePicker
                 }
+                scopePicker
             }
-            .pickerStyle(.menu)
-            .fixedSize()
-            .help("Show whole periods covering the selected time range")
-
-            scopePicker
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, AppDesign.Spacing.xLarge)
         .padding(.vertical, AppDesign.Spacing.medium)
+    }
+
+    private var periodPicker: some View {
+        Picker("Period", selection: $viewModel.period) {
+            ForEach(WorkoutTrendsPeriod.allCases, id: \.self) { period in
+                Text(period.title).tag(period)
+            }
+        }
+        .pickerStyle(.menu)
+        .fixedSize()
+        .help("Group workouts by week, calendar month, or calendar year. Weeks start on the first day of the week set in System Settings.")
+    }
+
+    private var rangePicker: some View {
+        Picker("Range", selection: $viewModel.range) {
+            ForEach(WorkoutTrendsRange.allCases, id: \.self) { range in
+                Text(range.title).tag(range)
+            }
+        }
+        .pickerStyle(.menu)
+        .fixedSize()
+        .help("Show whole periods covering the selected time range")
     }
 
     private var scopePicker: some View {
@@ -163,7 +168,6 @@ struct TrendsView: View {
             }
         }
         .pickerStyle(.menu)
-        .frame(maxWidth: 240)
         .help("Limit trends to the whole library, the current All Runs query, or one smart collection")
     }
 

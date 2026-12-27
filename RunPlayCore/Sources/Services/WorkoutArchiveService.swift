@@ -22,6 +22,17 @@ enum WorkoutArchiveError: Error, LocalizedError, Equatable, Sendable {
     }
 }
 
+extension Error {
+    /// ZIPFoundation's errors have no text for a reader ("ArchiveError error
+    /// 13"), and one of the types is not public.
+    var isZIPFoundationError: Bool { (self as NSError).domain.contains("ZIPFoundation") }
+
+    /// Why a ZIP could not be read, in words for a reader.
+    var zipFailureDescription: String {
+        isZIPFoundationError ? coreLocalized("It is damaged or is not a ZIP file.") : localizedDescription
+    }
+}
+
 /// Actor that owns ZIP access, GZIP unwrap, hashing, and activity parsing.
 ///
 /// Never runs on the main actor. Does not extract the full archive to disk.
@@ -103,7 +114,7 @@ public actor StravaArchiveService {
         do {
             return try Archive(url: url, accessMode: .read)
         } catch {
-            throw WorkoutArchiveError.cannotOpenArchive(error.localizedDescription)
+            throw WorkoutArchiveError.cannotOpenArchive(error.zipFailureDescription)
         }
     }
 
@@ -420,7 +431,7 @@ public actor StravaArchiveService {
         } catch let error as WorkoutArchiveError {
             throw error
         } catch {
-            throw WorkoutArchiveError.cannotOpenArchive(error.localizedDescription)
+            throw WorkoutArchiveError.cannotOpenArchive(error.zipFailureDescription)
         }
         if data.count > maxUncompressed {
             throw WorkoutArchiveError.cannotOpenArchive(

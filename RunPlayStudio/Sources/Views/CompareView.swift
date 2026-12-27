@@ -145,13 +145,14 @@ struct CompareView: View {
                 .accessibilityValue(vm.alignmentMode.displayName)
                 .accessibilityHint(vm.alignmentMode.helpText)
 
-                Text(vm.alignmentMode.helpText)
-                    .font(AppDesign.Typography.compactLabel)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-
                 Spacer(minLength: 0)
             }
+
+            // On its own line: beside the picker it was cut in a small window.
+            Text(vm.alignmentMode.helpText)
+                .font(AppDesign.Typography.compactLabel)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             if vm.alignmentMode == .routeAware {
                 routeAwareStatusPanel
