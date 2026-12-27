@@ -6,9 +6,9 @@ import Testing
     private let policy = WorkoutTagPolicy.default
 
     @Test func testNormalizeValidUnicodeName() throws {
-        let name = try policy.normalizeName("  Race 🏃‍♂️  ")
-        #expect(name.display == "Race 🏃‍♂️")
-        #expect(!name.folded.isEmpty)
+        let name = try policy.validatedName("  Race 🏃‍♂️  ", existing: [])
+        #expect(name == "Race 🏃‍♂️")
+        #expect(!WorkoutOrganizationNameFolding.fold(name).isEmpty)
     }
 
     @Test(arguments: [
@@ -22,7 +22,7 @@ import Testing
     ])
     func testInvalidNameRejected(name: String, expected: WorkoutTagPolicy.ValidationError) {
         #expect(throws: expected) {
-            try policy.normalizeName(name)
+            try policy.validatedName(name, existing: [])
         }
     }
 
@@ -53,13 +53,13 @@ import Testing
 
     @Test func testSmartCollectionNamePolicy() throws {
         let policy = WorkoutSmartCollectionPolicy.default
-        let name = try policy.normalizeName("  2026 Long Runs  ")
-        #expect(name.display == "2026 Long Runs")
+        let name = try policy.validatedName("  2026 Long Runs  ", existing: [])
+        #expect(name == "2026 Long Runs")
         #expect(throws: (any Error).self) {
-            try policy.normalizeName("")
+            try policy.validatedName("", existing: [])
         }
         #expect(throws: (any Error).self) {
-            try policy.normalizeName("a\nb")
+            try policy.validatedName("a\nb", existing: [])
         }
     }
 
@@ -109,14 +109,14 @@ import Testing
     func foldedDuplicateNamesRejected(_ row: DuplicateRow) throws {
         let policy = WorkoutTagPolicy.default
         let existing = [WorkoutTag(name: row.existing, color: row.color)]
-        let normalized = try policy.normalizeName(row.candidate)
+        _ = try policy.validatedName(row.candidate, existing: [])
         if let expectedError = row.expectedError {
             #expect(throws: expectedError) {
-                try policy.validateUniqueName(normalized, existing: existing)
+                try policy.validatedName(row.candidate, existing: existing)
             }
         } else {
             #expect(throws: (any Error).self) {
-                try policy.validateUniqueName(normalized, existing: existing)
+                try policy.validatedName(row.candidate, existing: existing)
             }
         }
     }
