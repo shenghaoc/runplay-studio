@@ -497,40 +497,6 @@
         }
       }
     },
-    "%lld candidates exceed the total archive import size limit." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld candidate exceeds the total archive import size limit."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld candidates exceed the total archive import size limit."
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 个候选活动超出存档导入的总大小限制。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 個候選活動超出封存檔匯入的總大小限制。"
-          }
-        }
-      }
-    },
     "%lld corrected" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1585,54 +1551,6 @@
         }
       }
     },
-    "Activity file not found in archive" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在存档中找不到活动文件"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在封存檔中找不到活動檔案"
-          }
-        }
-      }
-    },
-    "Activity type “%@” is not a running activity" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "活动类型“%@”不是跑步活动"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "活動類型「%@」不是跑步活動"
-          }
-        }
-      }
-    },
-    "Activity type “unknown” is not a running activity" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "活动类型“未知”不是跑步活动"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "活動類型「未知」不是跑步活動"
-          }
-        }
-      }
-    },
     "Adventure race" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1773,54 +1691,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已匯入"
-          }
-        }
-      }
-    },
-    "Already imported (identical file content)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已导入（文件内容相同）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已匯入（檔案內容相同）"
-          }
-        }
-      }
-    },
-    "Already imported (provider activity ID)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已导入（服务商活动 ID 相同）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已匯入（服務商活動 ID 相同）"
-          }
-        }
-      }
-    },
-    "Ambiguous path match for activity file" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "活动文件的路径匹配不明确"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "活動檔案的路徑比對結果不明確"
           }
         }
       }
@@ -2319,22 +2189,6 @@
         }
       }
     },
-    "Candidate activity limit reached; remaining rows skipped." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已达到候选活动数量上限；已跳过其余行。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已達候選活動數量上限；已略過其餘列。"
-          }
-        }
-      }
-    },
     "Cannot decode: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2651,22 +2505,6 @@
         }
       }
     },
-    "Compressed entry exceeds size limit" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "压缩条目超出大小限制"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "壓縮項目超出大小限制"
-          }
-        }
-      }
-    },
     "Compressed timestamp headers are not supported for this definition" : {
       "localizations" : {
         "zh-Hans" : {
@@ -2679,22 +2517,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此定義不支援壓縮時間戳記標頭"
-          }
-        }
-      }
-    },
-    "Conflicts with existing workout" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "与现有运动冲突"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "與現有運動衝突"
           }
         }
       }
@@ -3383,22 +3205,6 @@
         }
       }
     },
-    "Declared uncompressed size exceeds limit" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "声明的解压后大小超出限制"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "宣告的解壓縮後大小超出限制"
-          }
-        }
-      }
-    },
     "Decoded message count exceeds maximum of %lld" : {
       "localizations" : {
         "zh-Hans" : {
@@ -3811,38 +3617,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重複"
-          }
-        }
-      }
-    },
-    "Duplicate content within this import batch" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本批导入中有重复内容"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本批次匯入中有重複內容"
-          }
-        }
-      }
-    },
-    "Duplicate provider activity ID within archive" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "存档中有重复的服务商活动 ID"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "封存檔中有重複的服務商活動 ID"
           }
         }
       }
@@ -4515,22 +4289,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檔案寫入失敗：%@"
-          }
-        }
-      }
-    },
-    "Filename column missing; metadata matching and deduplication are less complete." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缺少文件名列；元数据匹配和去重将不够完整。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缺少檔名欄；中繼資料比對和重複項目排除將不夠完整。"
           }
         }
       }
@@ -5285,22 +5043,6 @@
         }
       }
     },
-    "Implausible compression ratio" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "压缩比异常"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "壓縮比異常"
-          }
-        }
-      }
-    },
     "Import error: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5431,22 +5173,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無效的 FIT 檔案標頭"
-          }
-        }
-      }
-    },
-    "Invalid metadata" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无效的元数据"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無效的後設資料"
           }
         }
       }
@@ -6311,22 +6037,6 @@
         }
       }
     },
-    "Missing activity file" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缺少活动文件"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "缺少活動檔案"
-          }
-        }
-      }
-    },
     "Missing data: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6691,38 +6401,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無海拔資料。"
-          }
-        }
-      }
-    },
-    "No filename column; activity file not mapped" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有文件名列；未关联活动文件"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒有檔名欄位；未對應活動檔案"
-          }
-        }
-      }
-    },
-    "No filename for activity" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "活动没有文件名"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "活動沒有檔名"
           }
         }
       }
@@ -8744,22 +8422,6 @@
         }
       }
     },
-    "Same activity ID with different content; delete the existing workout first" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "活动 ID 相同但内容不同；请先删除现有的运动"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "活動 ID 相同但內容不同；請先刪除現有的運動"
-          }
-        }
-      }
-    },
     "Saving" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8820,22 +8482,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜尋：「%@」"
-          }
-        }
-      }
-    },
-    "Selected archive entries exceed the total size limit" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所选存档条目超出总大小限制"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所選封存檔項目超出總大小限制"
           }
         }
       }
@@ -10414,22 +10060,6 @@
         }
       }
     },
-    "This ZIP does not appear to be a supported Strava bulk export." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 ZIP 文件似乎不是受支持的 Strava 批量导出文件。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 ZIP 檔案似乎不是支援的 Strava 批次匯出檔案。"
-          }
-        }
-      }
-    },
     "This ZIP does not contain an Apple Health export. It should hold %@/export.xml." : {
       "localizations" : {
         "zh-Hans" : {
@@ -10534,22 +10164,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "總距離 %@。"
-          }
-        }
-      }
-    },
-    "Total selected candidate size exceeds limit" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所选候选活动的总大小超出限制"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所選候選活動的總大小超出限制"
           }
         }
       }
@@ -10778,22 +10392,6 @@
         }
       }
     },
-    "Unknown activity type “%@”" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未知的活动类型“%@”"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未知的活動類型「%@」"
-          }
-        }
-      }
-    },
     "Unknown date" : {
       "localizations" : {
         "zh-Hans" : {
@@ -10938,22 +10536,6 @@
         }
       }
     },
-    "Unsafe archive entry" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不安全的存档条目"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不安全的封存檔項目"
-          }
-        }
-      }
-    },
     "Unspecified" : {
       "localizations" : {
         "zh-Hans" : {
@@ -10970,70 +10552,6 @@
         }
       }
     },
-    "Unsupported" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支持"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支援"
-          }
-        }
-      }
-    },
-    "Unsupported activity file format" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支持的活动文件格式"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支援的活動檔案格式"
-          }
-        }
-      }
-    },
-    "Unsupported activity type" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支持的活动类型"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支援的活動類型"
-          }
-        }
-      }
-    },
-    "Unsupported entry type" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支持的条目类型"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支援的項目類型"
-          }
-        }
-      }
-    },
     "Unsupported FIT protocol version: %u" : {
       "localizations" : {
         "zh-Hans" : {
@@ -11046,22 +10564,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不支援的 FIT 協定版本：%u"
-          }
-        }
-      }
-    },
-    "Unsupported format" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支持的格式"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不支援的格式"
           }
         }
       }

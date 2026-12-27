@@ -68,7 +68,6 @@ import Testing
                 activityType: "Run",
                 format: .gpx,
                 status: .ready,
-                isSelectedByDefault: true,
                 archiveOrder: offset
             )
         }
@@ -76,7 +75,6 @@ import Testing
             fileURL: zip,
             source: .strava(WorkoutArchiveScanResult(
                 candidates: candidates,
-                diagnostics: WorkoutArchiveScanDiagnostics(archiveName: "export.zip"),
                 isRecognizedStravaExport: true
             ))
         )

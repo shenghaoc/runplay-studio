@@ -202,16 +202,17 @@ import Testing
                 rowIndex: 1
             )
         ]
-        let built = WorkoutArchiveCandidateBuilder.buildCandidates(
+        let candidates = WorkoutArchiveCandidateBuilder.buildCandidates(
             metadataRows: rows,
-            entryPaths: ["activities/first.gpx", "activities/second.gpx"],
-            entrySizes: [:],
-            existingWorkouts: [],
-            hasFilenameColumn: true
+            pathIndex: WorkoutArchivePathValidator.PathIndex(entries: [
+                (path: "activities/first.gpx", value: ()), (path: "activities/second.gpx", value: ())
+            ]),
+            sizes: { (compressed: 0, uncompressed: 0) },
+            existingWorkouts: []
         )
 
-        #expect(Set(built.candidates.map(\.id)).count == 2)
-        #expect(built.candidates[1].status == .duplicate)
+        #expect(Set(candidates.map(\.id)).count == 2)
+        #expect(candidates[1].status == .duplicate)
     }
 
     @Test func testPathTraversalRejected() {

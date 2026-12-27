@@ -4,8 +4,8 @@ import Foundation
 ///
 /// RunPlay Studio is a running-analysis product. Only running-oriented types
 /// (and walk/hike only when existing importers would accept GPS routes for them)
-/// are selected by default. Individual importers remain authoritative for
-/// route validation.
+/// are imported. Individual importers remain authoritative for route
+/// validation.
 public enum StravaActivityTypePolicy {
 
     public enum Classification: Equatable, Sendable {
@@ -71,15 +71,5 @@ public enum StravaActivityTypePolicy {
         }
 
         return .unknown
-    }
-
-    /// Whether candidates of this type should be selected by default.
-    public static func isSelectedByDefault(_ raw: String?) -> Bool {
-        switch classify(raw) {
-        case .running, .walkOrHike:
-            return true
-        case .unsupported, .unknown:
-            return false
-        }
     }
 }
