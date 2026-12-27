@@ -929,32 +929,6 @@ public struct RouteMetricProfileBuilder: Sendable {
         )
     }
 
-    /// Normalize raw metric into `0...1`. The same formula serves both directions.
-    ///
-    /// Pace (lowerIsBetter): lower seconds → 0 (fast end of legend).
-    /// Heart rate, power, elevation (higherIsMore): lower → 0, higher → 1.
-    public func normalize(value: Double, scale: RouteMetricScale) -> Double {
-        guard value.isFinite else { return 0.5 }
-        let lower = scale.lowerBound
-        let upper = scale.upperBound
-        let span = upper - lower
-        guard span.isFinite, abs(span) > 1e-12 else { return 0.5 }
-
-        // Both directions store lowerBound as the palette-start (normalized 0)
-        // quantile: fast pace, or low heart rate, power, or elevation.
-        // Nothing here reads `direction`.
-        let clamped = min(max(value, min(lower, upper)), max(lower, upper))
-        let t = (clamped - lower) / span
-        return min(1, max(0, t))
-    }
-
-    public func bucketIndex(normalized: Double, bucketCount: Int) -> Int {
-        let count = max(2, bucketCount)
-        let clamped = min(1, max(0, normalized))
-        if clamped >= 1 { return count - 1 }
-        return min(count - 1, Int(clamped * Double(count)))
-    }
-
     // MARK: - Helpers
 
     private func validatedHR(_ value: Double?, policy: RouteMetricColorPolicy) -> Double? {

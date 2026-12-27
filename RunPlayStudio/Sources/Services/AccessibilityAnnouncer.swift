@@ -234,10 +234,4 @@ final class AccessibilityAnnouncementPolicy {
         }
         announcer.announce(event.message, priority: event.priority)
     }
-
-    /// Replay timer ticks must never announce.
-    static func shouldAnnounceReplayTick() -> Bool { false }
-
-    /// Continuous progress percentage updates must never announce.
-    static func shouldAnnounceProgressPercent() -> Bool { false }
 }

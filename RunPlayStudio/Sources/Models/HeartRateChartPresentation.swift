@@ -77,17 +77,6 @@ enum HeartRateChartPlan: Equatable {
     /// than the one before it, which a normalized route never has, starts the
     /// pass over.
     static func heldValues(at routePoints: [RoutePoint], in series: [HeartRateSample]) -> [Double?] {
-        var comparisons = 0
-        return heldValues(at: routePoints, in: series, comparisons: &comparisons)
-    }
-
-    /// `heldValues`, also counting the series times it compared, so a test can
-    /// show the pass is linear.
-    static func heldValues(
-        at routePoints: [RoutePoint],
-        in series: [HeartRateSample],
-        comparisons: inout Int
-    ) -> [Double?] {
         var next = 0
         var previousTarget = -Double.infinity
         return routePoints.map { point in
@@ -95,9 +84,7 @@ enum HeartRateChartPlan: Equatable {
             guard target.isFinite else { return nil }
             if target < previousTarget { next = 0 }
             previousTarget = target
-            while next < series.count {
-                comparisons += 1
-                guard series[next].elapsedSeconds <= target else { break }
+            while next < series.count, series[next].elapsedSeconds <= target {
                 next += 1
             }
             return next > 0 ? validReading(series[next - 1].heartRateBPM) : nil

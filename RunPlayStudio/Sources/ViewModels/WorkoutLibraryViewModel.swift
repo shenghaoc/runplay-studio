@@ -690,17 +690,6 @@ final class WorkoutLibraryViewModel {
         return groups.contains(where: { $0.id == groupID }) ? filter : .anyRoute
     }
 
-    /// A snapshot or saved collection made before a route group was removed
-    /// still names it. Reset it as the live route filter is reset.
-    static func droppingRemovedGroup(
-        from filter: WorkoutLibraryRouteFilter,
-        known groups: [WorkoutRouteGroup]
-    ) -> WorkoutLibraryRouteFilter {
-        guard case .group(let groupID) = filter,
-              !groups.contains(where: { $0.id == groupID }) else { return filter }
-        return .anyRoute
-    }
-
     private func makeManualSnapshot(from query: WorkoutLibrarySavedQuery) -> ManualQuerySnapshot {
         let customBounds = rememberedCustomDates(for: query.filter.date)
         return ManualQuerySnapshot(
