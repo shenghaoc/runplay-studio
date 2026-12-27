@@ -122,7 +122,8 @@ final class FITMessageCollector: MesgListener, MesgDefinitionListener {
                 developerDataIndex: definition.developerDataIndex,
                 fieldNumber: definition.fieldDefinitionNumber,
                 rawValue: rawValue,
-                boundScaling: bound.map { FITDeveloperFieldScaling(scale: $0.getScale(), offset: $0.getOffset()) }
+                boundScaling: bound.map { FITDeveloperFieldScaling(scale: $0.getScale(), offset: $0.getOffset()) },
+                boundUnit: bound.flatMap(Self.unit)
             ))
         }
         return values
@@ -180,6 +181,14 @@ final class FITMessageCollector: MesgListener, MesgDefinitionListener {
         deviceInfo.sourceType = mesg.fitRaw(DeviceInfoMesg.sourceTypeFieldNum)
         deviceInfo.productName = mesg.fitRaw(DeviceInfoMesg.productNameFieldNum)
         return deviceInfo
+    }
+
+    /// The unit alone, because it is read for every developer value.
+    private static func unit(_ mesg: Mesg) -> String? {
+        var message = FITFieldDescriptionMessage()
+        message.units = mesg.fitRaw(FieldDescriptionMesg.unitsFieldNum)
+        message.baseUnitID = mesg.fitRaw(FieldDescriptionMesg.fitBaseUnitIdFieldNum)
+        return message.resolvedUnit
     }
 
     private static func fieldDescription(_ mesg: Mesg) -> FITFieldDescriptionMessage {

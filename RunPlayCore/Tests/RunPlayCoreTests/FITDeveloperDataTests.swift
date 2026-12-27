@@ -349,6 +349,129 @@ import Testing
         #expect(try abs(#require(power[3]) - (-5.1)) <= 1e-9)
     }
 
+    /// 80 mm, and then 8 cm after the field was described again: each value is
+    /// converted from the unit it was written in.
+    @Test func testRedescribedFieldConvertsEachValueFromItsOwnUnit() throws {
+        func record(_ offset: UInt32, _ value: UInt16) -> RecordSpec {
+            RecordSpec(offsetSeconds: offset, coordinateStep: 0, developerFields: [
+                DeveloperValueSpec(developerDataIndex: 0, fieldNumber: 0, baseType: .uint16, value: .uint16(value))
+            ])
+        }
+        func description(_ units: String) -> FieldDescriptionSpec {
+            FieldDescriptionSpec(
+                developerDataIndex: 0, fieldDefinitionNumber: 0, baseType: .uint16,
+                fieldName: "Vertical Oscillation", units: units
+            )
+        }
+        let decoded = try FITParser.parse(data: FITMultiSessionFixtureBuilder.build(
+            records: [record(0, 80)],
+            sessions: [SessionSpec(startOffsetSeconds: 0, endOffsetSeconds: 1)],
+            fieldDescriptions: [description("mm")],
+            redescribed: (fieldDescriptions: [description("cm")], records: [record(1, 8)])
+        ))
+        let resolution = FITDeveloperFieldResolver.resolve(
+            records: decoded.records, descriptions: decoded.fieldDescriptions
+        )
+        #expect(resolution.pointValues.map(\.verticalOscillationMillimeters) == [80, 80])
+    }
+
+    /// One record with one developer value, and the watch's own values of
+    /// 80 mm, 250 ms and 1.2 m beside it.
+    private func importDeveloperValue(_ value: Float, field: String, units: String?) throws -> RunWorkout {
+        try importDeveloperValue(.float32(value), baseType: .float32, field: field, units: units)
+    }
+
+    private func importDeveloperValue(
+        _ value: FITMultiSessionFixtureBuilder.DeveloperRawValue, baseType: FITBaseType, field: String, units: String?
+    ) throws -> RunWorkout {
+        try importFixture(FITMultiSessionFixtureBuilder.build(
+            records: [
+                RecordSpec(
+                    offsetSeconds: 0,
+                    coordinateStep: 0,
+                    developerFields: [
+                        DeveloperValueSpec(
+                            developerDataIndex: 0, fieldNumber: 0, baseType: baseType, value: value
+                        )
+                    ],
+                    nativeDynamics: NativeDynamicsSpec(
+                        verticalOscillation: 800, stanceTime: 2_500, stepLength: 12_000
+                    )
+                )
+            ],
+            sessions: [SessionSpec(startOffsetSeconds: 0, endOffsetSeconds: 0)],
+            fieldDescriptions: [
+                FieldDescriptionSpec(
+                    developerDataIndex: 0, fieldDefinitionNumber: 0, baseType: baseType,
+                    fieldName: field, units: units
+                )
+            ],
+            includeNativeDynamicsFields: true
+        ))
+    }
+
+    @Test(arguments: [
+        ("Vertical Oscillation", Float(8.1), "Centimeters", 81.0),
+        ("Vertical Oscillation", 8.1, " cm ", 81),
+        ("Vertical Oscillation", 81, "MM", 81),
+        ("Vertical Oscillation", 81, "millimetre", 81),
+        ("Vertical Oscillation", 0.081, "m", 81),
+        ("Vertical Oscillation", 81, nil, 81),
+        ("Ground Time", 0.24, "s", 240),
+        ("Ground Time", 0.24, "Seconds", 240),
+        ("Ground Time", 240, "Milliseconds", 240),
+        ("Ground Time", 240, "ms", 240),
+        ("Ground Time", 240, nil, 240),
+        ("Step Length", 1_100, "mm", 1.1),
+        ("Step Length", 110, "centimetres", 1.1),
+        ("Step Length", 1.1, "Metres", 1.1),
+        ("Step Length", 1.1, "meter", 1.1),
+        ("Step Length", 1.1, nil, 1.1)
+    ] as [(String, Float, String?, Double)])
+    func testDeveloperValueIsConvertedFromItsUnit(
+        field: String, value: Float, units: String?, expected: Double
+    ) throws {
+        let workout = try importDeveloperValue(value, field: field, units: units)
+        let point = try #require(workout.routePoints.first)
+        let stored = switch field {
+        case "Vertical Oscillation": point.verticalOscillationMillimeters
+        case "Ground Time": point.groundContactTimeMilliseconds
+        default: point.stepLengthMeters
+        }
+        #expect(try abs(#require(stored) - expected) <= expected * 1e-6)
+
+        // The report keeps the file's own number and unit.
+        let reported = try #require(workout.developerFieldSummary?.fields.first)
+        #expect(reported.unit == units)
+        #expect(reported.status == .mapped)
+        #expect(try abs(#require(reported.mean) - Double(value)) <= 1e-9)
+    }
+
+    @Test(arguments: ["Vertical Oscillation", "Ground Time", "Step Length"])
+    func testDeveloperValueInAnUnknownUnitLeavesTheNativeValue(field: String) throws {
+        let workout = try importDeveloperValue(3, field: field, units: "furlongs")
+        let point = try #require(workout.routePoints.first)
+        #expect(point.verticalOscillationMillimeters == 80)
+        #expect(point.groundContactTimeMilliseconds == 250)
+        #expect(point.stepLengthMeters == 1.2)
+        let reported = try #require(workout.developerFieldSummary?.fields.first)
+        #expect(reported.unit == "furlongs")
+        #expect(reported.mean == 3)
+        // The report does not claim that the field was used.
+        #expect(reported.mappedMetric == nil)
+        #expect(reported.status == .retained)
+    }
+
+    /// 1e306 m is a number, but more millimeters than a Double can hold.
+    @Test func testDeveloperValueThatOverflowsLeavesTheNativeValue() throws {
+        let workout = try importDeveloperValue(
+            .float64(1e306), baseType: .float64, field: "Vertical Oscillation", units: "m"
+        )
+        #expect(workout.routePoints.first?.verticalOscillationMillimeters == 80)
+        #expect(workout.developerFieldSummary?.fields.first?.status == .retained)
+        #expect(throws: Never.self) { try JSONEncoder().encode(workout) }
+    }
+
     @Test func testSignedAndFloatBaseTypesDecode() throws {
         let data = FITMultiSessionFixtureBuilder.build(
             records: [

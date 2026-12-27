@@ -108,6 +108,9 @@ public struct FITRecordDeveloperFieldValue: Sendable, Equatable {
     /// Nil when the value was not captured from the SDK; the resolver then
     /// uses the field's description from the file-wide table.
     public let boundScaling: FITDeveloperFieldScaling?
+    /// The unit of that same description. Without `boundScaling` it means
+    /// nothing, and the file-wide table gives the unit too.
+    public let boundUnit: String?
 }
 
 // MARK: - Recognition Registry
@@ -259,14 +262,16 @@ enum FITDeveloperFieldResolver {
                 var accumulator = statAccumulators[statKey]
                     ?? FieldStatAccumulator(description: description)
                 accumulator.add(physical)
-                statAccumulators[statKey] = accumulator
+                defer { statAccumulators[statKey] = accumulator }
 
-                guard let metric = FITDeveloperMetric.match(
-                    fieldName: description.fieldName ?? ""
-                ) else {
+                let unit = raw.boundScaling == nil ? description.resolvedUnit : raw.boundUnit
+                guard let metric = accumulator.metric,
+                      let value = pointValue(of: metric, physical, unit: unit), value.isFinite
+                else {
                     continue
                 }
-                store(metric, physical, developerDataIndex: raw.developerDataIndex, in: &values)
+                accumulator.hasUsableValue = true
+                store(metric, value, developerDataIndex: raw.developerDataIndex, in: &values)
             }
 
             pointValues.append(values)
@@ -309,6 +314,50 @@ enum FITDeveloperFieldResolver {
             descriptionTable[key] = description
         }
         return descriptionTable
+    }
+
+    /// The value in the unit that `RoutePoint` stores: Stryd, for example,
+    /// writes vertical oscillation in centimeters. A field without a unit is
+    /// taken to be in the stored unit. Returns nil for a unit that is not
+    /// recognized, so that the watch's own value is used.
+    private static func pointValue(
+        of metric: FITDeveloperMetric, _ physical: Double, unit: String?
+    ) -> Double? {
+        let name = FITDeveloperMetric.normalize(unit ?? "")
+        guard !name.isEmpty else { return physical }
+        switch metric {
+        case .verticalOscillation:
+            return lengthUnit(named: name).map {
+                Measurement(value: physical, unit: $0).converted(to: .millimeters).value
+            }
+        case .stepLength:
+            return lengthUnit(named: name).map {
+                Measurement(value: physical, unit: $0).converted(to: .meters).value
+            }
+        case .groundContactTime:
+            return durationUnit(named: name).map {
+                Measurement(value: physical, unit: $0).converted(to: .milliseconds).value
+            }
+        case .power, .formPower, .legSpringStiffness, .verticalRatio, .stanceTimeBalance:
+            return physical
+        }
+    }
+
+    private static func lengthUnit(named name: String) -> UnitLength? {
+        switch name {
+        case "mm", "millimeter", "millimeters", "millimetre", "millimetres": .millimeters
+        case "cm", "centimeter", "centimeters", "centimetre", "centimetres": .centimeters
+        case "m", "meter", "meters", "metre", "metres": .meters
+        default: nil
+        }
+    }
+
+    private static func durationUnit(named name: String) -> UnitDuration? {
+        switch name {
+        case "ms", "millisecond", "milliseconds": .milliseconds
+        case "s", "second", "seconds": .seconds
+        default: nil
+        }
     }
 
     /// Stores a recognized metric's value on the point when the point has no
@@ -412,6 +461,9 @@ enum FITDeveloperFieldResolver {
         let scale: Double
         let offset: Double
         let metric: FITDeveloperMetric?
+        /// Whether any value could be converted to the metric's unit. Without
+        /// one the field is reported like a field that is not recognized.
+        var hasUsableValue = false
 
         private var sampleCount = 0
         private var minimum: Double?
@@ -455,7 +507,7 @@ enum FITDeveloperFieldResolver {
                 baseTypeName: baseTypeName,
                 scale: scale,
                 offset: offset,
-                metric: metric,
+                metric: hasUsableValue ? metric : nil,
                 sampleCount: sampleCount,
                 minimum: minimum,
                 maximum: maximum,
@@ -511,6 +563,8 @@ public struct FITDeveloperFieldReport: Sendable, Equatable {
         public let baseTypeName: String
         public let scale: Double
         public let offset: Double
+        /// Nil for a name that is not recognized, and for a field none of
+        /// whose values could be converted.
         public let metric: FITDeveloperMetric?
         public let sampleCount: Int
         public let minimum: Double?

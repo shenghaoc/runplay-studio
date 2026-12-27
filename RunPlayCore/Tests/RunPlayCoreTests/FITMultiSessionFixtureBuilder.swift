@@ -19,6 +19,7 @@ enum FITMultiSessionFixtureBuilder {
         case sint16(Int16)
         case uint32(UInt32)
         case float32(Float32)
+        case float64(Float64)
 
         var baseType: FITBaseType {
             switch self {
@@ -27,6 +28,7 @@ enum FITMultiSessionFixtureBuilder {
             case .sint16: .sint16
             case .uint32: .uint32
             case .float32: .float32
+            case .float64: .float64
             }
         }
 
@@ -37,6 +39,7 @@ enum FITMultiSessionFixtureBuilder {
             case .sint16(let value): value
             case .uint32(let value): value
             case .float32(let value): value
+            case .float64(let value): value
             }
         }
     }
@@ -705,6 +708,7 @@ enum FITMultiSessionFixtureBuilder {
         case .sint16: Int16.max
         case .uint32: UInt32.max
         case .float32: Float32.nan
+        case .float64: Float64.nan
         default: UInt8.max
         }
     }
