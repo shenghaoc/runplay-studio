@@ -123,25 +123,13 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
         case .cancelled:
             return .unavailable(reason: .cancelled)
         case .insufficientRouteData:
-            return .unavailable(
-                reason: .insufficientRouteData,
-                diagnostics: baseDiagnostics(policy: policy)
-            )
+            return .unavailable(reason: .insufficientRouteData)
         case .unsupportedGeographicExtent:
-            return .unavailable(
-                reason: .unsupportedGeographicExtent,
-                diagnostics: baseDiagnostics(policy: policy)
-            )
+            return .unavailable(reason: .unsupportedGeographicExtent)
         case .resourceLimit:
-            return .unavailable(
-                reason: .resourceLimit,
-                diagnostics: baseDiagnostics(policy: policy)
-            )
+            return .unavailable(reason: .resourceLimit)
         case .none:
-            return .unavailable(
-                reason: .algorithmFailure,
-                diagnostics: baseDiagnostics(policy: policy)
-            )
+            return .unavailable(reason: .algorithmFailure)
         }
     }
 
@@ -327,8 +315,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
                 return (diagnostics, availability)
             }
             if direction == .ambiguous {
-                diagnostics = self.withWarning(
-                    diagnostics,
+                diagnostics.warnings.append(
                     coreLocalized("Route geometry is somewhat ambiguous; treat local deltas cautiously.")
                 )
             }
@@ -478,9 +465,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
                     alignedProgressMeters: alignedProgress,
                     primaryDistanceMeters: pSample.distanceFromStartMeters,
                     comparisonDistanceMeters: cSample.distanceFromStartMeters,
-                    spatialSeparationMeters: separation,
-                    primarySegmentIndex: pSample.routeSegmentIndex,
-                    comparisonSegmentIndex: cSample.routeSegmentIndex
+                    spatialSeparationMeters: separation
                 )
             }
         } else {
@@ -495,9 +480,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
                     alignedProgressMeters: alignedProgress,
                     primaryDistanceMeters: pSample.distanceFromStartMeters,
                     comparisonDistanceMeters: cSample.distanceFromStartMeters,
-                    spatialSeparationMeters: separation,
-                    primarySegmentIndex: pSample.routeSegmentIndex,
-                    comparisonSegmentIndex: cSample.routeSegmentIndex
+                    spatialSeparationMeters: separation
                 )
             )
         }
@@ -520,9 +503,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
                         alignedProgressMeters: cursor + local,
                         primaryDistanceMeters: anchor.primaryDistanceMeters,
                         comparisonDistanceMeters: anchor.comparisonDistanceMeters,
-                        spatialSeparationMeters: anchor.spatialSeparationMeters,
-                        primarySegmentIndex: anchor.primarySegmentIndex,
-                        comparisonSegmentIndex: anchor.comparisonSegmentIndex
+                        spatialSeparationMeters: anchor.spatialSeparationMeters
                     )
                 )
             }
@@ -551,9 +532,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
                     alignedProgressMeters: a,
                     primaryDistanceMeters: p,
                     comparisonDistanceMeters: c,
-                    spatialSeparationMeters: anchor.spatialSeparationMeters,
-                    primarySegmentIndex: anchor.primarySegmentIndex,
-                    comparisonSegmentIndex: anchor.comparisonSegmentIndex
+                    spatialSeparationMeters: anchor.spatialSeparationMeters
                 )
             )
             lastP = p
@@ -646,10 +625,6 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
 
     // MARK: - Diagnostics helpers
 
-    private func baseDiagnostics(policy: RouteAlignmentPolicy) -> RouteAlignmentDiagnostics {
-        RouteAlignmentDiagnostics()
-    }
-
     private func diagnostics(
         samples: RouteAlignmentSamplePair,
         direction: RouteAlignmentDirection,
@@ -737,14 +712,11 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
             primarySampleCount: samples.primary.count,
             comparisonSampleCount: samples.comparison.count,
             effectiveSampleIntervalMeters: samples.effectiveSampleIntervalMeters,
-            matchedBlockCount: blocks.count,
             alignedDistanceMeters: aligned,
             primaryCoverageFraction: primaryCoverage,
             comparisonCoverageFraction: comparisonCoverage,
-            meanSpatialSeparationMeters: mean,
             medianSpatialSeparationMeters: median,
             p90SpatialSeparationMeters: p90,
-            maximumSpatialSeparationMeters: maxSep,
             diagonalStepCount: diagonal,
             primaryOnlyWarpStepCount: primaryWarp,
             comparisonOnlyWarpStepCount: comparisonWarp,
@@ -757,47 +729,13 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
             warnings: []
         )
     }
-
-    private func withWarning(
-        _ diagnostics: RouteAlignmentDiagnostics,
-        _ warning: String
-    ) -> RouteAlignmentDiagnostics {
-        var warnings = diagnostics.warnings
-        warnings.append(warning)
-        return RouteAlignmentDiagnostics(
-            primaryRouteDistanceMeters: diagnostics.primaryRouteDistanceMeters,
-            comparisonRouteDistanceMeters: diagnostics.comparisonRouteDistanceMeters,
-            primarySampleCount: diagnostics.primarySampleCount,
-            comparisonSampleCount: diagnostics.comparisonSampleCount,
-            effectiveSampleIntervalMeters: diagnostics.effectiveSampleIntervalMeters,
-            matchedBlockCount: diagnostics.matchedBlockCount,
-            alignedDistanceMeters: diagnostics.alignedDistanceMeters,
-            primaryCoverageFraction: diagnostics.primaryCoverageFraction,
-            comparisonCoverageFraction: diagnostics.comparisonCoverageFraction,
-            meanSpatialSeparationMeters: diagnostics.meanSpatialSeparationMeters,
-            medianSpatialSeparationMeters: diagnostics.medianSpatialSeparationMeters,
-            p90SpatialSeparationMeters: diagnostics.p90SpatialSeparationMeters,
-            maximumSpatialSeparationMeters: diagnostics.maximumSpatialSeparationMeters,
-            diagonalStepCount: diagnostics.diagonalStepCount,
-            primaryOnlyWarpStepCount: diagnostics.primaryOnlyWarpStepCount,
-            comparisonOnlyWarpStepCount: diagnostics.comparisonOnlyWarpStepCount,
-            maximumConsecutiveWarpRun: diagnostics.maximumConsecutiveWarpRun,
-            primaryUnmatchedPrefixMeters: diagnostics.primaryUnmatchedPrefixMeters,
-            primaryUnmatchedSuffixMeters: diagnostics.primaryUnmatchedSuffixMeters,
-            comparisonUnmatchedPrefixMeters: diagnostics.comparisonUnmatchedPrefixMeters,
-            comparisonUnmatchedSuffixMeters: diagnostics.comparisonUnmatchedSuffixMeters,
-            detectedDirection: diagnostics.detectedDirection,
-            warnings: warnings
-        )
-    }
 }
 
 // MARK: - Kernel entry point
 
 extension RouteAlignmentDtw {
-    /// Solves one alignment attempt from Core's samples and policy, in one
-    /// kernel call; none is made per row, cell or sample. Cancellation is
-    /// checked while the samples are converted and before and after the solve,
+    /// Solves one alignment attempt in one kernel call; none is made per row,
+    /// cell or sample. Cancellation is checked before and after the solve,
     /// never inside it, and takes precedence over every kernel outcome.
     ///
     /// - Throws: `CancellationError`, or the kernel's `RouteAlignmentDtwError`.
@@ -810,32 +748,16 @@ extension RouteAlignmentDtw {
         policy: RouteAlignmentPolicy,
         isCancelled: @Sendable () -> Bool
     ) throws -> RouteAlignmentDtwPath {
-        let stride = max(1, policy.cancellationStride)
-        let primarySamples = try costSamples(primary, stride: stride, isCancelled: isCancelled)
-        let comparisonSamples = try costSamples(comparison, stride: stride, isCancelled: isCancelled)
         if isCancelled() { throw CancellationError() }
-
-        var kernelPolicy = RouteAlignmentDtwPolicy()
-        kernelPolicy.bandWidthFraction = policy.bandWidthFraction
-        kernelPolicy.maximumUnmatchedPrefixSuffixMeters = policy.maximumUnmatchedPrefixSuffixMeters
-        kernelPolicy.maximumUnmatchedPrefixSuffixFraction = policy.maximumUnmatchedPrefixSuffixFraction
-        kernelPolicy.nonDiagonalStepPenalty = policy.nonDiagonalStepPenalty
-        kernelPolicy.maximumConsecutiveWarpSteps = UInt64(max(0, policy.maximumConsecutiveWarpSteps))
-        kernelPolicy.spatialDistanceCostScaleMeters = policy.spatialDistanceCostScaleMeters
-        kernelPolicy.maximumSpatialCost = policy.maximumSpatialCost
-        kernelPolicy.headingPenaltyWeight = policy.headingPenaltyWeight
-        kernelPolicy.progressPenaltyWeight = policy.progressPenaltyWeight
-        kernelPolicy.maximumBandCells = UInt64(max(0, policy.maximumBandCells))
-
         let solved: RouteAlignmentDtwPath
         do {
             solved = try solve(
-                primary: primarySamples.span,
-                comparison: comparisonSamples.span,
+                primary: primary.span,
+                comparison: comparison.span,
                 primaryRouteDistanceMeters: primaryRouteDistanceMeters,
                 comparisonRouteDistanceMeters: comparisonRouteDistanceMeters,
                 effectiveSampleIntervalMeters: effectiveSampleIntervalMeters,
-                policy: kernelPolicy
+                policy: policy
             )
         } catch {
             if isCancelled() { throw CancellationError() }
@@ -843,20 +765,5 @@ extension RouteAlignmentDtw {
         }
         if isCancelled() { throw CancellationError() }
         return solved
-    }
-
-    private static func costSamples(
-        _ samples: [RouteAlignmentSample], stride: Int, isCancelled: @Sendable () -> Bool
-    ) throws -> [RouteAlignmentDtwSample] {
-        var result: [RouteAlignmentDtwSample] = []
-        result.reserveCapacity(samples.count)
-        for (index, sample) in samples.enumerated() {
-            if index.isMultiple(of: stride), isCancelled() { throw CancellationError() }
-            result.append(RouteAlignmentDtwSample(
-                xMeters: sample.xMeters, zMeters: sample.zMeters, normalizedProgress: sample.normalizedProgress,
-                headingRadians: sample.headingRadians
-            ))
-        }
-        return result
     }
 }

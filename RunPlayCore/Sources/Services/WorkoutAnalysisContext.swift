@@ -64,25 +64,6 @@ public struct WorkoutAnalysisContext: Sendable {
         self.timeline = timeline
         self.smoothedSpeed = SmoothedSpeedSeries(timeline: timeline)
     }
-
-    public init(timeline: WorkoutTimeline, elevationProfile: ElevationProfile) {
-        self.timeline = timeline
-        self.smoothedSpeed = SmoothedSpeedSeries(timeline: timeline)
-        self.elevationProfile = elevationProfile
-        self.movementProfile = nil
-    }
-
-    /// Assemble a context from already-built components without re-deriving them.
-    init(
-        prebuiltTimeline timeline: WorkoutTimeline,
-        elevationProfile: ElevationProfile,
-        movementProfile: MovementProfile?
-    ) {
-        self.timeline = timeline
-        self.smoothedSpeed = SmoothedSpeedSeries(timeline: timeline)
-        self.elevationProfile = elevationProfile
-        self.movementProfile = movementProfile
-    }
 }
 
 /// Fixed defensive work bounds for distance-stepped derived consumers. These

@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct RoutePointSanitizerTests {
 
-    @Test func testNormalizeSortsFiltersAndKeepsMonotonicSeries() {
+    @Test func testNormalizeSortsFiltersAndKeepsMonotonicSeries() throws {
         let start = Date(timeIntervalSince1970: 1_000)
         let points = [
             point(start.addingTimeInterval(20), lat: 1.002, lon: 103.002, distance: 50, elapsed: 20),
@@ -12,10 +12,7 @@ import Testing
             point(start.addingTimeInterval(15), lat: 100, lon: 103.001, distance: 75, elapsed: 15)
         ]
 
-        let normalized = RoutePointSanitizer.normalize(
-            points,
-            distancePolicy: .useSuppliedDistancesWhenValid
-        )
+        let normalized = try RouteQualityProcessor().process(points, distancePolicy: .useSuppliedDistancesWhenValid).routePoints
 
         #expect(normalized.count == 2)
         #expect(abs(normalized[0].elapsedSeconds - 0) <= 0.001)
@@ -23,23 +20,20 @@ import Testing
         #expect(normalized[1].distanceFromStartMeters > normalized[0].distanceFromStartMeters)
     }
 
-    @Test func testSuppliedDistancesAreRebasedWhenCompleteAndMonotonic() {
+    @Test func testSuppliedDistancesAreRebasedWhenCompleteAndMonotonic() throws {
         let start = Date(timeIntervalSince1970: 1_000)
         let points = [
             point(start, lat: 1.0, lon: 103.0, distance: 50, elapsed: 0),
             point(start.addingTimeInterval(10), lat: 1.001, lon: 103.001, distance: 150, elapsed: 10)
         ]
 
-        let normalized = RoutePointSanitizer.normalize(
-            points,
-            distancePolicy: .useSuppliedDistancesWhenValid
-        )
+        let normalized = try RouteQualityProcessor().process(points, distancePolicy: .useSuppliedDistancesWhenValid).routePoints
 
         #expect(abs(normalized[0].distanceFromStartMeters - 0) <= 0.001)
         #expect(abs(normalized[1].distanceFromStartMeters - 100) <= 0.001)
     }
 
-    @Test func testPerSegmentDistancePolicyKeepsValidSegmentsWhenAnotherIsMissingData() {
+    @Test func testPerSegmentDistancePolicyKeepsValidSegmentsWhenAnotherIsMissingData() throws {
         let start = Date(timeIntervalSince1970: 1_000)
         let points = [
             point(start, lat: 1.0, lon: 103.0, distance: 500, elapsed: 0, segment: 0),
@@ -48,10 +42,7 @@ import Testing
             point(start.addingTimeInterval(30), lat: 1.0101, lon: 103.0101, distance: .nan, elapsed: 30, segment: 1)
         ]
 
-        let normalized = RoutePointSanitizer.normalize(
-            points,
-            distancePolicy: .useSuppliedDistancesPerSegment
-        )
+        let normalized = try RouteQualityProcessor().process(points, distancePolicy: .useSuppliedDistancesPerSegment).routePoints
 
         #expect(abs(normalized[0].distanceFromStartMeters - 0) <= 0.001)
         #expect(abs(normalized[1].distanceFromStartMeters - 1_000) <= 0.001)
@@ -93,7 +84,7 @@ import Testing
         #expect(smoothed[2] != nil)
     }
 
-    @Test func testNormalizeDropsInvalidRouteMetricsButPreservesSourceHeartRateAndCadence() {
+    @Test func testNormalizeDropsInvalidRouteMetricsButPreservesSourceHeartRateAndCadence() throws {
         let start = Date(timeIntervalSince1970: 1_000)
         let points = [
             RoutePoint(
@@ -111,7 +102,7 @@ import Testing
             )
         ]
 
-        let normalized = RoutePointSanitizer.normalize(points)
+        let normalized = try RouteQualityProcessor().process(points).routePoints
 
         #expect(normalized.count == 1)
         #expect(normalized[0].altitudeMeters == -5)
@@ -122,7 +113,7 @@ import Testing
         #expect(normalized[0].horizontalAccuracy == nil)
     }
 
-    @Test func testNormalizeAllowsZeroOptionalMetrics() {
+    @Test func testNormalizeAllowsZeroOptionalMetrics() throws {
         let start = Date(timeIntervalSince1970: 1_000)
         let points = [
             RoutePoint(
@@ -137,7 +128,7 @@ import Testing
             )
         ]
 
-        let normalized = RoutePointSanitizer.normalize(points)
+        let normalized = try RouteQualityProcessor().process(points).routePoints
 
         #expect(normalized[0].speedMetersPerSecond == 0)
         #expect(normalized[0].cadence == 0)

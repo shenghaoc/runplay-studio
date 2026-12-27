@@ -5,7 +5,7 @@ import Darwin
 
 @Suite
 struct DemElevationSamplingTests {
-    private typealias Key = DemTileKey
+    private typealias Key = DEMTileKey
     private typealias Policy = DemSamplingPolicy
 
     private static let gridZoom: UInt32 = 2
@@ -31,19 +31,20 @@ struct DemElevationSamplingTests {
         return atan(sinh(mercator)) * 180.0 / Double.pi
     }
 
-    private static func atPixel(_ globalX: Double, _ globalY: Double, _ worldPixels: Double = gridWorldPixels) -> DemRouteSample {
-        DemRouteSample(latitudeDegrees: latitudeAt(globalY, worldPixels), longitudeDegrees: longitudeAt(globalX, worldPixels))
+    private static func atPixel(_ globalX: Double, _ globalY: Double, _ worldPixels: Double = gridWorldPixels) -> RoutePoint {
+        route(latitudeAt(globalY, worldPixels), longitudeAt(globalX, worldPixels))
     }
 
-    private static func route(_ latitude: Double, _ longitude: Double) -> DemRouteSample {
-        DemRouteSample(latitudeDegrees: latitude, longitudeDegrees: longitude)
+    /// The kernel reads only the coordinates of a route point.
+    private static func route(_ latitude: Double, _ longitude: Double) -> RoutePoint {
+        RoutePoint(timestamp: Date(timeIntervalSinceReferenceDate: 0), latitude: latitude, longitude: longitude)
     }
 
-    private static func plan(_ samples: [DemRouteSample], _ policy: Policy = makePolicy()) throws(DemTilePlanError) -> DemTilePlanResult {
+    private static func plan(_ samples: [RoutePoint], _ policy: Policy = makePolicy()) throws(DemTilePlanError) -> DemTilePlanResult {
         try DemTilePlanning.plan(samples: samples.span, policy: policy)
     }
 
-    private static func expectTiles(_ result: DemTilePlanResult, _ expected: [[UInt32]], _ message: Comment, sourceLocation: SourceLocation = #_sourceLocation) {
+    private static func expectTiles(_ result: DemTilePlanResult, _ expected: [[Int]], _ message: Comment, sourceLocation: SourceLocation = #_sourceLocation) {
         #expect(result.tiles.count == expected.count, message, sourceLocation: sourceLocation)
         for (index, key) in expected.enumerated() where index < result.tiles.count {
             #expect(result.tiles[index].x == key[0] && result.tiles[index].y == key[1], message, sourceLocation: sourceLocation)
@@ -63,7 +64,7 @@ struct DemElevationSamplingTests {
 
     @Test func test_plan_validation_failures_leave_output_untouched() throws {
         let sample = Self.atPixel(6.25, 6.25)
-        let oversized = [DemRouteSample](repeating: sample, count: RouteLimits.maxRouteInputSamples + 1)
+        let oversized = [RoutePoint](repeating: sample, count: RouteLimits.maxRouteInputSamples + 1)
         #expect(throws: DemTilePlanError.resourceLimit, "oversized route is rejected") { try Self.plan(oversized) }
 
         var invalidPolicies: [Policy] = []
@@ -189,7 +190,7 @@ struct DemElevationSamplingTests {
     private static func allTiles(_ zoom: UInt32) -> [Key] {
         var keys: [Key] = []
         let side = UInt32(1) << zoom
-        for y in 0..<side { for x in 0..<side { keys.append(Key(x: x, y: y)) } }
+        for y in 0..<side { for x in 0..<side { keys.append(Key(x: Int(x), y: Int(y))) } }
         return keys
     }
 
@@ -203,7 +204,7 @@ struct DemElevationSamplingTests {
         100.0 + 0.5 * (globalX - 0.5) - 0.25 * (globalY - 0.5)
     }
 
-    private static func sample(_ samples: [DemRouteSample], _ tiles: TileSet, _ policy: Policy = makePolicy()) throws(DemSamplingError) -> DemSamplingResult {
+    private static func sample(_ samples: [RoutePoint], _ tiles: TileSet, _ policy: Policy = makePolicy()) throws(DemSamplingError) -> DemSamplingResult {
         let result = try DemElevationSampling.sample(samples: samples.span, policy: policy, tiles: tiles.keys.span, tileHeights: tiles.heights.span)
         for output in result.samples {
             #expect((output.elevationMeters != nil) == (output.status == .sampled), "an elevation exactly when sampled")
@@ -240,7 +241,7 @@ struct DemElevationSamplingTests {
         // Boundary of the sample ceiling: the largest accepted route fills its whole output
         // buffer, and one sample more is rejected.
         let ceiling = RouteLimits.maxRouteInputSamples
-        var largest = [DemRouteSample](repeating: route[0], count: ceiling)
+        var largest = [RoutePoint](repeating: route[0], count: ceiling)
         let atCeiling = try Self.sample(largest, grid)
         #expect(atCeiling.samples.count == ceiling && atCeiling.sampledCount == UInt64(ceiling), "at the ceiling: every element is written")
         #expect(atCeiling.samples[ceiling - 1].status == .sampled, "at the ceiling: the last element")
@@ -369,8 +370,8 @@ struct DemElevationSamplingTests {
     /// Seeded routes that stress the footprint: random walks, scattered points,
     /// exact tile edges and corners, antimeridian crossings, the latitude limit,
     /// and invalid or polar coordinates.
-    private static func propertyRoute(_ random: GKMersenneTwisterRandomSource, _ zoom: UInt32, _ tileSize: UInt32) -> [DemRouteSample] {
-        var route: [DemRouteSample] = []
+    private static func propertyRoute(_ random: GKMersenneTwisterRandomSource, _ zoom: UInt32, _ tileSize: UInt32) -> [RoutePoint] {
+        var route: [RoutePoint] = []
         let world = Double((UInt64(1) << UInt64(zoom)) * UInt64(tileSize))
         let tiles = Double(UInt64(1) << UInt64(zoom))
         let limit = DemLimits.webMercatorMaximumLatitudeDegrees

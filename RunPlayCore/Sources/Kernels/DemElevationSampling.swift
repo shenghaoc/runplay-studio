@@ -22,29 +22,6 @@ enum DemLimits {
     static let webMercatorMaximumLatitudeDegrees = 85.0511287798066
 }
 
-/// One route coordinate in source order.
-struct DemRouteSample: Sendable {
-    var latitudeDegrees: Double
-    var longitudeDegrees: Double
-
-    init(latitudeDegrees: Double = 0, longitudeDegrees: Double = 0) {
-        self.latitudeDegrees = latitudeDegrees
-        self.longitudeDegrees = longitudeDegrees
-    }
-}
-
-/// One tile address at the policy zoom. Every tile list crossing the boundary is
-/// strictly ascending by `(y, x)`: north to south, then west to east.
-struct DemTileKey: Sendable, Equatable {
-    var x: UInt32
-    var y: UInt32
-
-    init(x: UInt32 = 0, y: UInt32 = 0) {
-        self.x = x
-        self.y = y
-    }
-}
-
 struct DemSamplingPolicy: Sendable {
     var zoom: UInt32
     var tileSize: UInt32
@@ -111,8 +88,8 @@ struct DemTilePlanResult: Sendable {
     var projectableSampleCount: UInt64 = 0
     var invalidCoordinateCount: UInt64 = 0
     var outsideProjectionCount: UInt64 = 0
-    /// Distinct tiles, strictly ascending by `(y, x)`.
-    var tiles: [DemTileKey] = []
+    /// Distinct tiles, strictly ascending by `(y, x)`, the order of `DEMTileKey`.
+    var tiles: [DEMTileKey] = []
 
     init() {}
 }
@@ -164,21 +141,16 @@ private struct DemFootprintTiles: Equatable {
 
     var count: Int { columnCount * rowCount }
 
-    func key(_ index: Int) -> DemTileKey {
+    func key(_ index: Int) -> DEMTileKey {
         let row = index / columnCount
         let column = index - row * columnCount
-        return DemTileKey(x: column == 0 ? column0 : column1, y: row == 0 ? row0 : row1)
+        return DEMTileKey(x: Int(column == 0 ? column0 : column1), y: Int(row == 0 ? row0 : row1))
     }
 }
 
 @inline(__always)
 private func demWrapColumn(_ column: Int64, _ world: Int64) -> Int64 {
     column < 0 ? column + world : (column >= world ? column - world : column)
-}
-
-@inline(__always)
-private func demKeyLess(_ lhs: DemTileKey, _ rhs: DemTileKey) -> Bool {
-    lhs.y != rhs.y ? lhs.y < rhs.y : lhs.x < rhs.x
 }
 
 /// Pixel-to-tile arithmetic for one pass. Pixels are non-negative, so for a
@@ -308,7 +280,7 @@ enum DemTilePlanning {
     /// Lists every tile whose pixels a bilinear sample of the route will read.
     /// Internal storage is bounded by `maximumTileCount`, never by route length.
     static func plan(
-        samples: Span<DemRouteSample>, policy: DemSamplingPolicy
+        samples: Span<RoutePoint>, policy: DemSamplingPolicy
     ) throws(DemTilePlanError) -> DemTilePlanResult {
         let sampleCount = samples.count
         if sampleCount == 0 {
@@ -324,7 +296,7 @@ enum DemTilePlanning {
         // Strictly ascending (y, x) set, bounded by the tile budget. Consecutive
         // points usually share their tiles, so the previous footprint is checked
         // before the binary search.
-        var tiles: [DemTileKey] = []
+        var tiles: [DEMTileKey] = []
         tiles.reserveCapacity(Int(min(policy.maximumTileCount, 256)))
         var previous = DemFootprintTiles()
 
@@ -333,7 +305,7 @@ enum DemTilePlanning {
 
         for index in 0..<sampleCount {
             let sample = samples[index]
-            let footprint = demPixelFootprint(sample.latitudeDegrees, sample.longitudeDegrees, grid)
+            let footprint = demPixelFootprint(sample.latitude, sample.longitude, grid)
             if footprint.classification == .invalidCoordinate {
                 result.invalidCoordinateCount += 1
                 continue
@@ -360,7 +332,7 @@ enum DemTilePlanning {
     @inline(__always)
     private static func insertNewTiles(
         of current: DemFootprintTiles, besides previous: DemFootprintTiles,
-        into tiles: inout [DemTileKey], policy: DemSamplingPolicy
+        into tiles: inout [DEMTileKey], policy: DemSamplingPolicy
     ) throws(DemTilePlanError) {
         for keyIndex in 0..<current.count {
             let key = current.key(keyIndex)
@@ -376,13 +348,13 @@ enum DemTilePlanning {
 
     /// The first position in the ascending `tiles` whose key is not less than `key`.
     @inline(__always)
-    private static func insertionPosition(of key: DemTileKey, in tiles: [DemTileKey]) -> Int {
+    private static func insertionPosition(of key: DEMTileKey, in tiles: [DEMTileKey]) -> Int {
         var position = 0
         var length = tiles.count
         while length > 0 {
             let half = length >> 1
             let middle = position + half
-            if demKeyLess(tiles[middle], key) {
+            if tiles[middle] < key {
                 position = middle + 1
                 length -= half + 1
             } else {
@@ -408,16 +380,16 @@ enum DemElevationSampling {
     /// `(y, x)`, every key inside the zoom's grid, and exactly `tileSize^2` heights
     /// per key. Checked in full before sampling writes anything.
     private static func isValidTileDirectory(
-        _ policy: DemSamplingPolicy, _ tiles: Span<DemTileKey>, heightCount: Int
+        _ policy: DemSamplingPolicy, _ tiles: Span<DEMTileKey>, heightCount: Int
     ) -> Bool {
         if UInt64(tiles.count) > policy.maximumTileCount { return false }
         // tileCount <= 65,536 and tileSize^2 <= 2^24, so the product fits.
         let heightsPerTile = UInt64(policy.tileSize) * UInt64(policy.tileSize)
         if UInt64(heightCount) != UInt64(tiles.count) * heightsPerTile { return false }
-        let tilesPerAxis = UInt64(1) << UInt64(policy.zoom)
+        let axis = 0..<(1 << Int(policy.zoom))
         for index in 0..<tiles.count {
-            if UInt64(tiles[index].x) >= tilesPerAxis || UInt64(tiles[index].y) >= tilesPerAxis { return false }
-            if index > 0 && !demKeyLess(tiles[index - 1], tiles[index]) { return false }
+            if !axis.contains(tiles[index].x) || !axis.contains(tiles[index].y) { return false }
+            if index > 0 && tiles[index - 1] >= tiles[index] { return false }
         }
         return true
     }
@@ -426,7 +398,7 @@ enum DemElevationSampling {
     /// corners and consecutive points usually share a tile.
     @inline(__always)
     private static func findTile(
-        _ key: DemTileKey, in tiles: Span<DemTileKey>, cachedPosition: inout Int, hasCached: inout Bool
+        _ key: DEMTileKey, in tiles: Span<DEMTileKey>, cachedPosition: inout Int, hasCached: inout Bool
     ) -> Int? {
         if hasCached && tiles[cachedPosition] == key { return cachedPosition }
         var low = 0
@@ -434,7 +406,7 @@ enum DemElevationSampling {
         while length > 0 {
             let half = length >> 1
             let middle = low + half
-            if demKeyLess(tiles[middle], key) {
+            if tiles[middle] < key {
                 low = middle + 1
                 length -= half + 1
             } else {
@@ -464,7 +436,7 @@ enum DemElevationSampling {
     /// resolved once: corners that share a tile share its directory position.
     @inline(__always)
     private static func cornerLayout(
-        _ footprint: DemPixelFootprint, _ grid: DemTileGrid, tiles: Span<DemTileKey>,
+        _ footprint: DemPixelFootprint, _ grid: DemTileGrid, tiles: Span<DEMTileKey>,
         cachedPosition: inout Int, hasCached: inout Bool
     ) -> CornerLayout {
         let columnTile0 = UInt32(truncatingIfNeeded: grid.tileIndex(footprint.column0))
@@ -477,14 +449,14 @@ enum DemElevationSampling {
         let rowLocal1 = Int(grid.localIndex(footprint.row1))
         let sameColumnTile = footprint.columnCount == 1 || columnTile1 == columnTile0
         let sameRowTile = footprint.rowCount == 1 || rowTile1 == rowTile0
-        let position00 = findTile(DemTileKey(x: columnTile0, y: rowTile0), in: tiles, cachedPosition: &cachedPosition, hasCached: &hasCached) ?? -1
+        let position00 = findTile(DEMTileKey(x: Int(columnTile0), y: Int(rowTile0)), in: tiles, cachedPosition: &cachedPosition, hasCached: &hasCached) ?? -1
         let position01 = sameColumnTile ? position00
-            : (findTile(DemTileKey(x: columnTile1, y: rowTile0), in: tiles, cachedPosition: &cachedPosition, hasCached: &hasCached) ?? -1)
+            : (findTile(DEMTileKey(x: Int(columnTile1), y: Int(rowTile0)), in: tiles, cachedPosition: &cachedPosition, hasCached: &hasCached) ?? -1)
         let position10 = sameRowTile ? position00
-            : (findTile(DemTileKey(x: columnTile0, y: rowTile1), in: tiles, cachedPosition: &cachedPosition, hasCached: &hasCached) ?? -1)
+            : (findTile(DEMTileKey(x: Int(columnTile0), y: Int(rowTile1)), in: tiles, cachedPosition: &cachedPosition, hasCached: &hasCached) ?? -1)
         let position11 = sameRowTile ? position01
             : (sameColumnTile ? position10
-                : (findTile(DemTileKey(x: columnTile1, y: rowTile1), in: tiles, cachedPosition: &cachedPosition, hasCached: &hasCached) ?? -1))
+                : (findTile(DEMTileKey(x: Int(columnTile1), y: Int(rowTile1)), in: tiles, cachedPosition: &cachedPosition, hasCached: &hasCached) ?? -1))
         return CornerLayout(
             columnLocal0: columnLocal0, columnLocal1: columnLocal1, rowLocal0: rowLocal0, rowLocal1: rowLocal1,
             sameColumnTile: sameColumnTile, sameRowTile: sameRowTile,
@@ -498,7 +470,7 @@ enum DemElevationSampling {
     @inline(__always)
     private static func sampleCorners(
         _ footprint: DemPixelFootprint, _ grid: DemTileGrid, _ policy: DemSamplingPolicy,
-        tiles: Span<DemTileKey>, tileHeights: Span<Float>, tileSize: Int, heightsPerTile: Int,
+        tiles: Span<DEMTileKey>, tileHeights: Span<Float>, tileSize: Int, heightsPerTile: Int,
         cachedPosition: inout Int, hasCached: inout Bool, into out: inout DemElevationOutputSample
     ) {
         // corner[row * 2 + column]; only non-zero-weight corners are resolved.
@@ -593,8 +565,8 @@ enum DemElevationSampling {
     /// A tile absent from the directory is not an error: each affected coordinate
     /// reports `.missingTile` and falls back on its own.
     static func sample(
-        samples: Span<DemRouteSample>, policy: DemSamplingPolicy,
-        tiles: Span<DemTileKey>, tileHeights: Span<Float>
+        samples: Span<RoutePoint>, policy: DemSamplingPolicy,
+        tiles: Span<DEMTileKey>, tileHeights: Span<Float>
     ) throws(DemSamplingError) -> DemSamplingResult {
         let sampleCount = samples.count
         guard sampleCount <= RouteLimits.maxRouteInputSamples else { throw .resourceLimit }
@@ -614,7 +586,7 @@ enum DemElevationSampling {
         var sampled: UInt64 = 0, invalid: UInt64 = 0, outside: UInt64 = 0, missing: UInt64 = 0, implausible: UInt64 = 0
         for index in 0..<sampleCount {
             var out = DemElevationOutputSample()
-            let footprint = demPixelFootprint(samples[index].latitudeDegrees, samples[index].longitudeDegrees, grid)
+            let footprint = demPixelFootprint(samples[index].latitude, samples[index].longitude, grid)
             if footprint.classification == .invalidCoordinate {
                 out.status = .invalidCoordinate
             } else if footprint.classification == .outsideProjection {

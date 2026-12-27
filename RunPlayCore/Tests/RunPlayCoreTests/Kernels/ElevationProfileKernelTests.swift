@@ -4,14 +4,21 @@ import Testing
 struct ElevationProfileKernelTests {
     private func defaultPolicy(
         low: Double = -500, high: Double = 9_000, spike: Double = 35, excursion: Double = 100,
-        excursionCount: UInt64 = 2, neighbor: Double = 12, span: Double = 150,
-        smoothing: Double = 15, reliable: UInt64 = 2, deadband: Double = 3
-    ) -> ElevationProfilePolicy {
-        .init(plausibleAltitudeMinimumMeters: low, plausibleAltitudeMaximumMeters: high,
-              spikeMinimumDeviationMeters: spike, shortExcursionMinimumDeviationMeters: excursion,
-              shortExcursionMaximumSampleCount: excursionCount, spikeMaximumNeighborDifferenceMeters: neighbor,
-              spikeMaximumHorizontalSpanMeters: span, smoothingRadiusMeters: smoothing,
-              minimumReliableSampleCount: reliable, gainLossDeadbandMeters: deadband)
+        excursionCount: Int = 2, neighbor: Double = 12, span: Double = 150,
+        smoothing: Double = 15, reliable: Int = 2, deadband: Double = 3
+    ) -> RouteQualityPolicy {
+        // Set after the initializer, which would clamp the invalid values.
+        var policy = RouteQualityPolicy.runningDefault
+        policy.plausibleAltitudeRangeMeters = low...high
+        policy.altitudeSpikeMinimumDeviationMeters = spike
+        policy.altitudeShortExcursionMinimumDeviationMeters = excursion
+        policy.altitudeShortExcursionMaximumSampleCount = excursionCount
+        policy.altitudeSpikeMaximumNeighborDifferenceMeters = neighbor
+        policy.altitudeSpikeMaximumHorizontalSpanMeters = span
+        policy.elevationSmoothingRadiusMeters = smoothing
+        policy.minimumReliableAltitudeSampleCount = reliable
+        policy.elevationGainLossDeadbandMeters = deadband
+        return policy
     }
 
     private func sample(_ distance: Double, _ altitude: Double, _ group: Int32 = 0, _ present: Bool = true)
@@ -19,7 +26,7 @@ struct ElevationProfileKernelTests {
         .init(distanceMeters: distance, altitudeMeters: present ? altitude : nil, continuityGroup: group)
     }
 
-    private func build(_ inputs: [ElevationProfileInput], _ policy: ElevationProfilePolicy? = nil)
+    private func build(_ inputs: [ElevationProfileInput], _ policy: RouteQualityPolicy? = nil)
         throws(ElevationProfileError) -> ElevationProfileResult {
         try ElevationProfileKernel.build(samples: inputs.span, policy: policy ?? defaultPolicy())
     }
@@ -29,7 +36,7 @@ struct ElevationProfileKernelTests {
     }
 
     @Test func test_empty_input_null_buffers() throws {
-        let result = try build([], defaultPolicy(low: .nan))
+        let result = try build([], defaultPolicy(low: -.infinity))
         #expect(result.samples.isEmpty)
         #expect(result.rejectedAltitudeCount == 0)
         #expect(result.runCount == 0)
@@ -72,7 +79,7 @@ struct ElevationProfileKernelTests {
 
     @Test func test_invalid_policy_fields() {
         let policies = [
-            defaultPolicy(low: .nan), defaultPolicy(low: 100, high: 50), defaultPolicy(spike: -1),
+            defaultPolicy(low: -.infinity), defaultPolicy(high: .infinity), defaultPolicy(spike: -1),
             defaultPolicy(spike: 35, excursion: 10), defaultPolicy(excursionCount: 0),
             defaultPolicy(reliable: 1), defaultPolicy(smoothing: -1),
             defaultPolicy(deadband: -0.1), defaultPolicy(neighbor: -1), defaultPolicy(span: -1),

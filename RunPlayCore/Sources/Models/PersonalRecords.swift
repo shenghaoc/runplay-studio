@@ -2,8 +2,8 @@ import Foundation
 
 /// One personal-record category tracked across the library.
 ///
-/// The seven pace categories are fixed-distance windows computed by the
-/// segment-detection kernel; `longestRun` and `biggestAscent` are whole-run
+/// The seven pace categories are fixed-distance windows that
+/// `SegmentDetector` finds; `longestRun` and `biggestAscent` are whole-run
 /// values derived from stored summaries. Categories are persisted with the
 /// workout snapshot only for the seven window cases (as
 /// `PersonalRecordWindow.category`); the whole-run cases exist so the
@@ -33,17 +33,17 @@ public enum PersonalRecordCategory: String, Codable, Hashable, CaseIterable, Sen
         }
     }
 
-    /// Nominal window length for the pace categories, matching the kernel
-    /// constants exactly. `nil` for the whole-run categories.
+    /// Nominal window length for the pace categories. `nil` for the
+    /// whole-run categories.
     public var nominalWindowDistanceMeters: Double? {
         switch self {
         case .fastest400m: return 400
         case .fastest1km: return 1_000
-        case .fastest1mile: return SegmentDetection.oneMileMeters
-        case .fastest5km: return SegmentDetection.fiveKilometersMeters
-        case .fastest10km: return SegmentDetection.tenKilometersMeters
-        case .fastestHalfMarathon: return SegmentDetection.halfMarathonMeters
-        case .fastestMarathon: return SegmentDetection.marathonMeters
+        case .fastest1mile: return 1_609.344
+        case .fastest5km: return 5_000
+        case .fastest10km: return 10_000
+        case .fastestHalfMarathon: return 21_097.5
+        case .fastestMarathon: return 42_195
         case .longestRun, .biggestAscent: return nil
         }
     }

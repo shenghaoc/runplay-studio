@@ -7,40 +7,9 @@ enum RouteAlignmentDtwError: Error, Equatable {
     case internalFailure
 }
 
-/// Projected route point consumed by the geometry-only cost function.
-struct RouteAlignmentDtwSample: Sendable {
-    var xMeters: Double
-    var zMeters: Double
-    var normalizedProgress: Double
-    /// `nil` when the point has no heading.
-    var headingRadians: Double?
-
-    init(
-        xMeters: Double = 0, zMeters: Double = 0, normalizedProgress: Double = 0,
-        headingRadians: Double? = nil
-    ) {
-        self.xMeters = xMeters
-        self.zMeters = zMeters
-        self.normalizedProgress = normalizedProgress
-        self.headingRadians = headingRadians
-    }
-}
-
-struct RouteAlignmentDtwPolicy: Sendable {
-    var bandWidthFraction: Double = 0
-    var maximumUnmatchedPrefixSuffixMeters: Double = 0
-    var maximumUnmatchedPrefixSuffixFraction: Double = 0
-    var nonDiagonalStepPenalty: Double = 0
-    var maximumConsecutiveWarpSteps: UInt64 = 0
-    var spatialDistanceCostScaleMeters: Double = 0
-    var maximumSpatialCost: Double = 0
-    var headingPenaltyWeight: Double = 0
-    var progressPenaltyWeight: Double = 0
-    var maximumBandCells: UInt64 = 0
-
-    init() {}
-
-    fileprivate var isFinite: Bool {
+extension RouteAlignmentPolicy {
+    /// Whether every `Double` that the solver reads is finite.
+    fileprivate var hasFiniteSolverValues: Bool {
         bandWidthFraction.isFinite
             && maximumUnmatchedPrefixSuffixMeters.isFinite
             && maximumUnmatchedPrefixSuffixFraction.isFinite
@@ -78,6 +47,8 @@ struct RouteAlignmentDtwPath: Sendable {
 }
 
 /// Banded dynamic time warping between two sampled routes, with open ends.
+/// `RouteAlignmentSample` keeps its coordinates and heading finite and its
+/// progress in 0...1, so the solver does not check them again.
 enum RouteAlignmentDtw {
     private static let unreachable = Double.greatestFiniteMagnitude / 4
     private static let unset = UInt8.max
@@ -112,17 +83,11 @@ enum RouteAlignmentDtw {
         return overflow ? (rhs > 0 ? .min : .max) : difference
     }
 
-    private static func unmatchedDistance(_ distance: Double, _ policy: RouteAlignmentDtwPolicy) -> Double {
-        let finite = distance.isFinite ? max(0, distance) : 0
-        let fractional = finite * policy.maximumUnmatchedPrefixSuffixFraction
-        return min(policy.maximumUnmatchedPrefixSuffixMeters, fractional)
-    }
-
     @inline(__always)
     private static func pointCost(
-        _ primary: RouteAlignmentDtwSample,
-        _ comparison: RouteAlignmentDtwSample,
-        _ policy: RouteAlignmentDtwPolicy,
+        _ primary: RouteAlignmentSample,
+        _ comparison: RouteAlignmentSample,
+        _ policy: RouteAlignmentPolicy,
         spatialScale: Double
     ) -> Double {
         let dx = primary.xMeters - comparison.xMeters
@@ -154,43 +119,30 @@ enum RouteAlignmentDtw {
         return total.isFinite ? total : policy.maximumSpatialCost
     }
 
-    private static func satisfiesContract(_ samples: borrowing Span<RouteAlignmentDtwSample>) -> Bool {
-        for i in samples.indices {
-            let sample = samples[i]
-            guard sample.xMeters.isFinite, sample.zMeters.isFinite,
-                  sample.normalizedProgress.isFinite,
-                  sample.normalizedProgress >= 0, sample.normalizedProgress <= 1,
-                  sample.headingRadians?.isFinite ?? true
-            else { return false }
-        }
-        return true
-    }
-
     // swiftlint:disable:next cyclomatic_complexity - one ordered operation; its stages share the band rows and the cost, step and warp arrays
     static func solve(
-        primary: borrowing Span<RouteAlignmentDtwSample>,
-        comparison: borrowing Span<RouteAlignmentDtwSample>,
+        primary: borrowing Span<RouteAlignmentSample>,
+        comparison: borrowing Span<RouteAlignmentSample>,
         primaryRouteDistanceMeters: Double,
         comparisonRouteDistanceMeters: Double,
         effectiveSampleIntervalMeters: Double,
-        policy: RouteAlignmentDtwPolicy
+        policy: RouteAlignmentPolicy
     ) throws(RouteAlignmentDtwError) -> RouteAlignmentDtwPath {
         let n = primary.count
         let m = comparison.count
         guard n > 0, m > 0 else { throw .invalidInputContract }
-        guard policy.isFinite else { throw .invalidPolicy }
+        guard policy.hasFiniteSolverValues else { throw .invalidPolicy }
 
         let (count, countOverflow) = n.addingReportingOverflow(m)
         let (pathBound, pathBoundOverflow) = count.addingReportingOverflow(1)
         guard !countOverflow, !pathBoundOverflow,
               primaryRouteDistanceMeters.isFinite, primaryRouteDistanceMeters > 0,
               comparisonRouteDistanceMeters.isFinite, comparisonRouteDistanceMeters > 0,
-              effectiveSampleIntervalMeters.isFinite, effectiveSampleIntervalMeters > 0,
-              satisfiesContract(primary), satisfiesContract(comparison)
+              effectiveSampleIntervalMeters.isFinite, effectiveSampleIntervalMeters > 0
         else { throw .invalidInputContract }
 
-        let primaryMaximum = unmatchedDistance(primaryRouteDistanceMeters, policy)
-        let comparisonMaximum = unmatchedDistance(comparisonRouteDistanceMeters, policy)
+        let primaryMaximum = policy.maximumUnmatchedDistance(forRouteDistance: primaryRouteDistanceMeters)
+        let comparisonMaximum = policy.maximumUnmatchedDistance(forRouteDistance: comparisonRouteDistanceMeters)
         let maximumMeters = max(primaryMaximum, comparisonMaximum)
         let step = max(effectiveSampleIntervalMeters, 1)
         let quotient = maximumMeters / step
@@ -205,8 +157,8 @@ enum RouteAlignmentDtw {
         let (doubledRadius, radiusOverflow) = bandRadius.multipliedReportingOverflow(by: 2)
         let (bandWidth, widthOverflow) = doubledRadius.addingReportingOverflow(1)
         let (estimated, estimateOverflow) = n.multipliedReportingOverflow(by: bandWidth)
-        guard !radiusOverflow, !widthOverflow, !estimateOverflow,
-              UInt64(estimated) <= policy.maximumBandCells
+        let maximumBandCells = max(0, policy.maximumBandCells)
+        guard !radiusOverflow, !widthOverflow, !estimateOverflow, estimated <= maximumBandCells
         else { throw .resourceLimit }
 
         var rows: [Row] = []
@@ -236,13 +188,14 @@ enum RouteAlignmentDtw {
         }
         // Gate two must use the actual packed count: open ends can make it
         // exceed the rectangular estimate.
-        guard UInt64(total) <= policy.maximumBandCells else { throw .resourceLimit }
+        guard total <= maximumBandCells else { throw .resourceLimit }
 
         var costs = [Double](repeating: unreachable, count: total)
         var steps = [UInt8](repeating: unset, count: total)
         var warpRuns = [UInt8](repeating: 0, count: total)
         let spatialScale = max(policy.spatialDistanceCostScaleMeters, 1)
         let quarterPenalty = policy.nonDiagonalStepPenalty * 0.25
+        let maximumWarpRun = max(0, policy.maximumConsecutiveWarpSteps)
 
         let first = rows[0]
         // Only the origin and the open prefix seed row zero. Later cells keep
@@ -299,7 +252,7 @@ enum RouteAlignmentDtw {
                 let vertical = above.index(j)
                 if vertical >= 0, costs[vertical] < unreachable {
                     let run = Int(warpRuns[vertical]) + 1
-                    if UInt64(run) <= policy.maximumConsecutiveWarpSteps {
+                    if run <= maximumWarpRun {
                         let partial = costs[vertical] + stepCost
                         let candidate = partial + policy.nonDiagonalStepPenalty
                         if candidate < best {
@@ -312,7 +265,7 @@ enum RouteAlignmentDtw {
 
                 if j > row.start, costs[cell - 1] < unreachable {
                     let run = Int(warpRuns[cell - 1]) + 1
-                    if UInt64(run) <= policy.maximumConsecutiveWarpSteps {
+                    if run <= maximumWarpRun {
                         let partial = costs[cell - 1] + stepCost
                         let candidate = partial + policy.nonDiagonalStepPenalty
                         if candidate < best {

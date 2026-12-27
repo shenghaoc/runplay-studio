@@ -5,79 +5,6 @@ public enum PersonalHeatmapError: Error, Sendable, Equatable {
     case invalidConfiguration
 }
 
-/// Bounded allocation hints for the cross-workout counts dictionary.
-///
-/// These values influence reservation only. They never constrain aggregation,
-/// rendered output, or any public product limit.
-enum PersonalHeatmapAggregationCapacityPolicy {
-    static let minimumHint = 64
-    static let maximumHint = 262_144
-    static let renderedCellScale = 64
-
-    static func cappedRoutePointCount(in workouts: [RunWorkout]) -> Int {
-        cappedRoutePointCount(
-            routePointCounts: workouts.lazy.map { $0.routePoints.count }
-        )
-    }
-
-    static func cappedRoutePointCount<Counts: Sequence>(
-        routePointCounts: Counts
-    ) -> Int where Counts.Element == Int {
-        var total = 0
-        for count in routePointCounts {
-            let nonnegativeCount = max(0, count)
-            let remaining = maximumHint - total
-            if nonnegativeCount >= remaining {
-                return maximumHint
-            }
-            total += nonnegativeCount
-        }
-        return total
-    }
-
-    static func renderedBudgetBound(maximumRenderedCellCount: Int) -> Int {
-        guard maximumRenderedCellCount > 0 else {
-            return minimumHint
-        }
-        if maximumRenderedCellCount >= maximumHint / renderedCellScale {
-            return maximumHint
-        }
-        return max(minimumHint, maximumRenderedCellCount * renderedCellScale)
-    }
-
-    static func initialHint(
-        cappedTotalRoutePointCount: Int,
-        maximumRenderedCellCount: Int
-    ) -> Int {
-        boundedHint(
-            candidate: max(0, cappedTotalRoutePointCount),
-            maximumRenderedCellCount: maximumRenderedCellCount
-        )
-    }
-
-    static func laterPassHint(
-        previousAggregatedCellCount: Int,
-        maximumRenderedCellCount: Int
-    ) -> Int {
-        let nonnegativeCount = max(0, previousAggregatedCellCount)
-        let roundedUpHalf = nonnegativeCount / 2 + nonnegativeCount % 2
-        return boundedHint(
-            candidate: roundedUpHalf,
-            maximumRenderedCellCount: maximumRenderedCellCount
-        )
-    }
-
-    private static func boundedHint(
-        candidate: Int,
-        maximumRenderedCellCount: Int
-    ) -> Int {
-        let budgetBound = renderedBudgetBound(
-            maximumRenderedCellCount: maximumRenderedCellCount
-        )
-        return min(maximumHint, max(minimumHint, min(candidate, budgetBound)))
-    }
-}
-
 /// Aggregates distinct-workout route coverage into a personal heatmap
 /// snapshot.
 ///
@@ -152,12 +79,6 @@ public struct PersonalHeatmapBuilder: Sendable {
         var cellSize = configuration.cellSizeMeters
         var adaptiveRetries = 0
         let maxRetries = 16
-        var capacityHint = PersonalHeatmapAggregationCapacityPolicy.initialHint(
-            cappedTotalRoutePointCount: PersonalHeatmapAggregationCapacityPolicy.cappedRoutePointCount(
-                routePointCounts: routes.workoutRanges.lazy.map(\.count)
-            ),
-            maximumRenderedCellCount: configuration.maximumRenderedCellCount
-        )
 
         while true {
             if isCancelled() { throw CancellationError() }
@@ -166,7 +87,6 @@ public struct PersonalHeatmapBuilder: Sendable {
                 routes: routes,
                 cellSizeMeters: cellSize,
                 maximumIntervalMeters: configuration.maximumIntervalMeters,
-                capacityHint: capacityHint,
                 isCancelled: isCancelled
             )
 
@@ -176,7 +96,6 @@ public struct PersonalHeatmapBuilder: Sendable {
                 return finalizeSnapshot(
                     counts: pass.counts,
                     filteredCounts: filteredCounts,
-                    totalCandidates: routes.candidateCount,
                     includedWorkouts: pass.includedWorkoutCount,
                     totalDistanceMeters: pass.totalDistanceMeters,
                     excludedUndated: routes.excludedUndated,
@@ -186,18 +105,12 @@ public struct PersonalHeatmapBuilder: Sendable {
                         + (routes.appendedCount - pass.includedWorkoutCount),
                     requestedCellSize: configuration.cellSizeMeters,
                     effectiveCellSize: cellSize,
-                    adaptiveRetries: adaptiveRetries,
-                    invalidIntervals: pass.invalidIntervals,
                     configuration: configuration
                 )
             }
 
             // Coarsen: double cell size and retry. Preserve all workouts.
             adaptiveRetries += 1
-            capacityHint = PersonalHeatmapAggregationCapacityPolicy.laterPassHint(
-                previousAggregatedCellCount: pass.counts.count,
-                maximumRenderedCellCount: configuration.maximumRenderedCellCount
-            )
             cellSize *= 2
         }
     }
@@ -219,19 +132,15 @@ public struct PersonalHeatmapBuilder: Sendable {
         let counts: [PersonalHeatmapCellID: Int]
         let includedWorkoutCount: Int
         let totalDistanceMeters: Double
-        let invalidIntervals: Int
     }
 
     private func aggregatePass(
         routes: PersonalHeatmapRoutes,
         cellSizeMeters: Double,
         maximumIntervalMeters: Double,
-        capacityHint: Int,
         isCancelled: @Sendable () -> Bool
     ) throws -> AggregatePassResult {
         var counts: [PersonalHeatmapCellID: Int] = [:]
-        counts.reserveCapacity(capacityHint)
-        var invalidIntervals = 0
         var includedWorkoutCount = 0
         var totalDistanceMeters = 0.0
 
@@ -242,42 +151,40 @@ public struct PersonalHeatmapBuilder: Sendable {
 
             // One kernel call per workout. Its cells increment the
             // cross-workout dictionary directly.
-            let coverage = try PersonalHeatmapCoverage.compute(
+            let cells = try PersonalHeatmapCoverage.compute(
                 samples: routes.samples[range].span,
                 cellSizeMeters: cellSizeMeters,
                 maximumIntervalMeters: maximumIntervalMeters,
                 maximumCellsPerInterval: UInt(Self.maximumCellsPerInterval)
             )
             if isCancelled() { throw CancellationError() }
-            try Self.count(coverage.cells, into: &counts, isCancelled: isCancelled)
+            try Self.count(cells, into: &counts, isCancelled: isCancelled)
 
-            if coverage.cells.isEmpty {
+            if cells.isEmpty {
                 continue
             }
 
             includedWorkoutCount += 1
             totalDistanceMeters += (distance.isFinite && distance >= 0 ? distance : 0)
-            invalidIntervals += Int(coverage.invalidIntervalCount)
         }
 
         return AggregatePassResult(
             counts: counts,
             includedWorkoutCount: includedWorkoutCount,
-            totalDistanceMeters: totalDistanceMeters,
-            invalidIntervals: invalidIntervals
+            totalDistanceMeters: totalDistanceMeters
         )
     }
 
     /// Adds one workout's cells to the cross-workout counts, checking
     /// cancellation every 2,048 cells.
     private static func count(
-        _ cells: [PersonalHeatmapCellIndex],
+        _ cells: [PersonalHeatmapCellID],
         into counts: inout [PersonalHeatmapCellID: Int],
         isCancelled: @Sendable () -> Bool
     ) throws {
         for (index, cell) in cells.enumerated() {
             if index.isMultiple(of: 2_048), isCancelled() { throw CancellationError() }
-            counts[PersonalHeatmapCellID(x: cell.x, y: cell.y), default: 0] += 1
+            counts[cell, default: 0] += 1
         }
     }
 
@@ -286,15 +193,12 @@ public struct PersonalHeatmapBuilder: Sendable {
     private func finalizeSnapshot(
         counts: [PersonalHeatmapCellID: Int],
         filteredCounts: [PersonalHeatmapCellID: Int],
-        totalCandidates: Int,
         includedWorkouts: Int,
         totalDistanceMeters: Double,
         excludedUndated: Int,
         excludedNoRoute: Int,
         requestedCellSize: Double,
         effectiveCellSize: Double,
-        adaptiveRetries: Int,
-        invalidIntervals: Int,
         configuration: PersonalHeatmapConfiguration
     ) -> PersonalHeatmapSnapshot {
         let maximumOverlap = counts.values.max() ?? 0
@@ -302,11 +206,6 @@ public struct PersonalHeatmapBuilder: Sendable {
 
         var cells: [PersonalHeatmapCell] = []
         cells.reserveCapacity(filteredCounts.count)
-
-        var minLat = Double.infinity
-        var maxLat = -Double.infinity
-        var minLon = Double.infinity
-        var maxLon = -Double.infinity
 
         // Deterministic order by cell ID.
         let sortedIDs = filteredCounts.keys.sorted()
@@ -329,23 +228,6 @@ public struct PersonalHeatmapBuilder: Sendable {
                 normalizedIntensity: clampedIntensity,
                 bounds: bounds
             ))
-
-            minLat = min(minLat, bounds.minLatitude)
-            maxLat = max(maxLat, bounds.maxLatitude)
-            minLon = min(minLon, bounds.minLongitude)
-            maxLon = max(maxLon, bounds.maxLongitude)
-        }
-
-        let heatmapBounds: PersonalHeatmapBounds?
-        if cells.isEmpty {
-            heatmapBounds = nil
-        } else {
-            heatmapBounds = PersonalHeatmapBounds(
-                minLatitude: minLat,
-                maxLatitude: maxLat,
-                minLongitude: minLon,
-                maxLongitude: maxLon
-            )
         }
 
         let effectiveConfiguration = PersonalHeatmapConfiguration(
@@ -362,30 +244,11 @@ public struct PersonalHeatmapBuilder: Sendable {
             maximumOverlap: maximumOverlap,
             requestedCellSizeMeters: requestedCellSize,
             effectiveCellSizeMeters: effectiveCellSize,
-            resolutionWasAdjusted: adaptiveRetries > 0,
+            resolutionWasAdjusted: effectiveCellSize != requestedCellSize,
             excludedUndatedWorkoutCount: excludedUndated,
             excludedNoRouteWorkoutCount: excludedNoRoute
         )
 
-        let diagnostics = PersonalHeatmapDiagnostics(
-            totalCandidateWorkouts: totalCandidates,
-            includedWorkouts: includedWorkouts,
-            excludedUndatedWorkouts: excludedUndated,
-            excludedNoRouteWorkouts: excludedNoRoute,
-            invalidRouteIntervalsSkipped: invalidIntervals,
-            adaptiveResolutionRetries: adaptiveRetries,
-            requestedCellSizeMeters: requestedCellSize,
-            effectiveCellSizeMeters: effectiveCellSize,
-            aggregatedCellCount: counts.count,
-            renderedCellCount: cells.count
-        )
-
-        return PersonalHeatmapSnapshot(
-            cells: cells,
-            statistics: statistics,
-            diagnostics: diagnostics,
-            configuration: effectiveConfiguration,
-            bounds: heatmapBounds
-        )
+        return PersonalHeatmapSnapshot(cells: cells, statistics: statistics, configuration: effectiveConfiguration)
     }
 }

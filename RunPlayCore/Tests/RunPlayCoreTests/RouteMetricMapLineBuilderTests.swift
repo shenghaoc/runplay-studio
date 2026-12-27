@@ -53,7 +53,6 @@ import Testing
         #expect(result.lines[1].coordinates.first == boundary)
         #expect(result.lines[0].coordinates.count == 6)
         #expect(result.lines[1].coordinates.count == 5)
-        #expect(!result.diagnostics.usedAdaptiveChunking)
     }
 
     @Test func testMetricRoutePreservesTrailingSinglePointSegmentForMapFitting() throws {
@@ -91,7 +90,6 @@ import Testing
         let trailingCoordinate = try #require(RouteMapCoordinate(points[3]))
         #expect(placeholder.coordinates == [trailingCoordinate])
         #expect(placeholder.style == .metric(mode: .pace, bucket: .noData))
-        #expect(result.diagnostics.retainedSegmentCount == 2)
         let mapRect = try #require(RouteMapContent.mapRect(routes: result.lines))
         #expect(mapRect.contains(MKMapPoint(trailingCoordinate.mapKitCoordinate)))
     }
@@ -132,7 +130,6 @@ import Testing
 
         let placeholder = try #require(result.lines.first { $0.id.contains("-m-isolated-0-") })
         #expect(placeholder.coordinates == [try #require(RouteMapCoordinate(points[0]))])
-        #expect(result.diagnostics.retainedSegmentCount == 1)
     }
 
     @Test func testNoDataLineVisible() throws {
@@ -195,7 +192,6 @@ import Testing
         )
 
         #expect(result.lines.count <= policy.maximumStyledLineCount)
-        #expect(result.diagnostics.usedAdaptiveChunking)
         #expect(
             result.lines.allSatisfy {
             if case .metric(.heartRate, .noData) = $0.style { return true }
@@ -236,8 +232,15 @@ import Testing
             policy: policy
         )
         #expect(result.lines.count <= policy.maximumStyledLineCount)
-        #expect(result.diagnostics.retainedSegmentCount == 2)
-        #expect(result.diagnostics.usedAdaptiveChunking || result.lines.count <= 30)
+        // No line joins the two segments.
+        let coordinates = points.map { RouteMapCoordinate($0) }
+        let lastOfFirstSegment = try #require(coordinates[199])
+        let firstOfSecondSegment = try #require(coordinates[200])
+        #expect(result.lines.contains { $0.coordinates.contains(lastOfFirstSegment) })
+        #expect(result.lines.contains { $0.coordinates.contains(firstOfSecondSegment) })
+        #expect(!result.lines.contains {
+            $0.coordinates.contains(lastOfFirstSegment) && $0.coordinates.contains(firstOfSecondSegment)
+        })
     }
 
     @Test func testCancellation() throws {
@@ -321,12 +324,8 @@ import Testing
             validCoverageDistanceMeters: points.last?.distanceFromStartMeters ?? 0,
             totalRouteDistanceMeters: points.last?.distanceFromStartMeters ?? 0,
             diagnostics: RouteMetricDiagnostics(
-                intervalCount: intervals.count,
                 validIntervalCount: intervals.count - noDataCount,
-                noDataIntervalCount: noDataCount,
-                validCoverageFraction: intervals.isEmpty
-                    ? 0 : Double(intervals.count - noDataCount) / Double(intervals.count),
-                bucketCount: 7
+                noDataIntervalCount: noDataCount
             )
         )
     }

@@ -34,14 +34,6 @@ public struct WorkoutComparisonService: Sendable {
             seconds: comparisonTimeline.totalActiveSeconds,
             distanceMeters: comparisonDistance
         )
-        let primaryElapsedPace = pace(
-            seconds: primaryTimeline.totalElapsedSeconds,
-            distanceMeters: primaryDistance
-        )
-        let comparisonElapsedPace = pace(
-            seconds: comparisonTimeline.totalElapsedSeconds,
-            distanceMeters: comparisonDistance
-        )
         let primaryMoving = primaryContext.movementProfile?.totalMovingSeconds
             ?? primaryTimeline.totalActiveSeconds
         let comparisonMoving = comparisonContext.movementProfile?.totalMovingSeconds
@@ -58,47 +50,23 @@ public struct WorkoutComparisonService: Sendable {
             : nil
 
         return WorkoutComparisonSummary(
-            primaryTitle: primary.displayName,
-            comparisonTitle: comparison.displayName,
             primaryDistanceMeters: primaryDistance,
             comparisonDistanceMeters: comparisonDistance,
             distanceDeltaMeters: primaryDistance - comparisonDistance,
-            primaryElapsedSeconds: primaryTimeline.totalElapsedSeconds,
-            comparisonElapsedSeconds: comparisonTimeline.totalElapsedSeconds,
             elapsedTimeDeltaSeconds: primaryTimeline.totalElapsedSeconds - comparisonTimeline.totalElapsedSeconds,
-            primaryActiveSeconds: primaryTimeline.totalActiveSeconds,
-            comparisonActiveSeconds: comparisonTimeline.totalActiveSeconds,
             activeTimeDeltaSeconds: primaryTimeline.totalActiveSeconds - comparisonTimeline.totalActiveSeconds,
-            primaryPausedSeconds: primaryTimeline.totalPausedSeconds,
-            comparisonPausedSeconds: comparisonTimeline.totalPausedSeconds,
             pausedTimeDeltaSeconds: primaryTimeline.totalPausedSeconds - comparisonTimeline.totalPausedSeconds,
-            primaryMovingSeconds: primaryMoving,
-            comparisonMovingSeconds: comparisonMoving,
             movingTimeDeltaSeconds: primaryMoving - comparisonMoving,
-            primaryStoppedSeconds: primaryStopped,
-            comparisonStoppedSeconds: comparisonStopped,
             stoppedTimeDeltaSeconds: primaryStopped - comparisonStopped,
-            primaryMovingPaceSecondsPerKm: primaryMovingPace,
-            comparisonMovingPaceSecondsPerKm: comparisonMovingPace,
             movingPaceDeltaSecondsPerKm: primaryMovingPace - comparisonMovingPace,
             primaryPaceSecondsPerKm: primaryActivePace,
             comparisonPaceSecondsPerKm: comparisonActivePace,
             paceDeltaSecondsPerKm: primaryActivePace - comparisonActivePace,
-            primaryElapsedPaceSecondsPerKm: primaryElapsedPace,
-            comparisonElapsedPaceSecondsPerKm: comparisonElapsedPace,
-            elapsedPaceDeltaSecondsPerKm: primaryElapsedPace - comparisonElapsedPace,
-            primaryElevationGainMeters: primaryElevationGain,
-            comparisonElevationGainMeters: comparisonElevationGain,
             elevationGainDeltaMeters: optionalDifference(
                 primaryElevationGain,
                 comparisonElevationGain
             ),
-            primaryAvgHR: finite(primary.summary.averageHeartRateBPM),
-            comparisonAvgHR: finite(comparison.summary.averageHeartRateBPM),
-            avgHRDelta: difference(primary.summary.averageHeartRateBPM, comparison.summary.averageHeartRateBPM),
-            primaryMaxHR: finite(primary.summary.maxHeartRateBPM),
-            comparisonMaxHR: finite(comparison.summary.maxHeartRateBPM),
-            maxHRDelta: difference(primary.summary.maxHeartRateBPM, comparison.summary.maxHeartRateBPM),
+            avgHRDelta: optionalDifference(primary.summary.averageHeartRateBPM, comparison.summary.averageHeartRateBPM),
             primaryPointCount: primary.routePoints.count,
             comparisonPointCount: comparison.routePoints.count,
             warnings: generateWarnings(
@@ -118,10 +86,6 @@ public struct WorkoutComparisonService: Sendable {
         return (0..<count).map { index in
             let primarySplit = primary.splits.indices.contains(index) ? primary.splits[index] : nil
             let comparisonSplit = comparison.splits.indices.contains(index) ? comparison.splits[index] : nil
-            let elapsedDelta = optionalDifference(primarySplit?.elapsedSeconds, comparisonSplit?.elapsedSeconds)
-            let activeDelta = optionalDifference(primarySplit?.activeSeconds, comparisonSplit?.activeSeconds)
-            let movingDelta = optionalDifference(primarySplit?.movingSeconds, comparisonSplit?.movingSeconds)
-            let stoppedDelta = optionalDifference(primarySplit?.stoppedSeconds, comparisonSplit?.stoppedSeconds)
             let paceDelta = optionalDifference(
                 primarySplit?.paceSecondsPerKilometer,
                 comparisonSplit?.paceSecondsPerKilometer
@@ -137,10 +101,6 @@ public struct WorkoutComparisonService: Sendable {
                 splitIndex: index + 1,
                 primarySplit: primarySplit,
                 comparisonSplit: comparisonSplit,
-                elapsedDurationDeltaSeconds: elapsedDelta,
-                activeDurationDeltaSeconds: activeDelta,
-                movingDurationDeltaSeconds: movingDelta,
-                stoppedDurationDeltaSeconds: stoppedDelta,
                 paceDeltaSecondsPerKm: paceDelta,
                 winner: winner
             )
@@ -217,39 +177,7 @@ public struct WorkoutComparisonService: Sendable {
                 lapIndex: index + 1,
                 primaryLap: primaryLap,
                 comparisonLap: comparisonLap,
-                distanceDeltaMeters: optionalDifference(
-                    primaryLap?.distanceMeters,
-                    comparisonLap?.distanceMeters
-                ),
-                elapsedDurationDeltaSeconds: optionalDifference(
-                    primaryLap?.elapsedSeconds,
-                    comparisonLap?.elapsedSeconds
-                ),
-                activeDurationDeltaSeconds: optionalDifference(
-                    primaryLap?.activeSeconds,
-                    comparisonLap?.activeSeconds
-                ),
-                movingDurationDeltaSeconds: optionalDifference(
-                    primaryLap?.movingSeconds,
-                    comparisonLap?.movingSeconds
-                ),
-                stoppedDurationDeltaSeconds: optionalDifference(
-                    primaryLap?.stoppedSeconds,
-                    comparisonLap?.stoppedSeconds
-                ),
                 activePaceDeltaSecondsPerKm: paceDelta,
-                movingPaceDeltaSecondsPerKm: optionalDifference(
-                    positiveFinite(primaryLap?.movingPaceSecondsPerKilometer),
-                    positiveFinite(comparisonLap?.movingPaceSecondsPerKilometer)
-                ),
-                averageHRDelta: difference(
-                    primaryLap?.averageHeartRateBPM,
-                    comparisonLap?.averageHeartRateBPM
-                ),
-                elevationGainDeltaMeters: optionalDifference(
-                    primaryLap?.elevationGainMeters,
-                    comparisonLap?.elevationGainMeters
-                ),
                 winner: winner,
                 caveats: Array(Set(caveats)).sorted()
             ))
@@ -313,26 +241,13 @@ public struct WorkoutComparisonService: Sendable {
         result.reserveCapacity(maximumSampleCount)
 
         func metricPoint(at distance: Double) -> ComparisonMetricPoint {
-            let primaryPoint = RoutePointInterpolator.point(at: distance, in: primary.routePoints)
-            let comparisonPoint = RoutePointInterpolator.point(at: distance, in: comparison.routePoints)
             let primaryPace = primaryContext.smoothedSpeed.pace(atDistance: distance)
             let comparisonPace = comparisonContext.smoothedSpeed.pace(atDistance: distance)
 
             return ComparisonMetricPoint(
                 distanceMeters: distance,
                 primaryPace: primaryPace,
-                comparisonPace: comparisonPace,
-                paceDelta: optionalDifference(primaryPace, comparisonPace),
-                primaryElevation: primaryContext.elevationProfile.correctedAltitude(
-                    atDistance: distance,
-                    boundary: .rangeEnd
-                ),
-                comparisonElevation: comparisonContext.elevationProfile.correctedAltitude(
-                    atDistance: distance,
-                    boundary: .rangeEnd
-                ),
-                primaryHR: finite(primaryPoint?.heartRateBPM),
-                comparisonHR: finite(comparisonPoint?.heartRateBPM)
+                comparisonPace: comparisonPace
             )
         }
 
@@ -451,16 +366,7 @@ public struct WorkoutComparisonService: Sendable {
             elapsedTimeDeltaSeconds: nil,
             primaryPaceSecondsPerKm: nil,
             comparisonPaceSecondsPerKm: nil,
-            paceDeltaSecondsPerKm: nil,
-            primaryActiveSeconds: nil,
-            comparisonActiveSeconds: nil,
-            activeTimeDeltaSeconds: nil,
-            primaryMovingSeconds: nil,
-            comparisonMovingSeconds: nil,
-            movingTimeDeltaSeconds: nil,
-            primaryStoppedSeconds: nil,
-            comparisonStoppedSeconds: nil,
-            stoppedTimeDeltaSeconds: nil
+            paceDeltaSecondsPerKm: nil
         )
     }
 
@@ -569,11 +475,6 @@ public struct WorkoutComparisonService: Sendable {
         return (seconds / distanceMeters) * 1000
     }
 
-    private func finite(_ value: Double?) -> Double? {
-        guard let value, value.isFinite else { return nil }
-        return value
-    }
-
     private func positiveFinite(_ value: Double?) -> Double? {
         guard let value, value.isFinite, value > 0 else { return nil }
         return value
@@ -581,10 +482,6 @@ public struct WorkoutComparisonService: Sendable {
 
     private func finiteNonNegative(_ value: Double) -> Double {
         value.isFinite ? max(0, value) : 0
-    }
-
-    private func difference(_ first: Double?, _ second: Double?) -> Double? {
-        optionalDifference(first, second)
     }
 
     private func optionalDifference(_ first: Double?, _ second: Double?) -> Double? {

@@ -34,54 +34,68 @@ public struct RouteMetricProfileBuilder: Sendable {
         isCancelled: @Sendable () -> Bool = { false }
     ) throws -> RouteMetricProfile {
         if isCancelled() { throw CancellationError() }
+        let timeline = context.timeline
         switch mode {
         case .solid:
             return solidProfile(routePoints: routePoints, policy: policy)
         case .pace:
-            return try paceProfile(
-                routePoints: routePoints,
-                context: context,
-                policy: policy,
+            return try metricProfile(
+                mode: mode, routePoints: routePoints, policy: policy,
+                smoothingHalfWindowMeters: policy.paceSmoothingHalfWindowMeters,
+                direction: .lowerIsBetter,
+                format: { DisplayFormatter.formatPace($0) },
                 isCancelled: isCancelled
-            )
+            ) { _, _, startIndex, endIndex in
+                Self.paceMetric(
+                    startIndex: startIndex, endIndex: endIndex, routePoints: routePoints, timeline: timeline,
+                    policy: policy
+                )
+            }
         case .heartRate:
-            return try heartRateProfile(
-                routePoints: routePoints,
-                context: context,
-                policy: policy,
+            let range = policy.validHeartRateRange
+            return try metricProfile(
+                mode: mode, routePoints: routePoints, policy: policy,
+                smoothingHalfWindowMeters: policy.heartRateSmoothingHalfWindowMeters,
+                format: { DisplayFormatter.formatHeartRate($0) },
                 isCancelled: isCancelled
-            )
+            ) { start, end, startIndex, endIndex in
+                Self.endpointMean(
+                    start.heartRateBPM, end.heartRateBPM,
+                    isValid: { range.contains($0) && MetricValidation.isValidHeartRate($0) },
+                    maximumGapSeconds: policy.maximumHeartRateEndpointGapSeconds,
+                    elapsedGap: Self.elapsedGap(start, end, startIndex, endIndex, timeline: timeline)
+                )
+            }
         case .power:
-            return try powerProfile(
-                routePoints: routePoints,
-                context: context,
-                policy: policy,
+            let range = policy.validPowerRange
+            return try metricProfile(
+                mode: mode, routePoints: routePoints, policy: policy,
+                smoothingHalfWindowMeters: policy.powerSmoothingHalfWindowMeters,
+                format: { DisplayFormatter.formatPower($0) },
                 isCancelled: isCancelled
-            )
+            ) { start, end, startIndex, endIndex in
+                Self.endpointMean(
+                    start.powerWatts, end.powerWatts,
+                    isValid: { range.contains($0) && MetricValidation.isValidPower($0) },
+                    maximumGapSeconds: policy.maximumPowerEndpointGapSeconds,
+                    elapsedGap: Self.elapsedGap(start, end, startIndex, endIndex, timeline: timeline)
+                )
+            }
         case .correctedElevation:
-            return try elevationProfile(
-                routePoints: routePoints,
-                context: context,
-                policy: policy,
+            // Elevation is already corrected and smoothed in ElevationProfile,
+            // so it is not smoothed again.
+            let altitude = correctedAltitudeLookup(in: context.elevationProfile)
+            return try metricProfile(
+                mode: mode, routePoints: routePoints, policy: policy,
+                smoothingHalfWindowMeters: 0,
+                minimumScaleSpan: policy.minimumElevationSpanMeters,
+                format: { DisplayFormatter.formatElevation($0) },
                 isCancelled: isCancelled
-            )
+            ) { start, end, startIndex, endIndex in
+                guard let e1 = altitude(startIndex, start), let e2 = altitude(endIndex, end) else { return nil }
+                return (e1 + e2) / 2
+            }
         }
-    }
-
-    /// Mode availability alone. It builds every metric profile; use `probe` to
-    /// keep them.
-    public func availability(
-        routePoints: [RoutePoint],
-        context: WorkoutAnalysisContext,
-        policy: RouteMetricColorPolicy = .runningDefault,
-        isCancelled: @Sendable () -> Bool = { false }
-    ) throws -> RouteMetricModeAvailability {
-        try probe(
-            routePoints: routePoints,
-            context: context,
-            policy: policy,
-            isCancelled: isCancelled
-        ).availability
     }
 
     /// Build availability and all four metric profiles in one reusable probe.
@@ -171,71 +185,27 @@ public struct RouteMetricProfileBuilder: Sendable {
             validCoverageDistanceMeters: total,
             totalRouteDistanceMeters: total,
             diagnostics: RouteMetricDiagnostics(
-                intervalCount: 0,
                 validIntervalCount: 0,
-                noDataIntervalCount: 0,
-                validCoverageFraction: total > 0 ? 1 : 0,
-                bucketCount: policy.bucketCount
+                noDataIntervalCount: 0
             )
         )
     }
 
-    // MARK: - Pace
+    // MARK: - Metrics
 
-    private func paceProfile(
-        routePoints: [RoutePoint],
-        context: WorkoutAnalysisContext,
-        policy: RouteMetricColorPolicy,
-        isCancelled: @Sendable () -> Bool
-    ) throws -> RouteMetricProfile {
-        let raw = try rawIntervals(
-            routePoints: routePoints,
-            isCancelled: isCancelled
-        ) { startPoint, endPoint, startIndex, endIndex in
-            Self.paceMetric(
-                start: startPoint,
-                end: endPoint,
-                startIndex: startIndex,
-                endIndex: endIndex,
-                context: context,
-                policy: policy
-            )
-        }
-
-        let smoothed = try smoothDistanceDomain(
-            rawValues: raw.map(\.metricValue),
-            intervals: raw,
-            halfWindowMeters: policy.paceSmoothingHalfWindowMeters,
-            isCancelled: isCancelled
-        )
-
-        return try finalizeProfile(
-            mode: .pace,
-            routePoints: routePoints,
-            rawIntervals: raw,
-            smoothedValues: smoothed,
-            direction: .lowerIsBetter,
-            policy: policy,
-            formatLower: { DisplayFormatter.formatPace($0) },
-            formatMedian: { DisplayFormatter.formatPace($0) },
-            formatUpper: { DisplayFormatter.formatPace($0) },
-            isCancelled: isCancelled
-        )
-    }
-
+    /// Active pace over one interval, or nil outside the valid pace range.
     private static func paceMetric(
-        start: RoutePoint,
-        end: RoutePoint,
         startIndex: Int,
         endIndex: Int,
-        context: WorkoutAnalysisContext,
+        routePoints: [RoutePoint],
+        timeline: WorkoutTimeline,
         policy: RouteMetricColorPolicy
     ) -> Double? {
-        let distance = end.distanceFromStartMeters - start.distanceFromStartMeters
+        let distance = routePoints[endIndex].distanceFromStartMeters - routePoints[startIndex].distanceFromStartMeters
         guard distance > 0 else { return nil }
 
-        let startActive = context.timeline.activeSeconds(atPointIndex: startIndex) ?? 0
-        let endActive = context.timeline.activeSeconds(atPointIndex: endIndex) ?? 0
+        let startActive = timeline.activeSeconds(atPointIndex: startIndex) ?? 0
+        let endActive = timeline.activeSeconds(atPointIndex: endIndex) ?? 0
         let activeDelta = endActive - startActive
         guard activeDelta > 0, activeDelta.isFinite else { return nil }
 
@@ -246,76 +216,36 @@ public struct RouteMetricProfileBuilder: Sendable {
         return pace
     }
 
-    // MARK: - Heart rate
-
-    private func heartRateProfile(
-        routePoints: [RoutePoint],
-        context: WorkoutAnalysisContext,
-        policy: RouteMetricColorPolicy,
-        isCancelled: @Sendable () -> Bool
-    ) throws -> RouteMetricProfile {
-        let timeline = context.timeline
-        let raw = try rawIntervals(routePoints: routePoints, isCancelled: isCancelled) {
-            startPoint, endPoint, startIndex, endIndex in
-            Self.heartRateMetric(
-                start: startPoint,
-                end: endPoint,
-                startIndex: startIndex,
-                endIndex: endIndex,
-                timeline: timeline,
-                policy: policy,
-                validatedHR: { self.validatedHR($0, policy: policy) }
-            )
-        }
-
-        let smoothed = try smoothDistanceDomain(
-            rawValues: raw.map(\.metricValue),
-            intervals: raw,
-            halfWindowMeters: policy.heartRateSmoothingHalfWindowMeters,
-            isCancelled: isCancelled
-        )
-
-        return try finalizeProfile(
-            mode: .heartRate,
-            routePoints: routePoints,
-            rawIntervals: raw,
-            smoothedValues: smoothed,
-            direction: .higherIsMore,
-            policy: policy,
-            formatLower: { DisplayFormatter.formatHeartRate($0) },
-            formatMedian: { DisplayFormatter.formatHeartRate($0) },
-            formatUpper: { DisplayFormatter.formatHeartRate($0) },
-            isCancelled: isCancelled
-        )
-    }
-
-    private static func heartRateMetric(
-        start: RoutePoint,
-        end: RoutePoint,
-        startIndex: Int,
-        endIndex: Int,
-        timeline: WorkoutTimeline,
-        policy: RouteMetricColorPolicy,
-        validatedHR: (Double?) -> Double?
+    /// The mean of the two endpoint readings of an interval, for heart rate
+    /// and power. One valid reading alone counts when the endpoints are at
+    /// most `maximumGapSeconds` apart.
+    private static func endpointMean(
+        _ startReading: Double?,
+        _ endReading: Double?,
+        isValid: (Double) -> Bool,
+        maximumGapSeconds: Double,
+        elapsedGap: @autoclosure () -> Double
     ) -> Double? {
-        let hr1 = validatedHR(start.heartRateBPM)
-        let hr2 = validatedHR(end.heartRateBPM)
-
-        if let h1 = hr1, let h2 = hr2 {
-            return (h1 + h2) / 2
+        let first = startReading.flatMap { $0.isFinite && isValid($0) ? $0 : nil }
+        let second = endReading.flatMap { $0.isFinite && isValid($0) ? $0 : nil }
+        if let first, let second {
+            return (first + second) / 2
         }
 
-        guard let single = hr1 ?? hr2 else { return nil }
-        let startElapsed = timeline.elapsedSeconds(atPointIndex: startIndex) ?? start.elapsedSeconds
-        let endElapsed = timeline.elapsedSeconds(atPointIndex: endIndex) ?? end.elapsedSeconds
-        let gap = abs(endElapsed - startElapsed)
-        guard gap.isFinite, gap <= policy.maximumHeartRateEndpointGapSeconds else {
-            return nil
-        }
+        guard let single = first ?? second else { return nil }
+        let gap = elapsedGap()
+        guard gap.isFinite, gap <= maximumGapSeconds else { return nil }
         return single
     }
 
-    // MARK: - Power
+    /// The elapsed time between the two endpoints of an interval.
+    private static func elapsedGap(
+        _ start: RoutePoint, _ end: RoutePoint, _ startIndex: Int, _ endIndex: Int, timeline: WorkoutTimeline
+    ) -> Double {
+        let startElapsed = timeline.elapsedSeconds(atPointIndex: startIndex) ?? start.elapsedSeconds
+        let endElapsed = timeline.elapsedSeconds(atPointIndex: endIndex) ?? end.elapsedSeconds
+        return abs(endElapsed - startElapsed)
+    }
 
     /// Shared no-scale placeholder used when a probe cannot produce a power
     /// profile; keeps direct `RouteMetricProfileProbe` construction simple.
@@ -326,157 +256,59 @@ public struct RouteMetricProfileBuilder: Sendable {
         validCoverageDistanceMeters: 0,
         totalRouteDistanceMeters: 0,
         diagnostics: RouteMetricDiagnostics(
-            intervalCount: 0,
             validIntervalCount: 0,
-            noDataIntervalCount: 0,
-            validCoverageFraction: 0,
-            bucketCount: RouteMetricColorPolicy.runningDefault.bucketCount
+            noDataIntervalCount: 0
         )
     )
 
-    /// Power interval profile, mirroring heart rate: endpoint mean with a
-    /// single-endpoint gap guard, distance-domain smoothing, then the shared
-    /// kernel scale/bucket finalization with `higherIsMore` direction.
-    private func powerProfile(
-        routePoints: [RoutePoint],
-        context: WorkoutAnalysisContext,
-        policy: RouteMetricColorPolicy,
-        isCancelled: @Sendable () -> Bool
-    ) throws -> RouteMetricProfile {
-        let timeline = context.timeline
-        let raw = try rawIntervals(routePoints: routePoints, isCancelled: isCancelled) {
-            startPoint, endPoint, startIndex, endIndex in
-            Self.powerMetric(
-                start: startPoint,
-                end: endPoint,
-                startIndex: startIndex,
-                endIndex: endIndex,
-                timeline: timeline,
-                policy: policy,
-                validatedPower: { self.validatedPower($0, policy: policy) }
-            )
-        }
-
-        let smoothed = try smoothDistanceDomain(
-            rawValues: raw.map(\.metricValue),
-            intervals: raw,
-            halfWindowMeters: policy.powerSmoothingHalfWindowMeters,
-            isCancelled: isCancelled
-        )
-
-        return try finalizeProfile(
-            mode: .power,
-            routePoints: routePoints,
-            rawIntervals: raw,
-            smoothedValues: smoothed,
-            direction: .higherIsMore,
-            policy: policy,
-            formatLower: { DisplayFormatter.formatPower($0) },
-            formatMedian: { DisplayFormatter.formatPower($0) },
-            formatUpper: { DisplayFormatter.formatPower($0) },
-            isCancelled: isCancelled
-        )
-    }
-
-    private static func powerMetric(
-        start: RoutePoint,
-        end: RoutePoint,
-        startIndex: Int,
-        endIndex: Int,
-        timeline: WorkoutTimeline,
-        policy: RouteMetricColorPolicy,
-        validatedPower: (Double?) -> Double?
-    ) -> Double? {
-        let power1 = validatedPower(start.powerWatts)
-        let power2 = validatedPower(end.powerWatts)
-
-        if let p1 = power1, let p2 = power2 {
-            return (p1 + p2) / 2
-        }
-
-        guard let single = power1 ?? power2 else { return nil }
-        let startElapsed = timeline.elapsedSeconds(atPointIndex: startIndex) ?? start.elapsedSeconds
-        let endElapsed = timeline.elapsedSeconds(atPointIndex: endIndex) ?? end.elapsedSeconds
-        let gap = abs(endElapsed - startElapsed)
-        guard gap.isFinite, gap <= policy.maximumPowerEndpointGapSeconds else {
-            return nil
-        }
-        return single
-    }
-
-    // MARK: - Corrected elevation
-
-    private func elevationProfile(
-        routePoints: [RoutePoint],
-        context: WorkoutAnalysisContext,
-        policy: RouteMetricColorPolicy,
-        isCancelled: @Sendable () -> Bool
-    ) throws -> RouteMetricProfile {
-        let elevation = context.elevationProfile
-        guard elevation.hasMeaningfulElevation else {
-            let raw = try rawIntervals(
-                routePoints: routePoints,
-                isCancelled: isCancelled
-            ) { _, _, _, _ in nil }
-            return try finalizeProfile(
-                mode: .correctedElevation,
-                routePoints: routePoints,
-                rawIntervals: raw,
-                smoothedValues: Array(repeating: nil, count: raw.count),
-                direction: .higherIsMore,
-                policy: policy,
-                minimumScaleSpan: policy.minimumElevationSpanMeters,
-                formatLower: { DisplayFormatter.formatElevation($0) },
-                formatMedian: { DisplayFormatter.formatElevation($0) },
-                formatUpper: { DisplayFormatter.formatElevation($0) },
-                isCancelled: isCancelled
-            )
-        }
-        var elevationSamplesByPointID: [UUID: ElevationProfileSample] = [:]
-        elevationSamplesByPointID.reserveCapacity(elevation.samples.count)
+    /// The corrected altitude of a route point, by index and point. Every
+    /// altitude is nil without meaningful elevation.
+    private func correctedAltitudeLookup(in elevation: ElevationProfile) -> (Int, RoutePoint) -> Double? {
+        guard elevation.hasMeaningfulElevation else { return { _, _ in nil } }
+        var samplesByPointID: [UUID: ElevationProfileSample] = [:]
+        samplesByPointID.reserveCapacity(elevation.samples.count)
         for sample in elevation.samples {
-            elevationSamplesByPointID[sample.routePointID] = sample
+            samplesByPointID[sample.routePointID] = sample
         }
-        let raw = try rawIntervals(
-            routePoints: routePoints,
-            isCancelled: isCancelled
-        ) { startPoint, endPoint, startIndex, endIndex in
-            guard let e1 = self.correctedAltitude(
-                at: startIndex,
-                point: startPoint,
-                profile: elevation,
-                samplesByPointID: elevationSamplesByPointID
-            ),
-            let e2 = self.correctedAltitude(
-                at: endIndex,
-                point: endPoint,
-                profile: elevation,
-                samplesByPointID: elevationSamplesByPointID
-            ) else {
-                return nil
-            }
-            return (e1 + e2) / 2
+        return { index, point in
+            self.correctedAltitude(at: index, point: point, profile: elevation, samplesByPointID: samplesByPointID)
         }
-
-        // Elevation is already corrected/smoothed in ElevationProfile; do not
-        // re-smooth. Pass raw values through as the smoothed series.
-        let values = raw.map(\.metricValue)
-        return try finalizeProfile(
-            mode: .correctedElevation,
-            routePoints: routePoints,
-            rawIntervals: raw,
-            smoothedValues: values,
-            direction: .higherIsMore,
-            policy: policy,
-            minimumScaleSpan: policy.minimumElevationSpanMeters,
-            formatLower: { DisplayFormatter.formatElevation($0) },
-            formatMedian: { DisplayFormatter.formatElevation($0) },
-            formatUpper: { DisplayFormatter.formatElevation($0) },
-            isCancelled: isCancelled
-        )
     }
 
     // MARK: - Shared construction
+
+    /// One metric profile: the metric of each interval, smoothed in the
+    /// distance domain, then scaled and put into buckets.
+    private func metricProfile(
+        mode: WorkoutRouteColorMode,
+        routePoints: [RoutePoint],
+        policy: RouteMetricColorPolicy,
+        smoothingHalfWindowMeters: Double,
+        direction: RouteMetricScaleDirection = .higherIsMore,
+        minimumScaleSpan: Double = 0,
+        format: (Double) -> String,
+        isCancelled: @Sendable () -> Bool,
+        metric: (RoutePoint, RoutePoint, Int, Int) -> Double?
+    ) throws -> RouteMetricProfile {
+        let raw = try rawIntervals(routePoints: routePoints, isCancelled: isCancelled, metric: metric)
+        let smoothed = try smoothDistanceDomain(
+            rawValues: raw.map(\.metricValue),
+            intervals: raw,
+            halfWindowMeters: smoothingHalfWindowMeters,
+            isCancelled: isCancelled
+        )
+        return try finalizeProfile(
+            mode: mode,
+            routePoints: routePoints,
+            rawIntervals: raw,
+            smoothedValues: smoothed,
+            direction: direction,
+            policy: policy,
+            minimumScaleSpan: minimumScaleSpan,
+            format: format,
+            isCancelled: isCancelled
+        )
+    }
 
     private struct RawInterval {
         let startPointIndex: Int
@@ -677,10 +509,8 @@ public struct RouteMetricProfileBuilder: Sendable {
         smoothedValues: [Double?],
         direction: RouteMetricScaleDirection,
         policy: RouteMetricColorPolicy,
-        minimumScaleSpan: Double = 0,
-        formatLower: (Double) -> String,
-        formatMedian: (Double) -> String,
-        formatUpper: (Double) -> String,
+        minimumScaleSpan: Double,
+        format: (Double) -> String,
         isCancelled: @Sendable () -> Bool
     ) throws -> RouteMetricProfile {
         if isCancelled() { throw CancellationError() }
@@ -731,9 +561,9 @@ public struct RouteMetricProfileBuilder: Sendable {
                 lowerBound: value.lowerBound,
                 median: value.median,
                 upperBound: value.upperBound,
-                lowerLabel: formatLower(value.lowerBound),
-                medianLabel: formatMedian(value.median),
-                upperLabel: formatUpper(value.upperBound),
+                lowerLabel: format(value.lowerBound),
+                medianLabel: format(value.median),
+                upperLabel: format(value.upperBound),
                 direction: direction
             )
         }
@@ -760,10 +590,6 @@ public struct RouteMetricProfileBuilder: Sendable {
             ))
         }
 
-        let coverageFraction = totalDistance > 0
-            ? min(1, max(0, validCoverage / totalDistance))
-            : 0
-
         return RouteMetricProfile(
             mode: mode,
             intervals: intervals,
@@ -771,11 +597,8 @@ public struct RouteMetricProfileBuilder: Sendable {
             validCoverageDistanceMeters: validCoverage,
             totalRouteDistanceMeters: totalDistance,
             diagnostics: RouteMetricDiagnostics(
-                intervalCount: intervals.count,
                 validIntervalCount: assigned.validIntervalCount,
-                noDataIntervalCount: assigned.noDataIntervalCount,
-                validCoverageFraction: coverageFraction,
-                bucketCount: policy.bucketCount
+                noDataIntervalCount: assigned.noDataIntervalCount
             )
         )
     }
@@ -817,10 +640,6 @@ public struct RouteMetricProfileBuilder: Sendable {
         }
 
         let totalDistance = totalRouteDistance(routePoints)
-        let coverageFraction = totalDistance > 0
-            ? min(1, max(0, validCoverage / totalDistance))
-            : 0
-
         return RouteMetricProfile(
             mode: mode,
             intervals: intervals,
@@ -828,34 +647,13 @@ public struct RouteMetricProfileBuilder: Sendable {
             validCoverageDistanceMeters: validCoverage,
             totalRouteDistanceMeters: totalDistance,
             diagnostics: RouteMetricDiagnostics(
-                intervalCount: intervals.count,
                 validIntervalCount: validCount,
-                noDataIntervalCount: intervals.count,
-                validCoverageFraction: coverageFraction,
-                bucketCount: policy.bucketCount
+                noDataIntervalCount: intervals.count
             )
         )
     }
 
     // MARK: - Helpers
-
-    private func validatedHR(_ value: Double?, policy: RouteMetricColorPolicy) -> Double? {
-        guard let value,
-              value.isFinite,
-              policy.validHeartRateRange.contains(value),
-              MetricValidation.isValidHeartRate(value)
-        else { return nil }
-        return value
-    }
-
-    private func validatedPower(_ value: Double?, policy: RouteMetricColorPolicy) -> Double? {
-        guard let value,
-              value.isFinite,
-              policy.validPowerRange.contains(value),
-              MetricValidation.isValidPower(value)
-        else { return nil }
-        return value
-    }
 
     private func correctedAltitude(
         at index: Int,

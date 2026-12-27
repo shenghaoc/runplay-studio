@@ -12,49 +12,25 @@ public struct ComparisonPair: Sendable {
 
 /// Summary differences with explicit elapsed, active, and paused clocks.
 public struct WorkoutComparisonSummary: Sendable {
-    public let primaryTitle: String
-    public let comparisonTitle: String
 
     public let primaryDistanceMeters: Double
     public let comparisonDistanceMeters: Double
     public let distanceDeltaMeters: Double
 
-    public let primaryElapsedSeconds: Double
-    public let comparisonElapsedSeconds: Double
     public let elapsedTimeDeltaSeconds: Double
-    public let primaryActiveSeconds: Double
-    public let comparisonActiveSeconds: Double
     public let activeTimeDeltaSeconds: Double
-    public let primaryPausedSeconds: Double
-    public let comparisonPausedSeconds: Double
     public let pausedTimeDeltaSeconds: Double
-    public let primaryMovingSeconds: Double
-    public let comparisonMovingSeconds: Double
     public let movingTimeDeltaSeconds: Double
-    public let primaryStoppedSeconds: Double
-    public let comparisonStoppedSeconds: Double
     public let stoppedTimeDeltaSeconds: Double
-    public let primaryMovingPaceSecondsPerKm: Double
-    public let comparisonMovingPaceSecondsPerKm: Double
     public let movingPaceDeltaSecondsPerKm: Double
 
     /// These pace fields use active time.
     public let primaryPaceSecondsPerKm: Double
     public let comparisonPaceSecondsPerKm: Double
     public let paceDeltaSecondsPerKm: Double
-    public let primaryElapsedPaceSecondsPerKm: Double
-    public let comparisonElapsedPaceSecondsPerKm: Double
-    public let elapsedPaceDeltaSecondsPerKm: Double
 
-    public let primaryElevationGainMeters: Double?
-    public let comparisonElevationGainMeters: Double?
     public let elevationGainDeltaMeters: Double?
-    public let primaryAvgHR: Double?
-    public let comparisonAvgHR: Double?
     public let avgHRDelta: Double?
-    public let primaryMaxHR: Double?
-    public let comparisonMaxHR: Double?
-    public let maxHRDelta: Double?
     public let primaryPointCount: Int
     public let comparisonPointCount: Int
     public let warnings: [ComparisonWarning]
@@ -133,7 +109,6 @@ public struct WorkoutComparisonSummary: Sendable {
     }
 
     public var avgHRDeltaFormatted: String? { Self.formatHeartRateDelta(avgHRDelta) }
-    public var maxHRDeltaFormatted: String? { Self.formatHeartRateDelta(maxHRDelta) }
 
     /// Winner is determined only by active pace.
     public var winner: ComparisonResult {
@@ -183,10 +158,6 @@ public struct SplitComparison: Identifiable, Sendable {
     public let splitIndex: Int
     public let primarySplit: RunSplit?
     public let comparisonSplit: RunSplit?
-    public let elapsedDurationDeltaSeconds: Double?
-    public let activeDurationDeltaSeconds: Double?
-    public let movingDurationDeltaSeconds: Double?
-    public let stoppedDurationDeltaSeconds: Double?
     public let paceDeltaSecondsPerKm: Double?
     public let winner: ComparisonResult
 
@@ -201,15 +172,7 @@ public struct RecordedLapComparison: Identifiable, Sendable {
     public let lapIndex: Int
     public let primaryLap: RecordedLap?
     public let comparisonLap: RecordedLap?
-    public let distanceDeltaMeters: Double?
-    public let elapsedDurationDeltaSeconds: Double?
-    public let activeDurationDeltaSeconds: Double?
-    public let movingDurationDeltaSeconds: Double?
-    public let stoppedDurationDeltaSeconds: Double?
     public let activePaceDeltaSecondsPerKm: Double?
-    public let movingPaceDeltaSecondsPerKm: Double?
-    public let averageHRDelta: Double?
-    public let elevationGainDeltaMeters: Double?
     public let winner: ComparisonResult
     public let caveats: [String]
 
@@ -223,11 +186,6 @@ public struct ComparisonMetricPoint: Identifiable, Sendable {
     public let distanceMeters: Double
     public let primaryPace: Double?
     public let comparisonPace: Double?
-    public let paceDelta: Double?
-    public let primaryElevation: Double?
-    public let comparisonElevation: Double?
-    public let primaryHR: Double?
-    public let comparisonHR: Double?
 
     public var distanceKm: Double { distanceMeters / 1000 }
 }
@@ -259,37 +217,8 @@ public struct ComparisonDistanceMetrics: Sendable {
         elapsedTimeDeltaSeconds: Double?,
         primaryPaceSecondsPerKm: Double?,
         comparisonPaceSecondsPerKm: Double?,
-        paceDeltaSecondsPerKm: Double?
-    ) {
-        self.init(
-            selectedDistanceMeters: selectedDistanceMeters,
-            primaryElapsedSeconds: primaryElapsedSeconds,
-            comparisonElapsedSeconds: comparisonElapsedSeconds,
-            elapsedTimeDeltaSeconds: elapsedTimeDeltaSeconds,
-            primaryPaceSecondsPerKm: primaryPaceSecondsPerKm,
-            comparisonPaceSecondsPerKm: comparisonPaceSecondsPerKm,
-            paceDeltaSecondsPerKm: paceDeltaSecondsPerKm,
-            primaryActiveSeconds: nil,
-            comparisonActiveSeconds: nil,
-            activeTimeDeltaSeconds: nil,
-            primaryMovingSeconds: nil,
-            comparisonMovingSeconds: nil,
-            movingTimeDeltaSeconds: nil,
-            primaryStoppedSeconds: nil,
-            comparisonStoppedSeconds: nil,
-            stoppedTimeDeltaSeconds: nil
-        )
-    }
-
-    public init(
-        selectedDistanceMeters: Double,
-        primaryElapsedSeconds: Double?,
-        comparisonElapsedSeconds: Double?,
-        elapsedTimeDeltaSeconds: Double?,
-        primaryPaceSecondsPerKm: Double?,
-        comparisonPaceSecondsPerKm: Double?,
         paceDeltaSecondsPerKm: Double?,
-        primaryActiveSeconds: Double?,
+        primaryActiveSeconds: Double? = nil,
         comparisonActiveSeconds: Double? = nil,
         activeTimeDeltaSeconds: Double? = nil,
         primaryMovingSeconds: Double? = nil,
@@ -328,7 +257,6 @@ public struct ComparisonDistanceMetrics: Sendable {
     public var comparisonMovingFormatted: String { DisplayFormatter.formatElapsed(comparisonMovingSeconds) }
     public var primaryStoppedFormatted: String { DisplayFormatter.formatElapsed(primaryStoppedSeconds) }
     public var comparisonStoppedFormatted: String { DisplayFormatter.formatElapsed(comparisonStoppedSeconds) }
-    public var timeDeltaFormatted: String { elapsedTimeDeltaFormatted }
     public var elapsedTimeDeltaFormatted: String {
         DisplayFormatter.formatSignedDurationDelta(
             elapsedTimeDeltaSeconds,

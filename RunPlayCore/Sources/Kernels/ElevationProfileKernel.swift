@@ -1,6 +1,6 @@
 enum ElevationProfileKernel {
     static func build(
-        samples: Span<ElevationProfileInput>, policy: ElevationProfilePolicy
+        samples: Span<ElevationProfileInput>, policy: RouteQualityPolicy
     ) throws(ElevationProfileError) -> ElevationProfileResult {
         let count = samples.count
         if count == 0 {
@@ -15,8 +15,7 @@ enum ElevationProfileKernel {
             let sample = samples[index]
             var value = ElevationProfileKernelSample()
             if let altitude = sample.altitudeMeters {
-                if altitude.isFinite && altitude >= policy.plausibleAltitudeMinimumMeters
-                    && altitude <= policy.plausibleAltitudeMaximumMeters {
+                if altitude.isFinite && policy.plausibleAltitudeRangeMeters.contains(altitude) {
                     value.setWorkingAltitude(altitude)
                 } else {
                     value.rejectAltitude()
@@ -50,32 +49,31 @@ enum ElevationProfileKernel {
                      totalDescentMeters: meaningful ? last.cumulativeDescentMeters : 0)
     }
 
-    private static func validate(_ policy: ElevationProfilePolicy) throws(ElevationProfileError) {
+    private static func validate(_ policy: RouteQualityPolicy) throws(ElevationProfileError) {
         guard hasFiniteDistances(policy), hasDistancesAndCountsInRange(policy) else { throw .invalidPolicy }
     }
 
-    private static func hasFiniteDistances(_ policy: ElevationProfilePolicy) -> Bool {
-        guard policy.plausibleAltitudeMinimumMeters.isFinite,
-              policy.plausibleAltitudeMaximumMeters.isFinite,
-              policy.spikeMinimumDeviationMeters.isFinite,
-              policy.shortExcursionMinimumDeviationMeters.isFinite,
-              policy.spikeMaximumNeighborDifferenceMeters.isFinite,
-              policy.spikeMaximumHorizontalSpanMeters.isFinite,
-              policy.smoothingRadiusMeters.isFinite,
-              policy.gainLossDeadbandMeters.isFinite else { return false }
+    private static func hasFiniteDistances(_ policy: RouteQualityPolicy) -> Bool {
+        guard policy.plausibleAltitudeRangeMeters.lowerBound.isFinite,
+              policy.plausibleAltitudeRangeMeters.upperBound.isFinite,
+              policy.altitudeSpikeMinimumDeviationMeters.isFinite,
+              policy.altitudeShortExcursionMinimumDeviationMeters.isFinite,
+              policy.altitudeSpikeMaximumNeighborDifferenceMeters.isFinite,
+              policy.altitudeSpikeMaximumHorizontalSpanMeters.isFinite,
+              policy.elevationSmoothingRadiusMeters.isFinite,
+              policy.elevationGainLossDeadbandMeters.isFinite else { return false }
         return true
     }
 
-    private static func hasDistancesAndCountsInRange(_ policy: ElevationProfilePolicy) -> Bool {
-        guard policy.plausibleAltitudeMinimumMeters <= policy.plausibleAltitudeMaximumMeters,
-              policy.spikeMinimumDeviationMeters >= 0,
-              policy.shortExcursionMinimumDeviationMeters >= policy.spikeMinimumDeviationMeters,
-              policy.shortExcursionMaximumSampleCount >= 1,
-              policy.spikeMaximumNeighborDifferenceMeters >= 0,
-              policy.spikeMaximumHorizontalSpanMeters >= 0,
-              policy.smoothingRadiusMeters >= 0,
-              policy.minimumReliableSampleCount >= 2,
-              policy.gainLossDeadbandMeters >= 0 else { return false }
+    private static func hasDistancesAndCountsInRange(_ policy: RouteQualityPolicy) -> Bool {
+        guard policy.altitudeSpikeMinimumDeviationMeters >= 0,
+              policy.altitudeShortExcursionMinimumDeviationMeters >= policy.altitudeSpikeMinimumDeviationMeters,
+              policy.altitudeShortExcursionMaximumSampleCount >= 1,
+              policy.altitudeSpikeMaximumNeighborDifferenceMeters >= 0,
+              policy.altitudeSpikeMaximumHorizontalSpanMeters >= 0,
+              policy.elevationSmoothingRadiusMeters >= 0,
+              policy.minimumReliableAltitudeSampleCount >= 2,
+              policy.elevationGainLossDeadbandMeters >= 0 else { return false }
         return true
     }
 
@@ -123,7 +121,7 @@ extension ElevationProfileKernelSample {
 
 extension ElevationProfileKernel {
     private static func rejectEndpoints(
-        _ samples: Span<ElevationProfileInput>, _ policy: ElevationProfilePolicy,
+        _ samples: Span<ElevationProfileInput>, _ policy: RouteQualityPolicy,
         _ output: inout MutableSpan<ElevationProfileKernelSample>
     ) {
         let count = samples.count
@@ -156,7 +154,7 @@ extension ElevationProfileKernel {
 
     private static func isEndpointSpike(
         _ index: Int, near nearIndex: Int, far farIndex: Int,
-        samples: Span<ElevationProfileInput>, policy: ElevationProfilePolicy,
+        samples: Span<ElevationProfileInput>, policy: RouteQualityPolicy,
         output: borrowing MutableSpan<ElevationProfileKernelSample>
     ) -> Bool {
         guard output[index].hasCorrectedAltitude, output[nearIndex].hasCorrectedAltitude,
@@ -164,21 +162,21 @@ extension ElevationProfileKernel {
         let endpoint = output[index].correctedAltitudeMeters
         let near = output[nearIndex].correctedAltitudeMeters
         let far = output[farIndex].correctedAltitudeMeters
-        if abs(near - far) > policy.spikeMaximumNeighborDifferenceMeters { return false }
+        if abs(near - far) > policy.altitudeSpikeMaximumNeighborDifferenceMeters { return false }
 
         let travelledSpan = abs(samples[farIndex].distanceMeters - samples[index].distanceMeters)
         let midpoint = (near + far) / 2
-        if !travelledSpan.isFinite || travelledSpan > policy.spikeMaximumHorizontalSpanMeters
-            || abs(endpoint - midpoint) < policy.spikeMinimumDeviationMeters
-            || abs(endpoint - near) < policy.spikeMinimumDeviationMeters
-            || abs(endpoint - far) < policy.spikeMinimumDeviationMeters {
+        if !travelledSpan.isFinite || travelledSpan > policy.altitudeSpikeMaximumHorizontalSpanMeters
+            || abs(endpoint - midpoint) < policy.altitudeSpikeMinimumDeviationMeters
+            || abs(endpoint - near) < policy.altitudeSpikeMinimumDeviationMeters
+            || abs(endpoint - far) < policy.altitudeSpikeMinimumDeviationMeters {
             return false
         }
         return true
     }
 
     private static func rejectInterior(
-        _ samples: Span<ElevationProfileInput>, _ policy: ElevationProfilePolicy,
+        _ samples: Span<ElevationProfileInput>, _ policy: RouteQualityPolicy,
         _ output: inout MutableSpan<ElevationProfileKernelSample>
     ) {
         let count = samples.count
@@ -191,24 +189,24 @@ extension ElevationProfileKernel {
             let previous = output[index - 1].correctedAltitudeMeters
             let current = output[index].correctedAltitudeMeters
             let next = output[index + 1].correctedAltitudeMeters
-            if abs(previous - next) > policy.spikeMaximumNeighborDifferenceMeters { continue }
+            if abs(previous - next) > policy.altitudeSpikeMaximumNeighborDifferenceMeters { continue }
             let horizontalSpan = samples[index + 1].distanceMeters - samples[index - 1].distanceMeters
-            if !horizontalSpan.isFinite || horizontalSpan > policy.spikeMaximumHorizontalSpanMeters { continue }
+            if !horizontalSpan.isFinite || horizontalSpan > policy.altitudeSpikeMaximumHorizontalSpanMeters { continue }
 
             let midpoint = (previous + next) / 2
-            if abs(current - midpoint) < policy.spikeMinimumDeviationMeters
-                || abs(current - previous) < policy.spikeMinimumDeviationMeters
-                || abs(current - next) < policy.spikeMinimumDeviationMeters { continue }
+            if abs(current - midpoint) < policy.altitudeSpikeMinimumDeviationMeters
+                || abs(current - previous) < policy.altitudeSpikeMinimumDeviationMeters
+                || abs(current - next) < policy.altitudeSpikeMinimumDeviationMeters { continue }
             output[index].rejectAltitude()
         }
     }
 
     private static func rejectExcursions(
-        _ samples: Span<ElevationProfileInput>, _ policy: ElevationProfilePolicy,
+        _ samples: Span<ElevationProfileInput>, _ policy: RouteQualityPolicy,
         _ output: inout MutableSpan<ElevationProfileKernelSample>
     ) {
         let count = samples.count
-        let maxExcursion = policy.shortExcursionMaximumSampleCount
+        let maxExcursion = policy.altitudeShortExcursionMaximumSampleCount
         guard count >= 4, maxExcursion >= 2 else { return }
         var start = 1
         while start + 1 < count {
@@ -229,7 +227,7 @@ extension ElevationProfileKernel {
             }
             let before = output[start - 1].correctedAltitudeMeters
             let after = output[end].correctedAltitudeMeters
-            if abs(before - after) > policy.spikeMaximumNeighborDifferenceMeters {
+            if abs(before - after) > policy.altitudeSpikeMaximumNeighborDifferenceMeters {
                 start += 1
                 continue
             }
@@ -252,15 +250,15 @@ extension ElevationProfileKernel {
     /// difference of `first`, the altitude at `start`.
     private static func excursionEnd(
         from start: Int, first: Double, samples: Span<ElevationProfileInput>,
-        policy: ElevationProfilePolicy, output: borrowing MutableSpan<ElevationProfileKernelSample>
+        policy: RouteQualityPolicy, output: borrowing MutableSpan<ElevationProfileKernelSample>
     ) -> Int {
         let count = samples.count
-        let maxExcursion = policy.shortExcursionMaximumSampleCount
+        let maxExcursion = policy.altitudeShortExcursionMaximumSampleCount
         var end = start + 1
-        while end + 1 < count && UInt64(end - start) < maxExcursion
+        while end + 1 < count && end - start < maxExcursion
             && samples[end].continuityGroup == samples[start].continuityGroup
             && output[end].hasCorrectedAltitude
-            && abs(output[end].correctedAltitudeMeters - first) <= policy.spikeMaximumNeighborDifferenceMeters {
+            && abs(output[end].correctedAltitudeMeters - first) <= policy.altitudeSpikeMaximumNeighborDifferenceMeters {
             end += 1
         }
         return end
@@ -271,19 +269,19 @@ extension ElevationProfileKernel {
     /// two neighbours spans no more than the spike horizontal span.
     private static func isShortExtremeExcursion(
         _ start: Int, _ end: Int, midpoint: Double, samples: Span<ElevationProfileInput>,
-        policy: ElevationProfilePolicy, output: borrowing MutableSpan<ElevationProfileKernelSample>
+        policy: RouteQualityPolicy, output: borrowing MutableSpan<ElevationProfileKernelSample>
     ) -> Bool {
         var extreme = true
         for index in start..<end {
             if !output[index].hasCorrectedAltitude
-                || abs(output[index].correctedAltitudeMeters - midpoint) < policy.shortExcursionMinimumDeviationMeters {
+                || abs(output[index].correctedAltitudeMeters - midpoint) < policy.altitudeShortExcursionMinimumDeviationMeters {
                 extreme = false
                 break
             }
         }
 
         let horizontalSpan = samples[end].distanceMeters - samples[start - 1].distanceMeters
-        if !extreme || !horizontalSpan.isFinite || horizontalSpan > policy.spikeMaximumHorizontalSpanMeters {
+        if !extreme || !horizontalSpan.isFinite || horizontalSpan > policy.altitudeSpikeMaximumHorizontalSpanMeters {
             return false
         }
         return true
@@ -325,7 +323,7 @@ extension ElevationProfileKernel {
     }
 
     private static func smoothRuns(
-        _ samples: Span<ElevationProfileInput>, _ policy: ElevationProfilePolicy,
+        _ samples: Span<ElevationProfileInput>, _ policy: RouteQualityPolicy,
         _ output: inout MutableSpan<ElevationProfileKernelSample>
     ) -> (Int, Int) {
         let count = samples.count
@@ -352,14 +350,14 @@ extension ElevationProfileKernel {
             let runID = nextRunID
             nextRunID += 1
             runCount += 1
-            let reliable = UInt64(end - start) >= policy.minimumReliableSampleCount
+            let reliable = end - start >= policy.minimumReliableAltitudeSampleCount
             if reliable { reliableRunCount += 1 }
             for index in start..<end {
                 output[index].runIdentifier = runID
                 output[index].reliableRunIdentifier = reliable ? runID : -1
             }
-            if !reliable || policy.smoothingRadiusMeters == 0 { continue }
-            smoothRun(start: start, end: end, samples: samples, radius: policy.smoothingRadiusMeters, output: &output)
+            if !reliable || policy.elevationSmoothingRadiusMeters == 0 { continue }
+            smoothRun(start: start, end: end, samples: samples, radius: policy.elevationSmoothingRadiusMeters, output: &output)
         }
         return (runCount, reliableRunCount)
     }
@@ -408,7 +406,7 @@ extension ElevationProfileKernel {
     }
 
     private static func cumulativeGainLoss(
-        _ policy: ElevationProfilePolicy, _ output: inout MutableSpan<ElevationProfileKernelSample>
+        _ policy: RouteQualityPolicy, _ output: inout MutableSpan<ElevationProfileKernelSample>
     ) {
         let count = output.count
         var ascent = 0.0
@@ -474,22 +472,22 @@ extension ElevationProfileKernel {
     /// `extreme` commits the ascent or descent from `pivot` to `extreme`.
     @inline(__always)
     private static func advanceTrend(
-        _ altitude: Double, _ policy: ElevationProfilePolicy, trend: inout Int,
+        _ altitude: Double, _ policy: RouteQualityPolicy, trend: inout Int,
         pivot: inout Double, extreme: inout Double, committedAscent: inout Double, committedDescent: inout Double
     ) {
         switch trend {
         case 0:
-            if altitude - pivot >= policy.gainLossDeadbandMeters {
+            if altitude - pivot >= policy.elevationGainLossDeadbandMeters {
                 trend = 1
                 extreme = altitude
-            } else if pivot - altitude >= policy.gainLossDeadbandMeters {
+            } else if pivot - altitude >= policy.elevationGainLossDeadbandMeters {
                 trend = -1
                 extreme = altitude
             }
         case 1:
             if altitude > extreme {
                 extreme = altitude
-            } else if extreme - altitude >= policy.gainLossDeadbandMeters {
+            } else if extreme - altitude >= policy.elevationGainLossDeadbandMeters {
                 committedAscent += positivePart(extreme - pivot)
                 pivot = extreme
                 trend = -1
@@ -498,7 +496,7 @@ extension ElevationProfileKernel {
         default:
             if altitude < extreme {
                 extreme = altitude
-            } else if altitude - extreme >= policy.gainLossDeadbandMeters {
+            } else if altitude - extreme >= policy.elevationGainLossDeadbandMeters {
                 committedDescent += positivePart(pivot - extreme)
                 pivot = extreme
                 trend = 1

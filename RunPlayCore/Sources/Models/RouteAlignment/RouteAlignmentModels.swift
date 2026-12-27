@@ -98,23 +98,17 @@ public struct RouteAlignmentAnchor: Hashable, Sendable {
     public let primaryDistanceMeters: Double
     public let comparisonDistanceMeters: Double
     public let spatialSeparationMeters: Double
-    public let primarySegmentIndex: Int
-    public let comparisonSegmentIndex: Int
 
     public init(
         alignedProgressMeters: Double,
         primaryDistanceMeters: Double,
         comparisonDistanceMeters: Double,
-        spatialSeparationMeters: Double,
-        primarySegmentIndex: Int,
-        comparisonSegmentIndex: Int
+        spatialSeparationMeters: Double
     ) {
         self.alignedProgressMeters = Self.nonNegativeFinite(alignedProgressMeters)
         self.primaryDistanceMeters = Self.nonNegativeFinite(primaryDistanceMeters)
         self.comparisonDistanceMeters = Self.nonNegativeFinite(comparisonDistanceMeters)
         self.spatialSeparationMeters = Self.nonNegativeFinite(spatialSeparationMeters)
-        self.primarySegmentIndex = max(0, primarySegmentIndex)
-        self.comparisonSegmentIndex = max(0, comparisonSegmentIndex)
     }
 
     private static func nonNegativeFinite(_ value: Double) -> Double {
@@ -148,14 +142,11 @@ public struct RouteAlignmentDiagnostics: Hashable, Sendable {
     public let primarySampleCount: Int
     public let comparisonSampleCount: Int
     public let effectiveSampleIntervalMeters: Double
-    public let matchedBlockCount: Int
     public let alignedDistanceMeters: Double
     public let primaryCoverageFraction: Double
     public let comparisonCoverageFraction: Double
-    public let meanSpatialSeparationMeters: Double
     public let medianSpatialSeparationMeters: Double
     public let p90SpatialSeparationMeters: Double
-    public let maximumSpatialSeparationMeters: Double
     public let diagonalStepCount: Int
     public let primaryOnlyWarpStepCount: Int
     public let comparisonOnlyWarpStepCount: Int
@@ -165,7 +156,7 @@ public struct RouteAlignmentDiagnostics: Hashable, Sendable {
     public let comparisonUnmatchedPrefixMeters: Double
     public let comparisonUnmatchedSuffixMeters: Double
     public let detectedDirection: RouteAlignmentDirection
-    public let warnings: [String]
+    public internal(set) var warnings: [String]
 
     public init(
         primaryRouteDistanceMeters: Double = 0,
@@ -173,14 +164,11 @@ public struct RouteAlignmentDiagnostics: Hashable, Sendable {
         primarySampleCount: Int = 0,
         comparisonSampleCount: Int = 0,
         effectiveSampleIntervalMeters: Double = 0,
-        matchedBlockCount: Int = 0,
         alignedDistanceMeters: Double = 0,
         primaryCoverageFraction: Double = 0,
         comparisonCoverageFraction: Double = 0,
-        meanSpatialSeparationMeters: Double = 0,
         medianSpatialSeparationMeters: Double = 0,
         p90SpatialSeparationMeters: Double = 0,
-        maximumSpatialSeparationMeters: Double = 0,
         diagonalStepCount: Int = 0,
         primaryOnlyWarpStepCount: Int = 0,
         comparisonOnlyWarpStepCount: Int = 0,
@@ -197,14 +185,11 @@ public struct RouteAlignmentDiagnostics: Hashable, Sendable {
         self.primarySampleCount = max(0, primarySampleCount)
         self.comparisonSampleCount = max(0, comparisonSampleCount)
         self.effectiveSampleIntervalMeters = Self.nonNegativeFinite(effectiveSampleIntervalMeters)
-        self.matchedBlockCount = max(0, matchedBlockCount)
         self.alignedDistanceMeters = Self.nonNegativeFinite(alignedDistanceMeters)
         self.primaryCoverageFraction = Self.unitInterval(primaryCoverageFraction)
         self.comparisonCoverageFraction = Self.unitInterval(comparisonCoverageFraction)
-        self.meanSpatialSeparationMeters = Self.nonNegativeFinite(meanSpatialSeparationMeters)
         self.medianSpatialSeparationMeters = Self.nonNegativeFinite(medianSpatialSeparationMeters)
         self.p90SpatialSeparationMeters = Self.nonNegativeFinite(p90SpatialSeparationMeters)
-        self.maximumSpatialSeparationMeters = Self.nonNegativeFinite(maximumSpatialSeparationMeters)
         self.diagonalStepCount = max(0, diagonalStepCount)
         self.primaryOnlyWarpStepCount = max(0, primaryOnlyWarpStepCount)
         self.comparisonOnlyWarpStepCount = max(0, comparisonOnlyWarpStepCount)
@@ -433,7 +418,6 @@ public struct AlignedComparisonMetricPoint: Identifiable, Hashable, Sendable {
     public let comparisonDistanceMeters: Double
     public let primaryPace: Double?
     public let comparisonPace: Double?
-    public let paceDelta: Double?
     public let spatialSeparationMeters: Double
     public let blockIndex: Int
 
@@ -444,7 +428,6 @@ public struct AlignedComparisonMetricPoint: Identifiable, Hashable, Sendable {
         comparisonDistanceMeters: Double,
         primaryPace: Double?,
         comparisonPace: Double?,
-        paceDelta: Double?,
         spatialSeparationMeters: Double,
         blockIndex: Int
     ) {
@@ -454,7 +437,6 @@ public struct AlignedComparisonMetricPoint: Identifiable, Hashable, Sendable {
         self.comparisonDistanceMeters = comparisonDistanceMeters.isFinite ? max(0, comparisonDistanceMeters) : 0
         self.primaryPace = primaryPace.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         self.comparisonPace = comparisonPace.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
-        self.paceDelta = paceDelta.flatMap { $0.isFinite ? $0 : nil }
         self.spatialSeparationMeters = spatialSeparationMeters.isFinite ? max(0, spatialSeparationMeters) : 0
         self.blockIndex = max(0, blockIndex)
     }

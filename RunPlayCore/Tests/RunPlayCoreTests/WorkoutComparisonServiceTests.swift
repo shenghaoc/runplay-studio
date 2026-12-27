@@ -30,7 +30,6 @@ import Testing
         #expect(abs(summary.activeTimeDeltaSeconds - 0) <= 0.001)
         #expect(abs(summary.pausedTimeDeltaSeconds - 120) <= 0.001)
         #expect(abs(summary.paceDeltaSecondsPerKm - 0) <= 0.001)
-        #expect(abs(summary.elapsedPaceDeltaSecondsPerKm - 120) <= 0.001)
         #expect(summary.winner == .tie)
         #expect(summary.warnings.contains(.differentPauseDurations))
     }
@@ -46,11 +45,7 @@ import Testing
             comparison: uninterrupted
         )
 
-        #expect(abs(summary.primaryMovingSeconds - 40) <= 0.001)
-        #expect(abs(summary.comparisonMovingSeconds - 70) <= 0.001)
         #expect(abs(summary.movingTimeDeltaSeconds - (-30)) <= 0.001)
-        #expect(abs(summary.primaryStoppedSeconds - 30) <= 0.001)
-        #expect(abs(summary.comparisonStoppedSeconds - 0) <= 0.001)
         #expect(abs(summary.stoppedTimeDeltaSeconds - 30) <= 0.001)
         #expect(abs(summary.movingPaceDeltaSecondsPerKm - (-250)) <= 0.001)
         #expect(summary.warnings.contains(.movementEstimated))
@@ -149,16 +144,16 @@ import Testing
         #expect(summary2.winner == .comparison)
     }
 
-    @Test func testMaxHeartRateDeltaIsReportedWhenAvailable() {
+    @Test func testAverageHeartRateDeltaIsReportedWhenAvailable() {
         var primary = createSampleWorkout(distance: 5000, pace: 300)
         var comparison = createSampleWorkout(distance: 5000, pace: 300)
-        primary.summary.maxHeartRateBPM = 182
-        comparison.summary.maxHeartRateBPM = 171
+        primary.summary.averageHeartRateBPM = 182
+        comparison.summary.averageHeartRateBPM = 171
 
         let summary = service.compare(primary: primary, comparison: comparison)
 
-        #expect(summary.maxHRDelta == 11)
-        #expect(summary.maxHRDeltaFormatted == "+11 bpm higher")
+        #expect(summary.avgHRDelta == 11)
+        #expect(summary.avgHRDeltaFormatted == "+11 bpm higher")
     }
 
     @Test func testSimilarPaceIsTie() {
@@ -178,8 +173,6 @@ import Testing
         let metrics = service.compareMetricsOverDistance(primary: primary, comparison: comparison)
 
         #expect(primary.id != comparison.id)
-        #expect(!summary.primaryTitle.isEmpty)
-        #expect(!summary.comparisonTitle.isEmpty)
         #expect(!summary.warnings.contains(.differentRouteShape))
         #expect(!summary.warnings.contains(.differentDistances))
         #expect(splits.count == 6)
@@ -286,7 +279,6 @@ import Testing
         )
 
         #expect(row.activePaceDeltaSecondsPerKm == nil)
-        #expect(row.movingPaceDeltaSecondsPerKm == nil)
         #expect(row.winner == .unavailable)
     }
 
@@ -294,17 +286,13 @@ import Testing
 
     @Test func testMetricSeriesFiltersNonFiniteValues() {
         var primary = createSampleWorkout(distance: 5000, pace: 300)
-        var comparison = createSampleWorkout(distance: 5000, pace: 330)
+        let comparison = createSampleWorkout(distance: 5000, pace: 330)
         // The first step, from point 0 to point 1, has point 1's speed.
         primary.routePoints[1].speedMetersPerSecond = .nan
-        primary.routePoints[0].altitudeMeters = .infinity
-        comparison.routePoints[0].heartRateBPM = .nan
 
         let metrics = service.compareMetricsOverDistance(primary: primary, comparison: comparison)
 
         #expect(metrics.first?.primaryPace == nil)
-        #expect(metrics.first?.primaryElevation == nil)
-        #expect(metrics.first?.comparisonHR == nil)
     }
 
     @Test func testInvalidMetricSampleIntervalReturnsEmptySeries() {
@@ -355,8 +343,6 @@ import Testing
         let summary = service.compare(primary: primary, comparison: comparison)
 
         #expect(summary.warnings.contains(.missingElevation))
-        #expect(summary.primaryElevationGainMeters == nil)
-        #expect(summary.comparisonElevationGainMeters != nil)
         #expect(summary.elevationGainDeltaMeters == nil)
         #expect(summary.elevationGainDeltaFormatted == "N/A")
     }
@@ -371,8 +357,6 @@ import Testing
 
         let summary = service.compare(primary: noisyFlat, comparison: climb)
 
-        #expect(try abs(#require(summary.primaryElevationGainMeters) - 0) <= 1)
-        #expect(try abs(#require(summary.comparisonElevationGainMeters) - 30) <= 3)
         #expect(try abs(#require(summary.elevationGainDeltaMeters) - (-30)) <= 3)
     }
 
@@ -500,7 +484,7 @@ import Testing
         #expect(metrics.selectedDistanceFormatted == "2.50 km")
         #expect(metrics.primaryElapsedFormatted == "12:30")
         #expect(metrics.comparisonElapsedFormatted == "13:45")
-        #expect(metrics.timeDeltaFormatted == "-1:15 shorter")
+        #expect(metrics.elapsedTimeDeltaFormatted == "-1:15 shorter")
         #expect(metrics.primaryPaceFormatted == "5:00 /km")
         #expect(metrics.comparisonPaceFormatted == "5:30 /km")
         #expect(metrics.paceDeltaFormatted == "-1:00 /km faster")
@@ -519,7 +503,7 @@ import Testing
 
         #expect(metrics.primaryElapsedFormatted == "--:--")
         #expect(metrics.comparisonElapsedFormatted == "--:--")
-        #expect(metrics.timeDeltaFormatted == "N/A")
+        #expect(metrics.elapsedTimeDeltaFormatted == "N/A")
         #expect(metrics.primaryPaceFormatted == "--:-- /km")
         #expect(metrics.comparisonPaceFormatted == "--:-- /km")
         #expect(metrics.paceDeltaFormatted == "N/A")
@@ -762,9 +746,6 @@ private func createSampleWorkout(
             if let p = point.comparisonPace {
                 #expect(p.isFinite, "Comparison pace must be finite at \(point.distanceMeters)m")
                 #expect(p > 0, "Comparison pace must be positive")
-            }
-            if let delta = point.paceDelta {
-                #expect(delta.isFinite, "Pace delta must be finite at \(point.distanceMeters)m")
             }
         }
     }

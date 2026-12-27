@@ -1,25 +1,19 @@
 import Foundation
 
-/// The role a cumulative-distance boundary plays in a forward range.
+/// The role a boundary plays in a forward range, by distance or by elapsed
+/// time.
 ///
 /// A pause can produce two route points at the same cumulative distance: the
 /// final point before the pause and the first point after recording resumes.
 /// Range starts select the resumed point; range ends select the pre-pause
 /// endpoint. This keeps a pause exactly on a split boundary between the two
 /// splits instead of assigning it to either one.
-public enum WorkoutDistanceBoundaryRole: Sendable {
-    case rangeStart
-    case rangeEnd
-}
-
-/// The role an elapsed-time boundary plays in a forward time range.
 ///
-/// Duplicate timestamps and recording gaps use the same partition rule as
-/// distance boundaries: a range start owns the resume side; a range end owns
-/// the hold side. Exact-boundary ownership for consecutive ranges is half-open
-/// on the end (`[start, end)`), except the final sample of the workout which a
-/// range end may include.
-public enum WorkoutTimeBoundaryRole: Sendable {
+/// Duplicate timestamps and recording gaps follow the same rule on the
+/// elapsed clock: a range start owns the resume side and a range end owns the
+/// hold side. Consecutive ranges are half-open on the end (`[start, end)`),
+/// except that a range end may include the final sample of the workout.
+public enum WorkoutDistanceBoundaryRole: Sendable {
     case rangeStart
     case rangeEnd
 }
@@ -34,24 +28,39 @@ public enum WorkoutTimeBoundaryRole: Sendable {
 /// inside the same route segment. The original route points are never mutated.
 public struct WorkoutTimeline: Sendable {
 
-    /// Time values at a cumulative route distance.
-    public struct DistanceSample: Sendable {
-        public let distanceMeters: Double
+    /// The clocks and the distance at one boundary of a range, by distance
+    /// or by elapsed time.
+    public struct Sample: Sendable {
         public let elapsedSeconds: Double
         public let activeSeconds: Double
+        public let distanceMeters: Double
         /// Deterministic real point selected for range metrics and seeking.
         public let pointIndex: Int
         public let isInterpolated: Bool
+        /// True only for an elapsed-time boundary inside a recording gap.
+        public let isInRecordingGap: Bool
     }
 
-    /// Aggregated clocks and source points for a forward distance range.
-    public struct DistanceRange: Sendable {
-        public let start: DistanceSample
-        public let end: DistanceSample
+    /// Aggregated clocks and source points for a forward range, by distance
+    /// or by elapsed time.
+    public struct SampleRange: Sendable {
+        public let start: Sample
+        public let end: Sample
         public let elapsedSeconds: Double
         public let activeSeconds: Double
         public let pausedSeconds: Double
         public let sourcePointRange: Range<Int>
+
+        fileprivate init(start: Sample, end: Sample) {
+            self.start = start
+            self.end = end
+            elapsedSeconds = WorkoutTimeline.safeDifference(end.elapsedSeconds, start.elapsedSeconds)
+            activeSeconds = min(
+                WorkoutTimeline.safeDifference(end.activeSeconds, start.activeSeconds), elapsedSeconds
+            )
+            pausedSeconds = WorkoutTimeline.safeDifference(elapsedSeconds, activeSeconds)
+            sourcePointRange = min(start.pointIndex, end.pointIndex)..<(max(start.pointIndex, end.pointIndex) + 1)
+        }
     }
 
     /// The route state displayed at an elapsed replay time.
@@ -61,27 +70,6 @@ public struct WorkoutTimeline: Sendable {
         public let activeSeconds: Double
         public let distanceMeters: Double
         public let isInRecordingGap: Bool
-    }
-
-    /// Time values at an elapsed-clock boundary.
-    public struct ElapsedSample: Sendable {
-        public let elapsedSeconds: Double
-        public let activeSeconds: Double
-        public let distanceMeters: Double
-        /// Deterministic real point selected for range metrics and seeking.
-        public let pointIndex: Int
-        public let isInterpolated: Bool
-        public let isInRecordingGap: Bool
-    }
-
-    /// Aggregated clocks and source points for a forward elapsed-time range.
-    public struct TimeRange: Sendable {
-        public let start: ElapsedSample
-        public let end: ElapsedSample
-        public let elapsedSeconds: Double
-        public let activeSeconds: Double
-        public let pausedSeconds: Double
-        public let sourcePointRange: Range<Int>
     }
 
     private enum DistanceLocation {
@@ -136,6 +124,9 @@ public struct WorkoutTimeline: Sendable {
     let elapsedSecondsByPoint: [Double]
     private let activeSecondsByPoint: [Double]
     let distanceMetersByPoint: [Double]
+    /// The route segment of each point. Lookups read it here and not in
+    /// `routePoints`, whose elements are far larger.
+    private let segmentIndexByPoint: [Int]
     /// Standalone heart rate, when that representation owns this workout's
     /// readings instead of the route points.
     ///
@@ -155,6 +146,7 @@ public struct WorkoutTimeline: Sendable {
     public init(workout: RunWorkout) {
         self.init(
             routePoints: workout.routePoints,
+            elevationProfile: ElevationProfile(routePoints: workout.routePoints),
             standaloneHeartRateSamples: workout.heartRateSourceSeries
         )
     }
@@ -162,25 +154,7 @@ public struct WorkoutTimeline: Sendable {
     public init(routePoints: [RoutePoint]) {
         self.init(
             routePoints: routePoints,
-            elevationProfile: ElevationProfile(routePoints: routePoints)
-        )
-    }
-
-    public init(
-        routePoints: [RoutePoint],
-        standaloneHeartRateSamples: [HeartRateSample]?
-    ) {
-        self.init(
-            routePoints: routePoints,
             elevationProfile: ElevationProfile(routePoints: routePoints),
-            standaloneHeartRateSamples: standaloneHeartRateSamples
-        )
-    }
-
-    public init(routePoints: [RoutePoint], elevationProfile: ElevationProfile) {
-        self.init(
-            routePoints: routePoints,
-            elevationProfile: elevationProfile,
             standaloneHeartRateSamples: nil
         )
     }
@@ -193,6 +167,7 @@ public struct WorkoutTimeline: Sendable {
         self.routePoints = routePoints
         self.elevationProfile = elevationProfile
         self.standaloneHeartRateSamples = standaloneHeartRateSamples
+        segmentIndexByPoint = routePoints.map(\.routeSegmentIndex)
 
         guard let first = routePoints.first else {
             elapsedSecondsByPoint = []
@@ -358,7 +333,7 @@ public struct WorkoutTimeline: Sendable {
     public func distanceSample(
         at distance: Double,
         boundary role: WorkoutDistanceBoundaryRole
-    ) -> DistanceSample? {
+    ) -> Sample? {
         guard let location = distanceLocation(at: distance, boundary: role) else {
             return nil
         }
@@ -371,18 +346,18 @@ public struct WorkoutTimeline: Sendable {
 
         switch location {
         case .point(let index):
-            return DistanceSample(
-                distanceMeters: distanceMetersByPoint[index],
+            return Sample(
                 elapsedSeconds: elapsedSecondsByPoint[index],
                 activeSeconds: activeSecondsByPoint[index],
+                distanceMeters: distanceMetersByPoint[index],
                 pointIndex: index,
-                isInterpolated: false
+                isInterpolated: false,
+                isInRecordingGap: false
             )
 
         case .interval(let before, let after, let fraction):
             let selectedIndex = role == .rangeStart ? after : before
-            return DistanceSample(
-                distanceMeters: clampedDistance,
+            return Sample(
                 elapsedSeconds: Self.interpolate(
                     elapsedSecondsByPoint[before],
                     elapsedSecondsByPoint[after],
@@ -393,15 +368,17 @@ public struct WorkoutTimeline: Sendable {
                     activeSecondsByPoint[after],
                     fraction
                 ),
+                distanceMeters: clampedDistance,
                 pointIndex: selectedIndex,
-                isInterpolated: true
+                isInterpolated: true,
+                isInRecordingGap: false
             )
         }
     }
 
     /// Build a forward distance range using the documented duplicate-boundary
     /// rule. Only the final workout remainder should be a partial split.
-    public func distanceRange(from startDistance: Double, to endDistance: Double) -> DistanceRange? {
+    public func distanceRange(from startDistance: Double, to endDistance: Double) -> SampleRange? {
         guard startDistance.isFinite,
               endDistance.isFinite,
               startDistance <= endDistance,
@@ -411,15 +388,7 @@ public struct WorkoutTimeline: Sendable {
             return nil
         }
 
-        let span = Self.rangeSpan(from: start, to: end)
-        return DistanceRange(
-            start: start,
-            end: end,
-            elapsedSeconds: span.elapsedSeconds,
-            activeSeconds: span.activeSeconds,
-            pausedSeconds: span.pausedSeconds,
-            sourcePointRange: span.sourcePointRange
-        )
+        return SampleRange(start: start, end: end)
     }
 
     /// Time-weighted average of the valid heart-rate readings inside a range,
@@ -563,12 +532,6 @@ public struct WorkoutTimeline: Sendable {
         return mean.mean
     }
 
-    /// Cumulative positive elevation change inside a distance range, never
-    /// connecting the endpoint of one route segment to the next segment.
-    public func elevationGain(from startDistance: Double, to endDistance: Double) -> Double? {
-        elevationProfile.ascent(from: startDistance, to: endDistance)
-    }
-
     /// Signed elevation change accumulated only across continuous intervals.
     public func signedElevationChange(from startDistance: Double, to endDistance: Double) -> Double? {
         elevationProfile.signedChange(from: startDistance, to: endDistance)
@@ -591,7 +554,7 @@ public struct WorkoutTimeline: Sendable {
             let nextIndex = index + 1
             let pointTime = elapsedSecondsByPoint[index]
             let nextTime = elapsedSecondsByPoint[nextIndex]
-            let sameSegment = routePoints[index].routeSegmentIndex == routePoints[nextIndex].routeSegmentIndex
+            let sameSegment = segmentIndexByPoint[index] == segmentIndexByPoint[nextIndex]
 
             if sameSegment, nextTime > pointTime, clampedTime > pointTime {
                 let intervalActive = Self.safeDifference(
@@ -639,10 +602,6 @@ public struct WorkoutTimeline: Sendable {
         return max(0, low - 1)
     }
 
-    public func isInRecordingGap(atElapsedTime time: Double) -> Bool {
-        replaySample(atElapsedTime: time)?.isInRecordingGap ?? false
-    }
-
     // MARK: - Elapsed-time boundary sampling
 
     /// Sample clocks and cumulative distance at an elapsed-time boundary.
@@ -654,15 +613,15 @@ public struct WorkoutTimeline: Sendable {
     /// the first sample for range starts and the last for range ends.
     public func elapsedSample(
         at elapsed: Double,
-        boundary role: WorkoutTimeBoundaryRole
-    ) -> ElapsedSample? {
+        boundary role: WorkoutDistanceBoundaryRole
+    ) -> Sample? {
         guard !routePoints.isEmpty, elapsed.isFinite else { return nil }
 
         let clampedElapsed = Self.clamp(elapsed, lowerBound: 0, upperBound: totalElapsedSeconds)
 
         switch elapsedLocation(at: clampedElapsed, boundary: role) {
         case .point(let index):
-            return ElapsedSample(
+            return Sample(
                 elapsedSeconds: elapsedSecondsByPoint[index],
                 activeSeconds: activeSecondsByPoint[index],
                 distanceMeters: distanceMetersByPoint[index],
@@ -673,7 +632,7 @@ public struct WorkoutTimeline: Sendable {
 
         case .interval(let before, let after, let fraction):
             let selectedIndex = role == .rangeStart ? after : before
-            return ElapsedSample(
+            return Sample(
                 elapsedSeconds: clampedElapsed,
                 activeSeconds: Self.interpolate(
                     activeSecondsByPoint[before],
@@ -699,7 +658,7 @@ public struct WorkoutTimeline: Sendable {
             } else {
                 active = activeSecondsByPoint[before]
             }
-            return ElapsedSample(
+            return Sample(
                 elapsedSeconds: clampedElapsed,
                 activeSeconds: active,
                 distanceMeters: distanceMetersByPoint[selectedIndex],
@@ -715,7 +674,7 @@ public struct WorkoutTimeline: Sendable {
     /// At an exact shared boundary, the prior range owns time up to but not
     /// including the next range's start. Distance is cumulative route distance
     /// at each boundary and never bridges a recording gap.
-    public func timeRange(from startElapsed: Double, to endElapsed: Double) -> TimeRange? {
+    public func timeRange(from startElapsed: Double, to endElapsed: Double) -> SampleRange? {
         guard startElapsed.isFinite,
               endElapsed.isFinite,
               startElapsed <= endElapsed,
@@ -725,15 +684,7 @@ public struct WorkoutTimeline: Sendable {
             return nil
         }
 
-        let span = Self.rangeSpan(from: start, to: end)
-        return TimeRange(
-            start: start,
-            end: end,
-            elapsedSeconds: span.elapsedSeconds,
-            activeSeconds: span.activeSeconds,
-            pausedSeconds: span.pausedSeconds,
-            sourcePointRange: span.sourcePointRange
-        )
+        return SampleRange(start: start, end: end)
     }
 
     // MARK: - Distance lookup
@@ -751,15 +702,17 @@ public struct WorkoutTimeline: Sendable {
             upperBound: totalDistanceMeters
         )
 
+        // The first point at or after the target. The target is at most the
+        // last distance, so there is one. Halving the length keeps the loop
+        // free of branches that depend on the data: segment detection makes
+        // this search for every window.
         var low = 0
-        var high = distanceMetersByPoint.count - 1
-        while low < high {
-            let middle = (low + high) / 2
-            if distanceMetersByPoint[middle] < target {
-                low = middle + 1
-            } else {
-                high = middle
-            }
+        var length = distanceMetersByPoint.count
+        while length > 0 {
+            let half = length >> 1
+            let isBefore = distanceMetersByPoint[low + half] < target
+            low = isBefore ? low + half + 1 : low
+            length = isBefore ? length - half - 1 : half
         }
 
         if distanceMetersByPoint[low] == target {
@@ -769,7 +722,7 @@ public struct WorkoutTimeline: Sendable {
         guard low > 0 else { return .point(0) }
         let before = low - 1
         let after = low
-        guard routePoints[before].routeSegmentIndex == routePoints[after].routeSegmentIndex else {
+        guard segmentIndexByPoint[before] == segmentIndexByPoint[after] else {
             return .point(role == .rangeStart ? after : before)
         }
 
@@ -804,7 +757,7 @@ public struct WorkoutTimeline: Sendable {
         // still include stationary timer time at the end of the workout. The
         // stop/resume rule below applies only when the duplicate run crosses a
         // route-segment boundary.
-        if routePoints[first].routeSegmentIndex == routePoints[last].routeSegmentIndex {
+        if segmentIndexByPoint[first] == segmentIndexByPoint[last] {
             return role == .rangeEnd && last == routePoints.count - 1 ? last : first
         }
 
@@ -815,7 +768,7 @@ public struct WorkoutTimeline: Sendable {
 
     private func elapsedLocation(
         at elapsed: Double,
-        boundary role: WorkoutTimeBoundaryRole
+        boundary role: WorkoutDistanceBoundaryRole
     ) -> ElapsedLocation {
         guard !routePoints.isEmpty else { return .point(0) }
         guard routePoints.count > 1 else { return .point(0) }
@@ -852,7 +805,7 @@ public struct WorkoutTimeline: Sendable {
 
         let before = insertion - 1
         let after = insertion
-        let sameSegment = routePoints[before].routeSegmentIndex == routePoints[after].routeSegmentIndex
+        let sameSegment = segmentIndexByPoint[before] == segmentIndexByPoint[after]
         let beforeTime = elapsedSecondsByPoint[before]
         let afterTime = elapsedSecondsByPoint[after]
 
@@ -871,7 +824,7 @@ public struct WorkoutTimeline: Sendable {
     private func exactElapsedBoundaryIndex(
         atLastMatchingIndex last: Int,
         elapsed: Double,
-        role: WorkoutTimeBoundaryRole
+        role: WorkoutDistanceBoundaryRole
     ) -> Int {
         // The caller already found the last equal value with an upper-bound
         // search. Find the first equal value in O(log n) as well so many laps
@@ -888,7 +841,7 @@ public struct WorkoutTimeline: Sendable {
         }
         let first = low
 
-        if routePoints[first].routeSegmentIndex == routePoints[last].routeSegmentIndex {
+        if segmentIndexByPoint[first] == segmentIndexByPoint[last] {
             return role == .rangeEnd ? last : first
         }
 
@@ -903,36 +856,21 @@ public struct WorkoutTimeline: Sendable {
     /// last point of the prior segment.
     private func segmentBoundaryIndex(first: Int, last: Int, atRangeStart: Bool) -> Int {
         if atRangeStart {
-            let resumedSegment = routePoints[last].routeSegmentIndex
+            let resumedSegment = segmentIndexByPoint[last]
             var selected = last
             while selected > first,
-                  routePoints[selected - 1].routeSegmentIndex == resumedSegment {
+                  segmentIndexByPoint[selected - 1] == resumedSegment {
                 selected -= 1
             }
             return selected
         }
-        let priorSegment = routePoints[first].routeSegmentIndex
+        let priorSegment = segmentIndexByPoint[first]
         var selected = first
         while selected < last,
-              routePoints[selected + 1].routeSegmentIndex == priorSegment {
+              segmentIndexByPoint[selected + 1] == priorSegment {
             selected += 1
         }
         return selected
-    }
-
-    /// The clocks and source points between two range boundaries: elapsed
-    /// time, active time capped at elapsed time, the paused remainder, and
-    /// every source point from the lower boundary point to the upper one.
-    private static func rangeSpan<Boundary: WorkoutTimelineRangeBoundary>(
-        from start: Boundary,
-        to end: Boundary
-    ) -> (elapsedSeconds: Double, activeSeconds: Double, pausedSeconds: Double, sourcePointRange: Range<Int>) {
-        let elapsed = safeDifference(end.elapsedSeconds, start.elapsedSeconds)
-        let active = min(safeDifference(end.activeSeconds, start.activeSeconds), elapsed)
-        let paused = safeDifference(elapsed, active)
-        let lower = min(start.pointIndex, end.pointIndex)
-        let upper = max(start.pointIndex, end.pointIndex)
-        return (elapsed, active, paused, lower..<(upper + 1))
     }
 
     // MARK: - Numeric safety
@@ -941,7 +879,7 @@ public struct WorkoutTimeline: Sendable {
         value.isFinite ? max(0, value) : 0
     }
 
-    private static func safeDifference(_ later: Double, _ earlier: Double) -> Double {
+    fileprivate static func safeDifference(_ later: Double, _ earlier: Double) -> Double {
         guard later.isFinite, earlier.isFinite else { return 0 }
         return max(0, later - earlier)
     }
@@ -955,38 +893,4 @@ public struct WorkoutTimeline: Sendable {
     private static func interpolate(_ first: Double, _ second: Double, _ fraction: Double) -> Double {
         first + ((second - first) * fraction)
     }
-
-    // MARK: - Segment-detection snapshot
-
-    /// Lightweight copy-on-write snapshot of the timeline arrays consumed by
-    /// the segment-detection kernel.
-    struct WorkoutTimelineSegmentDetectionSnapshot: Sendable {
-        let distancesMeters: [Double]
-        let elapsedSeconds: [Double]
-        let activeSeconds: [Double]
-    }
-
-    /// Returns the exact internal timeline arrays through copy-on-write so
-    /// `SegmentDetector` can build the kernel input without
-    /// recomputing any timeline values.
-    func segmentDetectionSnapshot()
-        -> WorkoutTimelineSegmentDetectionSnapshot
-    {
-        WorkoutTimelineSegmentDetectionSnapshot(
-            distancesMeters: distanceMetersByPoint,
-            elapsedSeconds: elapsedSecondsByPoint,
-            activeSeconds: activeSecondsByPoint
-        )
-    }
 }
-
-/// A range boundary sample: both distance and elapsed-time ranges measure
-/// their clocks and source points between two of these.
-private protocol WorkoutTimelineRangeBoundary {
-    var elapsedSeconds: Double { get }
-    var activeSeconds: Double { get }
-    var pointIndex: Int { get }
-}
-
-extension WorkoutTimeline.DistanceSample: WorkoutTimelineRangeBoundary {}
-extension WorkoutTimeline.ElapsedSample: WorkoutTimelineRangeBoundary {}

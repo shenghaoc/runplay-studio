@@ -10,69 +10,35 @@ enum RouteLimits {
     static let maxRouteInputSamples = 1_250_000
 }
 
-/// Selection strategies and diagnostic values of the route-quality kernel.
-enum RouteQualityDistancePolicy {
-    case coordinates, allSupplied, suppliedPerSegment, suppliedForSelection
-}
-
-enum RouteQualityDistanceSource: UInt8 {
-    case coordinates, supplied, mixed
-}
-
-struct RouteQualityKernelPolicy {
-    var maximumRunningSpeed: Double
-    var usefulAccuracy: Double
-    var minimumSpikeExcess: Double
-    var minimumSpikeDistortion: Double
-    var poorAccuracyMultiplier: Double
-    var minimumGapDistance: Double
-    var minimumGapInterval: Double
-    var minimumGapRatio: Double
-    var confirmationCount: UInt64
-    var maximumClusterStep: Double
-
-    init(
-        maximumRunningSpeed: Double, usefulAccuracy: Double,
-        minimumSpikeExcess: Double, minimumSpikeDistortion: Double, poorAccuracyMultiplier: Double,
-        minimumGapDistance: Double, minimumGapInterval: Double, minimumGapRatio: Double,
-        confirmationCount: UInt64, maximumClusterStep: Double
-    ) {
-        self.maximumRunningSpeed = maximumRunningSpeed
-        self.usefulAccuracy = usefulAccuracy
-        self.minimumSpikeExcess = minimumSpikeExcess
-        self.minimumSpikeDistortion = minimumSpikeDistortion
-        self.poorAccuracyMultiplier = poorAccuracyMultiplier
-        self.minimumGapDistance = minimumGapDistance
-        self.minimumGapInterval = minimumGapInterval
-        self.minimumGapRatio = minimumGapRatio
-        self.confirmationCount = confirmationCount
-        self.maximumClusterStep = maximumClusterStep
+extension RouteQualityPolicy {
+    /// Whether the fields that the route-quality kernel reads are finite and in range.
+    fileprivate var hasValidGeometryValues: Bool {
+        hasFiniteGeometryValues && hasGeometryValuesInRange
     }
 
-    fileprivate var isValid: Bool {
-        hasFiniteValues && hasValuesInRange
+    private var hasFiniteGeometryValues: Bool {
+        maximumPlausibleRunningSpeedMetersPerSecond.isFinite && maximumUsefulHorizontalAccuracyMeters.isFinite
+            && coordinateSpikeMinimumExcessDistanceMeters.isFinite && coordinateSpikeMinimumDistortionRatio.isFinite
+            && poorAccuracyEvidenceMultiplier.isFinite && implicitGapMinimumDistanceMeters.isFinite
+            && implicitGapMinimumTimeIntervalSeconds.isFinite && implicitGapMinimumTimeDiscontinuityRatio.isFinite
+            && relocatedClusterMaximumStepMeters.isFinite
     }
 
-    private var hasFiniteValues: Bool {
-        maximumRunningSpeed.isFinite && usefulAccuracy.isFinite
-            && minimumSpikeExcess.isFinite && minimumSpikeDistortion.isFinite
-            && poorAccuracyMultiplier.isFinite && minimumGapDistance.isFinite
-            && minimumGapInterval.isFinite && minimumGapRatio.isFinite && maximumClusterStep.isFinite
-    }
-
-    private var hasValuesInRange: Bool {
-        maximumRunningSpeed >= 0 && usefulAccuracy >= 0 && minimumSpikeExcess >= 0
-            && minimumGapDistance >= 0 && minimumGapInterval >= 0 && maximumClusterStep >= 0
-            && minimumSpikeDistortion >= 1 && minimumGapRatio >= 1
-            && poorAccuracyMultiplier >= 0 && poorAccuracyMultiplier <= 1
-            && confirmationCount >= 2 && confirmationCount <= UInt64(UInt.max)
+    private var hasGeometryValuesInRange: Bool {
+        maximumPlausibleRunningSpeedMetersPerSecond >= 0 && maximumUsefulHorizontalAccuracyMeters >= 0
+            && coordinateSpikeMinimumExcessDistanceMeters >= 0
+            && implicitGapMinimumDistanceMeters >= 0 && implicitGapMinimumTimeIntervalSeconds >= 0
+            && relocatedClusterMaximumStepMeters >= 0
+            && coordinateSpikeMinimumDistortionRatio >= 1 && implicitGapMinimumTimeDiscontinuityRatio >= 1
+            && poorAccuracyEvidenceMultiplier >= 0 && poorAccuracyEvidenceMultiplier <= 1
+            && relocatedClusterConfirmationPointCount >= 2
     }
 }
 
 struct RouteQualityOutput {
     fileprivate(set) var normalizedSegmentIndex = 0
     fileprivate(set) var normalizedDistance: Double = 0
-    fileprivate(set) var distanceSource: RouteQualityDistanceSource = .coordinates
+    fileprivate(set) var distanceSource: RouteDistanceSource = .coordinateDerived
     fileprivate(set) var retained = true
     fileprivate(set) var rejected = false
     fileprivate(set) var inferredBoundary = false
@@ -86,7 +52,7 @@ struct RouteQualityKernelResult {
     let discardedCount: Int
     let inferredGapCount: Int
     let segmentCount: Int
-    let distanceSource: RouteQualityDistanceSource
+    let distanceSource: RouteDistanceSource
     let totalDistance: Double
 }
 
@@ -97,7 +63,6 @@ struct RouteQualityKernelResult {
 typealias RouteDistanceMeasure = (Double, Double, Double, Double) -> Double
 
 enum RouteQualityError: Error, Equatable {
-    case invalidSelectionBuffer
     case invalidPolicy
     case invalidInputContract
     case resourceLimit
@@ -106,31 +71,20 @@ enum RouteQualityError: Error, Equatable {
 enum RouteQuality {
     static func process(
         _ samples: borrowing Span<RoutePoint>,
-        policy: RouteQualityKernelPolicy,
-        distancePolicy: RouteQualityDistancePolicy,
-        selection: consuming Span<Bool>?,
+        policy: RouteQualityPolicy,
+        distancePolicy: RouteDistancePolicy,
         distanceMeters: RouteDistanceMeasure? = nil
     ) throws(RouteQualityError) -> RouteQualityKernelResult {
         guard samples.count <= RouteLimits.maxRouteInputSamples else { throw .resourceLimit }
         if samples.count == 0 {
             return RouteQualityKernelResult(
                 samples: [], retainedCount: 0, discardedCount: 0, inferredGapCount: 0,
-                segmentCount: 0, distanceSource: .coordinates, totalDistance: 0
+                segmentCount: 0, distanceSource: .coordinateDerived, totalDistance: 0
             )
         }
-        guard policy.isValid else { throw .invalidPolicy }
+        guard policy.hasValidGeometryValues else { throw .invalidPolicy }
         guard validateInput(samples) else { throw .invalidInputContract }
-        let measure = distanceMeters ?? geodeticDistance
-        switch consume selection {
-        case .some(let selected):
-            guard distancePolicy == .suppliedForSelection, validateSelection(samples, selected) else {
-                throw .invalidSelectionBuffer
-            }
-            return processValidated(samples, policy, distancePolicy, selected, measure)
-        case .none:
-            guard distancePolicy != .suppliedForSelection else { throw .invalidSelectionBuffer }
-            return processValidated(samples, policy, distancePolicy, Span<Bool>(), measure)
-        }
+        return processValidated(samples, policy, distancePolicy, distanceMeters ?? geodeticDistance)
     }
 
     /// Production distance: Core Location on the WGS-84 ellipsoid.
@@ -141,17 +95,15 @@ enum RouteQuality {
     }
 
     private static func processValidated(
-        _ samples: borrowing Span<RoutePoint>, _ policy: RouteQualityKernelPolicy,
-        _ distancePolicy: RouteQualityDistancePolicy, _ selection: borrowing Span<Bool>,
-        _ measure: RouteDistanceMeasure
+        _ samples: borrowing Span<RoutePoint>, _ policy: RouteQualityPolicy,
+        _ distancePolicy: RouteDistancePolicy, _ measure: RouteDistanceMeasure
     ) -> RouteQualityKernelResult {
-
         var output = [RouteQualityOutput](repeating: RouteQualityOutput(), count: samples.count)
         var discarded = 0
         var retained = 0
         let inferredGaps: Int
         let segments: Int
-        let normalization: (source: RouteQualityDistanceSource, distance: Double)
+        let normalization: (source: RouteDistanceSource, distance: Double)
         do {
             // One exclusive window; no array copy-on-write checks in the geometry passes.
             var workspace = output.mutableSpan
@@ -163,7 +115,7 @@ enum RouteQuality {
             }
             inferredGaps = inferGaps(samples, &workspace, policy, measure)
             segments = compactSegments(samples, &workspace)
-            normalization = normalizeDistances(samples, &workspace, distancePolicy, selection, segments, measure)
+            normalization = normalizeDistances(samples, &workspace, distancePolicy, segments, measure)
         }
         return RouteQualityKernelResult(
             samples: output, retainedCount: retained, discardedCount: discarded,
@@ -225,24 +177,6 @@ enum RouteQuality {
         return true
     }
 
-    private static func validateSelection(
-        _ samples: borrowing Span<RoutePoint>, _ selection: borrowing Span<Bool>
-    ) -> Bool {
-        guard selection.count == samples.count else { return false }
-        var segment = samples[0].routeSegmentIndex
-        var value = selection[0]
-        for index in 0..<samples.count {
-            let entry = selection[index]
-            if samples[index].routeSegmentIndex != segment {
-                segment = samples[index].routeSegmentIndex
-                value = entry
-            } else if entry != value {
-                return false
-            }
-        }
-        return true
-    }
-
     private static func duration(_ first: RoutePoint, _ second: RoutePoint) -> Double {
         second.timestamp.timeIntervalSinceReferenceDate - first.timestamp.timeIntervalSinceReferenceDate
     }
@@ -265,17 +199,17 @@ enum RouteQuality {
 
     private static func poorAccuracySupportsRejection(
         _ previous: RoutePoint, _ candidate: RoutePoint,
-        _ next: RoutePoint, _ policy: RouteQualityKernelPolicy
+        _ next: RoutePoint, _ policy: RouteQualityPolicy
     ) -> Bool {
-        guard let accuracy = candidate.horizontalAccuracy, accuracy > policy.usefulAccuracy else { return false }
+        guard let accuracy = candidate.horizontalAccuracy, accuracy > policy.maximumUsefulHorizontalAccuracyMeters else { return false }
         var anyNeighbour = false
         if let previous = previous.horizontalAccuracy {
             anyNeighbour = true
-            guard previous <= policy.usefulAccuracy && previous < accuracy else { return false }
+            guard previous <= policy.maximumUsefulHorizontalAccuracyMeters && previous < accuracy else { return false }
         }
         if let next = next.horizontalAccuracy {
             anyNeighbour = true
-            guard next <= policy.usefulAccuracy && next < accuracy else { return false }
+            guard next <= policy.maximumUsefulHorizontalAccuracyMeters && next < accuracy else { return false }
         }
         return anyNeighbour
     }
@@ -285,13 +219,13 @@ enum RouteQuality {
     @inline(__always)
     private static func isSpikeCandidate(
         _ previous: RoutePoint, _ candidate: RoutePoint,
-        _ next: RoutePoint, _ policy: RouteQualityKernelPolicy, _ measure: RouteDistanceMeasure
+        _ next: RoutePoint, _ policy: RouteQualityPolicy, _ measure: RouteDistanceMeasure
     ) -> Bool {
         guard previous.routeSegmentIndex == candidate.routeSegmentIndex,
               candidate.routeSegmentIndex == next.routeSegmentIndex,
-              let inbound = impliedSpeed(measure, previous, candidate), inbound > policy.maximumRunningSpeed,
-              let outbound = impliedSpeed(measure, candidate, next), outbound > policy.maximumRunningSpeed,
-              let bridge = impliedSpeed(measure, previous, next), bridge <= policy.maximumRunningSpeed
+              let inbound = impliedSpeed(measure, previous, candidate), inbound > policy.maximumPlausibleRunningSpeedMetersPerSecond,
+              let outbound = impliedSpeed(measure, candidate, next), outbound > policy.maximumPlausibleRunningSpeedMetersPerSecond,
+              let bridge = impliedSpeed(measure, previous, next), bridge <= policy.maximumPlausibleRunningSpeedMetersPerSecond
         else { return false }
         let inboundDistance = distance(measure, previous, candidate)
         let outboundDistance = distance(measure, candidate, next)
@@ -299,13 +233,13 @@ enum RouteQuality {
         let pathDistance = inboundDistance + outboundDistance
         let distortion = pathDistance / max(1, bridgeDistance)
         let accuracySupports = poorAccuracySupportsRejection(previous, candidate, next, policy)
-        let requiredExcess = policy.minimumSpikeExcess * (accuracySupports ? policy.poorAccuracyMultiplier : 1)
-        return pathDistance - bridgeDistance >= requiredExcess && distortion >= policy.minimumSpikeDistortion
+        let requiredExcess = policy.coordinateSpikeMinimumExcessDistanceMeters * (accuracySupports ? policy.poorAccuracyEvidenceMultiplier : 1)
+        return pathDistance - bridgeDistance >= requiredExcess && distortion >= policy.coordinateSpikeMinimumDistortionRatio
     }
 
     private static func markCandidates(
         _ samples: borrowing Span<RoutePoint>, _ output: inout MutableSpan<RouteQualityOutput>,
-        _ policy: RouteQualityKernelPolicy, _ measure: RouteDistanceMeasure
+        _ policy: RouteQualityPolicy, _ measure: RouteDistanceMeasure
     ) {
         guard samples.count >= 3 else { return }
         let interior = 1..<(samples.count - 1)
@@ -328,9 +262,9 @@ enum RouteQuality {
 
 extension RouteQuality {
     private static func confirmationEnd(
-        _ output: borrowing Span<RouteQualityOutput>, start: Int, count: UInt64
+        _ output: borrowing Span<RouteQualityOutput>, start: Int, count: Int
     ) -> Int {
-        var seen: UInt64 = 0
+        var seen = 0
         for index in start..<output.count where output[index].retained {
             seen += 1
             if seen == count { return index + 1 }
@@ -340,10 +274,10 @@ extension RouteQuality {
 
     private static func confirmsTimeDiscontinuity(
         _ interval: Double, _ samples: borrowing Span<RoutePoint>,
-        _ output: borrowing Span<RouteQualityOutput>, start: Int, policy: RouteQualityKernelPolicy
+        _ output: borrowing Span<RouteQualityOutput>, start: Int, policy: RouteQualityPolicy
     ) -> Bool {
         guard interval.isFinite, interval > 0 else { return false }
-        let end = confirmationEnd(output, start: start, count: policy.confirmationCount)
+        let end = confirmationEnd(output, start: start, count: policy.relocatedClusterConfirmationPointCount)
         guard end <= output.count else { return false }
 
         var longest = 0.0
@@ -355,14 +289,14 @@ extension RouteQuality {
             previous = index
         }
         guard longest > 0 else { return false }
-        return interval / longest >= policy.minimumGapRatio
+        return interval / longest >= policy.implicitGapMinimumTimeDiscontinuityRatio
     }
 
     private static func confirmsRelocatedCluster(
         _ samples: borrowing Span<RoutePoint>, _ output: borrowing Span<RouteQualityOutput>,
-        start: Int, policy: RouteQualityKernelPolicy, measure: RouteDistanceMeasure
+        start: Int, policy: RouteQualityPolicy, measure: RouteDistanceMeasure
     ) -> Bool {
-        let end = confirmationEnd(output, start: start, count: policy.confirmationCount)
+        let end = confirmationEnd(output, start: start, count: policy.relocatedClusterConfirmationPointCount)
         guard end <= output.count else { return false }
         let segment = samples[start].routeSegmentIndex
         var retained = 0
@@ -378,8 +312,8 @@ extension RouteQuality {
             let step = distance(measure, previous, current)
             let interval = duration(previous, current)
             if interval.isFinite && interval > 0 {
-                guard step / interval <= policy.maximumRunningSpeed else { return false }
-            } else if step > policy.maximumClusterStep {
+                guard step / interval <= policy.maximumPlausibleRunningSpeedMetersPerSecond else { return false }
+            } else if step > policy.relocatedClusterMaximumStepMeters {
                 return false
             }
             previousIndex = index
@@ -389,12 +323,12 @@ extension RouteQuality {
 
     private static func inferGaps(
         _ samples: borrowing Span<RoutePoint>, _ output: inout MutableSpan<RouteQualityOutput>,
-        _ policy: RouteQualityKernelPolicy, _ measure: RouteDistanceMeasure
+        _ policy: RouteQualityPolicy, _ measure: RouteDistanceMeasure
     ) -> Int {
-        var retainedCount: UInt64 = 0
+        var retainedCount = 0
         for index in 0..<output.count where output[index].retained { retainedCount += 1 }
-        // A confirmation count of `UInt64.max` wraps to zero, not a trap.
-        guard retainedCount >= (policy.confirmationCount &+ 1) else { return 0 }
+        // A confirmation count of `Int.max` wraps, not a trap; no cluster can then confirm a gap.
+        guard retainedCount >= (policy.relocatedClusterConfirmationPointCount &+ 1) else { return 0 }
 
         var count = 0
         var previousIndex = samples.count
@@ -405,10 +339,10 @@ extension RouteQuality {
             let current = samples[index]
             guard previous.routeSegmentIndex == current.routeSegmentIndex else { continue }
             let jump = distance(measure, previous, current)
-            guard jump >= policy.minimumGapDistance else { continue }
+            guard jump >= policy.implicitGapMinimumDistanceMeters else { continue }
             let interval = duration(previous, current)
-            let implausiblyFast = interval.isFinite && interval > 0 && jump / interval > policy.maximumRunningSpeed
-            let longDiscontinuity = interval.isFinite && interval >= policy.minimumGapInterval
+            let implausiblyFast = interval.isFinite && interval > 0 && jump / interval > policy.maximumPlausibleRunningSpeedMetersPerSecond
+            let longDiscontinuity = interval.isFinite && interval >= policy.implicitGapMinimumTimeIntervalSeconds
                 && confirmsTimeDiscontinuity(interval, samples, output.span, start: index, policy: policy)
             if (implausiblyFast || longDiscontinuity)
                 && confirmsRelocatedCluster(samples, output.span, start: index, policy: policy, measure: measure)
@@ -487,23 +421,25 @@ extension RouteQuality {
 
     private static func normalizeDistances(
         _ samples: borrowing Span<RoutePoint>, _ output: inout MutableSpan<RouteQualityOutput>,
-        _ policy: RouteQualityDistancePolicy, _ selection: borrowing Span<Bool>, _ segmentCount: Int,
-        _ measure: RouteDistanceMeasure
-    ) -> (source: RouteQualityDistanceSource, distance: Double) {
-        guard segmentCount > 0 else { return (.coordinates, 0) }
+        _ policy: RouteDistancePolicy, _ segmentCount: Int, _ measure: RouteDistanceMeasure
+    ) -> (source: RouteDistanceSource, distance: Double) {
+        guard segmentCount > 0 else { return (.coordinateDerived, 0) }
         var suppliedCount = 0
         var cumulativeDistance = 0.0
-        let allSegmentsValid = policy == .allSupplied && everySegmentSupplied(samples, output.span)
+        var allSegmentsValid = false
+        if case .useSuppliedDistancesWhenValid = policy {
+            allSegmentsValid = everySegmentSupplied(samples, output.span)
+        }
 
         var first = nextRetained(output.span, from: 0)
         while first < samples.count {
             let scan = scanSegment(samples, output.span, start: first, segment: output[first].normalizedSegmentIndex)
             let useSupplied = usesSuppliedDistance(
-                policy, allSegmentsValid: allSegmentsValid, selection: selection, at: first,
-                suppliedValid: scan.suppliedValid
+                policy, allSegmentsValid: allSegmentsValid,
+                sourceSegment: samples[first].routeSegmentIndex, suppliedValid: scan.suppliedValid
             )
             if useSupplied { suppliedCount += 1 }
-            let source: RouteQualityDistanceSource = useSupplied ? .supplied : .coordinates
+            let source: RouteDistanceSource = useSupplied ? .deviceSupplied : .coordinateDerived
             let suppliedBase = samples[first].distanceFromStartMeters
             var previous = samples.count
             for index in first..<scan.end where output[index].retained {
@@ -532,28 +468,27 @@ extension RouteQuality {
         return (routeDistanceSource(suppliedCount: suppliedCount, segmentCount: segmentCount), cumulativeDistance)
     }
 
-    /// Whether the segment that starts at `first` takes its distances from the
-    /// supplied values under `policy`. `selection` is read only for
-    /// `.suppliedForSelection`; it is empty for every other policy.
+    /// Whether a segment takes its distances from the supplied values under
+    /// `policy`. `sourceSegment` is the segment index of its first point in
+    /// the input.
     @inline(__always)
     private static func usesSuppliedDistance(
-        _ policy: RouteQualityDistancePolicy, allSegmentsValid: Bool, selection: borrowing Span<Bool>,
-        at first: Int, suppliedValid: Bool
+        _ policy: RouteDistancePolicy, allSegmentsValid: Bool, sourceSegment: Int, suppliedValid: Bool
     ) -> Bool {
         switch policy {
-        case .coordinates: false
-        case .allSupplied: allSegmentsValid
-        case .suppliedPerSegment: suppliedValid
-        case .suppliedForSelection: selection[first] && suppliedValid
+        case .computeFromCoordinates: false
+        case .useSuppliedDistancesWhenValid: allSegmentsValid
+        case .useSuppliedDistancesPerSegment: suppliedValid
+        case .useSuppliedDistancesForSegments(let selected): selected.contains(sourceSegment) && suppliedValid
         }
     }
 
     /// The route's distance source from how many of its segments used supplied distances.
-    private static func routeDistanceSource(suppliedCount: Int, segmentCount: Int) -> RouteQualityDistanceSource {
+    private static func routeDistanceSource(suppliedCount: Int, segmentCount: Int) -> RouteDistanceSource {
         if suppliedCount == 0 {
-            .coordinates
+            .coordinateDerived
         } else if suppliedCount == segmentCount {
-            .supplied
+            .deviceSupplied
         } else {
             .mixed
         }

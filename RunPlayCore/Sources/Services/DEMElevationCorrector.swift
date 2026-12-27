@@ -194,8 +194,8 @@ public struct DEMElevationCorrector: Sendable {
     /// Plans the tiles the route reads, loads them from `source`, and samples
     /// them. That is two kernel calls per route, with the tile load between
     /// them. Returns nil when the route needs more tiles than the budget
-    /// allows. Cancellation is checked during conversion and around each kernel
-    /// call and the tile load, never inside a kernel call.
+    /// allows. Cancellation is checked around each kernel call and the tile
+    /// load, never inside a kernel call.
     func sampleRoute(
         _ routePoints: [RoutePoint],
         source: any DEMTileSource,
@@ -206,10 +206,7 @@ public struct DEMElevationCorrector: Sendable {
             throw DEMElevationCorrectionError.routeTooLarge
         }
         if isCancelled() { throw CancellationError() }
-        let samples = try routeSamples(routePoints, isCancelled: isCancelled)
-
-        if isCancelled() { throw CancellationError() }
-        guard let planned = try Self.planTiles(samples, policy: samplingPolicy) else { return nil }
+        guard let planned = try Self.planTiles(routePoints, policy: samplingPolicy) else { return nil }
         if isCancelled() { throw CancellationError() }
 
         let accepted = planned.isEmpty
@@ -228,7 +225,7 @@ public struct DEMElevationCorrector: Sendable {
         let result: DemSamplingResult
         do {
             result = try DemElevationSampling.sample(
-                samples: samples.span, policy: samplingPolicy,
+                samples: routePoints.span, policy: samplingPolicy,
                 tiles: directory.keys.span, tileHeights: directory.heights.span
             )
         } catch {
@@ -242,28 +239,13 @@ public struct DEMElevationCorrector: Sendable {
         )
     }
 
-    /// One kernel sample per route point.
-    private func routeSamples(
-        _ routePoints: [RoutePoint], isCancelled: @Sendable () -> Bool
-    ) throws -> [DemRouteSample] {
-        let stride = max(1, policy.cancellationCheckStride)
-        var samples = [DemRouteSample]()
-        samples.reserveCapacity(routePoints.count)
-        for (index, point) in routePoints.enumerated() {
-            if index.isMultiple(of: stride), isCancelled() { throw CancellationError() }
-            samples.append(DemRouteSample(latitudeDegrees: point.latitude, longitudeDegrees: point.longitude))
-        }
-        return samples
-    }
-
-    /// The planning kernel call: every tile the samples read, ascending by
+    /// The planning kernel call: every tile the route reads, ascending by
     /// (y, x), or nil when the route needs more tiles than the budget allows.
     private static func planTiles(
-        _ samples: [DemRouteSample], policy: DemSamplingPolicy
+        _ routePoints: [RoutePoint], policy: DemSamplingPolicy
     ) throws -> [DEMTileKey]? {
         do {
-            return try DemTilePlanning.plan(samples: samples.span, policy: policy)
-                .tiles.map { DEMTileKey(x: Int($0.x), y: Int($0.y)) }
+            return try DemTilePlanning.plan(samples: routePoints.span, policy: policy).tiles
         } catch {
             switch error {
             case .tileBudgetExceeded: return nil
@@ -277,14 +259,14 @@ public struct DEMElevationCorrector: Sendable {
     /// (y, x), with every tile's heights in directory order.
     private static func tileDirectory(
         _ tiles: [DEMDecodedTile], tileSize: Int, isCancelled: @Sendable () -> Bool
-    ) throws -> (keys: [DemTileKey], heights: [Float]) {
-        var keys = [DemTileKey]()
+    ) throws -> (keys: [DEMTileKey], heights: [Float]) {
+        var keys = [DEMTileKey]()
         keys.reserveCapacity(tiles.count)
         var heights = [Float]()
         heights.reserveCapacity(tiles.count * tileSize * tileSize)
         for tile in tiles.sorted(by: { $0.key < $1.key }) {
             if isCancelled() { throw CancellationError() }
-            keys.append(DemTileKey(x: UInt32(tile.key.x), y: UInt32(tile.key.y)))
+            keys.append(tile.key)
             heights.append(contentsOf: tile.heightsMeters)
         }
         return (keys, heights)

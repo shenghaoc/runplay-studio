@@ -283,7 +283,7 @@ Settings → Elevation. RunPlay Studio never downloads tiles. You get them with
 your own tools, and the app only reads the folder you chose.
 
 `Application Support/RunPlayStudio/dem-tiles.json` stores the folder's display
-name, an opaque **security-scoped bookmark** (it can name the folder path; it is
+name, an opaque **bookmark** (it can name the folder path; it is
 never uploaded or exported), the zoom levels found, the zoom and tile size in
 use, a minted folder identifier, and the "Correct new imports" flag. The app
 reads tiles from disk and decodes them in memory. Decoded heights stay in a

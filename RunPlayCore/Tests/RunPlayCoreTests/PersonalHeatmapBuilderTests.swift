@@ -264,7 +264,7 @@ import Testing
         #expect(a.cells.map(\.id) == a.cells.map(\.id).sorted())
     }
 
-    // MARK: - Distance and diagnostics
+    // MARK: - Distance and exclusions
 
     @Test func testTotalDistanceUsesSummaryNotCellCount() throws {
         let line = eastWestLine(startLon: 103.80, endLon: 103.81, steps: 4)
@@ -277,7 +277,7 @@ import Testing
         #expect(abs(snapshot.statistics.totalDistanceMeters - 3_234) <= 0.001)
     }
 
-    @Test func testDiagnosticsPopulated() throws {
+    @Test func testRunWithoutRouteIsCountedAsExcluded() throws {
         let line = eastWestLine(startLon: 103.80, endLon: 103.81, steps: 4)
         let w = workout(points: line, startDate: origin)
         let empty = workout(points: [], startDate: origin)
@@ -285,13 +285,8 @@ import Testing
             workouts: [w, empty],
             configuration: PersonalHeatmapConfiguration(cellSizeMeters: 50)
         )
-        #expect(snapshot.diagnostics.totalCandidateWorkouts == 2)
-        #expect(snapshot.diagnostics.includedWorkouts == 1)
-        #expect(snapshot.diagnostics.excludedNoRouteWorkouts == 1)
         #expect(snapshot.statistics.includedWorkoutCount == 1)
         #expect(snapshot.statistics.excludedNoRouteWorkoutCount == 1)
-        #expect(snapshot.diagnostics.renderedCellCount == snapshot.cells.count)
-        #expect(snapshot.diagnostics.aggregatedCellCount >= snapshot.cells.count)
     }
 
     // MARK: - Cancellation
@@ -331,7 +326,6 @@ import Testing
         )
         // No corridor of cells between continents; endpoint cells remain visible
         // without inventing travel across the invalid interval.
-        #expect(snapshot.diagnostics.invalidRouteIntervalsSkipped >= 1)
         #expect(snapshot.cells.count == 2)
     }
 

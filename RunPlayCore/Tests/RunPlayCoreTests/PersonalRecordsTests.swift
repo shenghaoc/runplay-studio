@@ -57,10 +57,13 @@ import Testing
             routePoints: points,
             elevationProfile: ElevationProfile(routePoints: points)
         )
-        return SegmentDetector.detectPersonalRecords(
+        let detection = try? SegmentDetector.detectSegmentsAndPersonalRecords(
             from: RunWorkout(routePoints: points),
-            context: context
+            context: context,
+            policy: .runningDefault,
+            isCancelled: { false }
         )
+        return WorkoutPersonalRecords(windows: detection?.records ?? [])
     }
 
     // MARK: - Detection
@@ -85,6 +88,24 @@ import Testing
                 "\(window.category.displayName) constant-pace value"
             )
         }
+    }
+
+    /// A route exactly as long as a window gives that window the whole run.
+    @Test func testMarathonLongRouteYieldsTheWholeRunWindow() throws {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let points = [0.0, 21_097.5, 42_195].map { distance in
+            RoutePoint(
+                timestamp: start.addingTimeInterval(distance * 0.3),
+                latitude: 1 + distance / 100_000,
+                longitude: 1,
+                distanceFromStartMeters: distance,
+                elapsedSeconds: distance * 0.3
+            )
+        }
+        let marathon = try #require(detectRecords(points).windows.first { $0.category == .fastestMarathon })
+        #expect(marathon.startDistanceMeters == 0)
+        #expect(marathon.endDistanceMeters == 42_195)
+        #expect(abs(marathon.paceSecondsPerKilometer - 300) < 1e-9)
     }
 
     @Test func testRecordWindowSpanningPauseCountsIt() {

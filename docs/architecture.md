@@ -208,7 +208,6 @@ an `internal` `enum` that one or two Core services call.
 | --- | --- |
 | `RouteQuality` | `RouteQualityProcessor` |
 | `ElevationProfileKernel` | `ElevationProfile` |
-| `SegmentDetection` | `SegmentDetector` |
 | `RouteAlignmentDtw` | `ConstrainedDynamicTimeWarpingAligner`, `RouteGroupingMatcher` |
 | `PersonalHeatmapCoverage` | `PersonalHeatmapBuilder` |
 | `DemTilePlanning`, `DemElevationSampling` | `DEMElevationCorrector` |

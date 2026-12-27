@@ -79,15 +79,14 @@ import Testing
         let view = ComparisonChartView(
             metrics: samples.map {
                 ComparisonMetricPoint(
-                    distanceMeters: $0.distance, primaryPace: $0.pace, comparisonPace: $0.pace, paceDelta: 0,
-                    primaryElevation: nil, comparisonElevation: nil, primaryHR: nil, comparisonHR: nil
+                    distanceMeters: $0.distance, primaryPace: $0.pace, comparisonPace: $0.pace
                 )
             },
             alignedMetrics: samples.map {
                 AlignedComparisonMetricPoint(
                     alignedProgressMeters: $0.distance, primaryDistanceMeters: $0.distance,
                     comparisonDistanceMeters: $0.distance, primaryPace: $0.pace, comparisonPace: $0.pace,
-                    paceDelta: 0, spatialSeparationMeters: 0, blockIndex: 0
+                    spatialSeparationMeters: 0, blockIndex: 0
                 )
             },
             alignmentMode: mode,

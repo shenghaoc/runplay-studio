@@ -28,57 +28,6 @@ struct FITDecoder {
 
     public init() {}
 
-    /// Session selection result.
-    enum SessionSelection: Sendable {
-        /// Exactly one GPS-bearing running session found.
-        case selected(FITSessionMessage, index: Int)
-        /// No session messages but valid GPS records exist (legacy fallback).
-        case legacyFallback
-    }
-
-    /// Convert a decoded FIT file to RoutePoints with session-aware segmentation.
-    ///
-    /// Implements the session selection policy:
-    /// - No sessions but valid GPS records: legacy fallback
-    /// - Exactly one GPS-bearing running session: select it
-    /// - Non-running sessions + one running session: select running
-    /// - Multiple GPS-bearing running sessions: reject as ambiguous
-    /// - Non-running only: reject
-    ///
-    /// Multi-session containers reach `FITSessionImportService` instead, which
-    /// decodes each selected session by explicit index.
-    public static func decode(decodedFile: FITDecodedFile) throws -> [RoutePoint] {
-        RoutePointSanitizer.normalize(
-            try decodeRaw(decodedFile: decodedFile),
-            distancePolicy: .useSuppliedDistancesPerSegment
-        )
-    }
-
-    /// Decode source fields and explicit timer-event segments without route
-    /// quality normalization.
-    static func decodeRaw(decodedFile: FITDecodedFile) throws -> [RoutePoint] {
-        try decodeRawResult(decodedFile: decodedFile).routePoints
-    }
-
-    /// Apply the single-workout session selection policy, then decode by index.
-    ///
-    /// This is a thin wrapper: the selection policy and the decoding are two
-    /// separate steps so batch import can skip the former without duplicating
-    /// the latter.
-    static func decodeRawResult(
-        decodedFile: FITDecodedFile
-    ) throws -> FITDecodedRouteResult {
-        switch try selectSession(from: decodedFile) {
-        case .selected(_, let sessionIndex):
-            return try decodeRawResult(
-                index: try FITSessionMessageIndex.build(decodedFile: decodedFile),
-                sessionIndex: sessionIndex
-            )
-        case .legacyFallback:
-            return try decodeLegacyWholeFile(decodedFile: decodedFile)
-        }
-    }
-
     /// Decode every record with no session scoping and no timer segmentation.
     ///
     /// Reached when the selection policy finds no GPS-bearing session: either
@@ -130,24 +79,22 @@ struct FITDecoder {
         )
     }
 
-    /// Select a session and return both the session and its index.
-    /// Returns nil if legacy fallback should be used.
-    static func selectedSessionIndex(from decodedFile: FITDecodedFile) throws -> Int? {
-        let selection = try selectSession(from: decodedFile)
-        switch selection {
-        case .selected(_, let index):
-            return index
-        case .legacyFallback:
-            return nil
-        }
-    }
-
     // MARK: - Session Selection
 
-    /// Select the appropriate session from the decoded FIT file.
-    private static func selectSession(from decodedFile: FITDecodedFile) throws -> SessionSelection {
+    /// The index of the one session a single-workout import reads, or nil
+    /// for the legacy whole-file fallback.
+    ///
+    /// - No sessions but valid GPS records: legacy fallback
+    /// - Exactly one GPS-bearing running session: select it
+    /// - Non-running sessions + one running session: select running
+    /// - Multiple GPS-bearing running sessions: reject as ambiguous
+    /// - Non-running only: reject
+    ///
+    /// Multi-session containers reach `FITSessionImportService` instead, which
+    /// decodes each selected session by explicit index.
+    static func selectedSessionIndex(from decodedFile: FITDecodedFile) throws -> Int? {
         if decodedFile.sessions.isEmpty {
-            return .legacyFallback
+            return nil
         }
 
         let sessionsWithRecordGPS = sessionIndicesWithRecordGPS(in: decodedFile)
@@ -175,13 +122,13 @@ struct FITDecoder {
         let anyGPSSessions = gpsSessions.filter { $0.hasGPS }
 
         if gpsRunningSessions.count == 1 {
-            return .selected(gpsRunningSessions[0].session, index: gpsRunningSessions[0].index)
+            return gpsRunningSessions[0].index
         } else if gpsRunningSessions.count > 1 {
             throw WorkoutImportError.parsingError(
                 coreLocalized("This FIT file contains \(gpsRunningSessions.count) runs. Only single-run files are supported.")
             )
         } else if anyGPSSessions.isEmpty {
-            return .legacyFallback
+            return nil
         } else {
             let hasNonRunningSessions = gpsSessions.contains { entry in
                 entry.hasGPS && FITSportPolicy.classify(session: entry.session) == .unsupported
@@ -198,7 +145,7 @@ struct FITDecoder {
                 )
             }
 
-            return .legacyFallback
+            return nil
         }
     }
 

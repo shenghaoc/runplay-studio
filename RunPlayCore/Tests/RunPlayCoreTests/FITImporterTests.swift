@@ -216,8 +216,8 @@ import Testing
 
         let direct = try importer.importWorkout(from: url)
         let decodedFile = try FITParser.parse(data: data)
-        let viaBuilder = try importer.importSession(
-            from: decodedFile,
+        let viaBuilder = try importer.buildSession(
+            index: try FITSessionMessageIndex.build(decodedFile: decodedFile),
             sessionIndex: 0,
             suggestedName: direct.metadata.name ?? "",
             provenance: direct.importProvenance

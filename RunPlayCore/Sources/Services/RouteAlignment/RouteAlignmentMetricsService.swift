@@ -61,7 +61,7 @@ public struct RouteAlignmentMetricsService: Sendable {
             start: comparisonStart?.activeSeconds
         )
 
-        func moving(at sample: WorkoutTimeline.DistanceSample?, context: WorkoutAnalysisContext, timeline: WorkoutTimeline) -> Double? {
+        func moving(at sample: WorkoutTimeline.Sample?, context: WorkoutAnalysisContext, timeline: WorkoutTimeline) -> Double? {
             guard let sample else { return nil }
             return context.movementProfile?.movingSeconds(
                 at: sample,
@@ -69,7 +69,7 @@ public struct RouteAlignmentMetricsService: Sendable {
                 timeline: timeline
             )
         }
-        func stopped(at sample: WorkoutTimeline.DistanceSample?, context: WorkoutAnalysisContext, timeline: WorkoutTimeline) -> Double? {
+        func stopped(at sample: WorkoutTimeline.Sample?, context: WorkoutAnalysisContext, timeline: WorkoutTimeline) -> Double? {
             guard let sample else { return nil }
             return context.movementProfile?.stoppedSeconds(
                 at: sample,
@@ -168,7 +168,6 @@ public struct RouteAlignmentMetricsService: Sendable {
                             comparisonDistanceMeters: position.comparisonDistanceMeters,
                             primaryPace: primaryPace,
                             comparisonPace: comparisonPace,
-                            paceDelta: optionalDifference(primaryPace, comparisonPace),
                             spatialSeparationMeters: position.spatialSeparationMeters,
                             blockIndex: block.id
                         )

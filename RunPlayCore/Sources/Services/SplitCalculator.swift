@@ -3,38 +3,19 @@ import Foundation
 /// Calculates global kilometer splits from a running workout.
 public struct SplitCalculator {
 
+    /// The splits of a workout, with the default policy.
     public static func calculateSplits(from workout: RunWorkout) -> [RunSplit] {
-        calculateSplits(from: workout, context: WorkoutAnalysisContext(workout: workout))
-    }
-
-    /// Route-segment boundaries do not reset cumulative split distance. A pause
-    /// exactly on a split boundary is excluded from both neighboring splits by
-    /// the timeline's explicit range-start/range-end rule.
-    public static func calculateSplits(
-        from workout: RunWorkout,
-        timeline: WorkoutTimeline
-    ) -> [RunSplit] {
-        calculateSplits(
-            from: workout,
-            context: WorkoutAnalysisContext(
-                timeline: timeline,
-                elevationProfile: ElevationProfile(routePoints: workout.routePoints)
-            )
-        )
-    }
-
-    public static func calculateSplits(
-        from workout: RunWorkout,
-        context: WorkoutAnalysisContext
-    ) -> [RunSplit] {
         (try? calculateSplits(
             from: workout,
-            context: context,
+            context: WorkoutAnalysisContext(workout: workout),
             policy: .runningDefault,
             isCancelled: { false }
         )) ?? []
     }
 
+    /// Route-segment boundaries do not reset cumulative split distance. A pause
+    /// exactly on a split boundary is excluded from both neighboring splits by
+    /// the timeline's explicit range-start/range-end rule.
     static func calculateSplits(
         from workout: RunWorkout,
         context: WorkoutAnalysisContext,

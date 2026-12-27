@@ -13,7 +13,7 @@ import Testing
         ])
 
         let decoded = try FITParser.parse(data: data)
-        let points = try FITDecoder.decode(decodedFile: decoded)
+        let points = try Self.importedRoutePoints(decoded)
 
         #expect(points.count == 2)
         #expect(points[0].latitude > 0)
@@ -140,15 +140,20 @@ import Testing
         #expect(cancellationChecks == 2)
     }
 
-    @Test func testFITDecoderReturnsEmptyWhenGPSRecordsHaveNoTimestamps() throws {
+    @Test func testImportRefusesGPSRecordsThatHaveNoTimestamps() throws {
         let records = [
             Self.record(timestamp: nil, latDegrees: 37.7749, lonDegrees: -122.4194, distanceMeters: 0),
             Self.record(timestamp: nil, latDegrees: 37.7750, lonDegrees: -122.4195, distanceMeters: 20)
         ]
+        let decodedFile = FITDecodedFile(records: records)
 
-        let points = try FITDecoder.decode(decodedFile: FITDecodedFile(records: records))
-
-        #expect(points.isEmpty)
+        #expect(try Self.decodedRoutePoints(decodedFile).isEmpty)
+        let error = #expect(throws: WorkoutImportError.self) {
+            try Self.importedRoutePoints(decodedFile)
+        }
+        if case .missingData = error {} else {
+            Issue.record("Expected missingData, got \(String(describing: error))")
+        }
     }
 
     @Test func testFITDecoderInterpolatesPartialTimestamps() throws {
@@ -159,7 +164,7 @@ import Testing
             Self.record(timestamp: nil, latDegrees: 37.7752, lonDegrees: -122.4197, distanceMeters: 60)
         ]
 
-        let points = try FITDecoder.decode(decodedFile: FITDecodedFile(records: records))
+        let points = try Self.importedRoutePoints(FITDecodedFile(records: records))
 
         #expect(points.count == 4)
         #expect(abs(points[1].timestamp.timeIntervalSince(points[0].timestamp) - 10) <= 0.001)
@@ -475,7 +480,7 @@ import Testing
 
         // Verify enhanced altitude is retained as source data while the route
         // quality pipeline rejects an impossible device speed.
-        let points = try FITDecoder.decode(decodedFile: decoded)
+        let points = try Self.importedRoutePoints(decoded)
         #expect(points.count == 1)
         // enhanced altitude: (100000 / 5.0) - 500 = 19500.0
         #expect(abs((points[0].altitudeMeters ?? 0) - 19_500.0) <= 0.01)
@@ -493,7 +498,7 @@ import Testing
         record.altitude = 2_550 // 10m
         record.speed = 3_500 // 3.5m/s
 
-        let points = try FITDecoder.decode(decodedFile: FITDecodedFile(records: [record]))
+        let points = try Self.importedRoutePoints(FITDecodedFile(records: [record]))
 
         #expect(points[0].altitudeMeters == 10.0)
         #expect(points[0].speedMetersPerSecond == 3.5)
@@ -517,7 +522,7 @@ import Testing
             Self.record(timestamp: 1_000_101, latDegrees: 37.7751, lonDegrees: -122.4196, distanceMeters: 40)
         ]
 
-        let points = try FITDecoder.decode(decodedFile: decodedFile)
+        let points = try Self.importedRoutePoints(decodedFile)
 
         #expect(points.count == 2)
     }
@@ -542,7 +547,7 @@ import Testing
             ))
         }
 
-        let points = try FITDecoder.decode(decodedFile: decodedFile)
+        let points = try Self.importedRoutePoints(decodedFile)
         #expect(points.count == 5)
     }
 
@@ -556,7 +561,7 @@ import Testing
         decodedFile.sessions = [session]
 
         let error = #expect(throws: (any Error).self) {
-            try FITDecoder.decode(decodedFile: decodedFile)
+            try Self.importedRoutePoints(decodedFile)
         }
         if let error {
             if case WorkoutImportError.parsingError(let message) = error {
@@ -611,7 +616,7 @@ import Testing
             decodedFile.records.append(record)
         }
 
-        let points = try FITDecoder.decode(decodedFile: decodedFile)
+        let points = try Self.importedRoutePoints(decodedFile)
         // The record collected during the paused interval is excluded, and the
         // resumed route starts a new segment without a geographic distance jump.
         #expect(points.count == 5)
@@ -657,7 +662,7 @@ import Testing
         resume.eventType = FITTimerEventType.start.rawValue
         decodedFile.events = [start, stop, resume]
 
-        let points = try FITDecoder.decodeRaw(decodedFile: decodedFile)
+        let points = try Self.decodedRoutePoints(decodedFile)
 
         #expect(points.count == 4)
         #expect(points.map(\.routeSegmentIndex) == [0, 0, 1, 1])
@@ -693,7 +698,7 @@ import Testing
         resume.eventType = FITTimerEventType.start.rawValue
         decodedFile.events = [start, stop, resume]
 
-        let points = try FITDecoder.decodeRaw(decodedFile: decodedFile)
+        let points = try Self.decodedRoutePoints(decodedFile)
 
         #expect(points.count == 3)
         #expect(points.map(\.routeSegmentIndex) == [0, 0, 1])
@@ -743,7 +748,7 @@ import Testing
             decodedFile.events.append(stop)
         }
 
-        let points = try FITDecoder.decodeRaw(decodedFile: decodedFile)
+        let points = try Self.decodedRoutePoints(decodedFile)
 
         #expect(points.count == cycleCount * activeRecordsPerCycle)
         #expect(points.prefix(activeRecordsPerCycle).map(\.routeSegmentIndex) == Array(repeating: 0, count: activeRecordsPerCycle))
@@ -752,6 +757,28 @@ import Testing
     }
 
     // MARK: - Helpers
+
+    /// The route points of a direct file import: session selection, decode,
+    /// then the analyzer's normalization.
+    private static func importedRoutePoints(_ decodedFile: FITDecodedFile) throws -> [RoutePoint] {
+        try FITImporter().buildSession(
+            index: try FITSessionMessageIndex.build(decodedFile: decodedFile),
+            sessionIndex: try FITDecoder.selectedSessionIndex(from: decodedFile),
+            suggestedName: "test",
+            provenance: nil
+        ).routePoints
+    }
+
+    /// The same import's route points before normalization.
+    private static func decodedRoutePoints(_ decodedFile: FITDecodedFile) throws -> [RoutePoint] {
+        guard let sessionIndex = try FITDecoder.selectedSessionIndex(from: decodedFile) else {
+            return try FITDecoder.decodeLegacyWholeFile(decodedFile: decodedFile).routePoints
+        }
+        return try FITDecoder.decodeRawResult(
+            index: try FITSessionMessageIndex.build(decodedFile: decodedFile),
+            sessionIndex: sessionIndex
+        ).routePoints
+    }
 
     private static func append(_ value: UInt32, to data: inout Data) {
         data.append(contentsOf: withUnsafeBytes(of: value.littleEndian) { Array($0) })
