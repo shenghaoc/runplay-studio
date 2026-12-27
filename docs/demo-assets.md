@@ -6,8 +6,8 @@ private library:
 Run") and
 [`comparison_park_run.json`](../RunPlayStudio/Resources/fixtures/comparison_park_run.json)
 ("Morning Park Progression Run"), the same pair the app loads on first launch.
-A UI test captures the app windows. A debug build of the app renders the summary
-cards and the replay with its own exporters.
+A UI test captures the app windows. The summary cards and the replay are
+exported from the app by hand.
 
 Both runs are invented. Their routes are two different loops on the drives of
 Golden Gate Park in San Francisco. The waypoints were plotted by hand and
@@ -29,18 +29,18 @@ values do not agree, or when a run opens with an analysis note.
 |---|---|---|---|
 | `demo-app-window.png` | UI test | Overview tab with the heart-rate route, replay at 45%, Light, 1400×880 pt window | yes |
 | `demo-compare-window.png` | UI test | comparison of the two runs by distance, at 87%, Light, 1400×850 pt window, scrolled to its end | yes |
-| `demo-summary-light.png`, `demo-summary-dark.png` | summary card exporter | metrics-only layout, 1200×1600 at scale 1 | yes |
-| `demo-route-replay-light.gif` | the replay MP4 | 720×405, 10 fps, 7.5 s loop at 2× playback | yes |
-| `demo-assets-provenance.txt` | the last command below | macOS and Xcode versions | yes |
-| `demo-route-replay-light.mp4` | video exporter | 1920×1080, 30 fps, 15 s, heart-rate route colours | no |
-| `demo-route-replay-light-poster.png` | first frame of the MP4 | | no |
+| `demo-summary-light.png`, `demo-summary-dark.png` | the PNG summary export of the Morning Park Run | metrics-only layout, 1200×1600 at scale 1 | yes |
+| `demo-route-replay-light.gif` | the video export of the Morning Park Run, converted to a GIF | 720×405, 10 fps, 7.5 s loop at 2× playback, heart-rate route colours | yes |
+| `demo-assets-provenance.txt` | a command below | macOS and Xcode versions | yes |
 
 The committed files are in `docs/assets/`. The size budget is at most 3,000,000
 bytes for each file and 7,000,000 bytes for all of them. There is a budget
 because every committed byte stays in the clone history.
 
 The summary cards use the metrics-only layout, because map imagery cannot be
-rendered the same twice. The windows and the replay show Apple Maps imagery, so
+rendered the same twice. The app has no command that renders the cards or the
+replay: [export them from the app](#generating-the-media), and convert the video
+to the GIF with a tool of your choice. The windows and the replay show Apple Maps imagery, so
 the README credits Apple Maps next to each of them.
 
 ## Generating the media
@@ -66,16 +66,21 @@ for name in demo-app-window demo-compare-window; do
   mv ".build/demo-window/$name"/*.png ".build/demo-assets/$name.png"
 done
 
-# Render the summary cards, the replay and the GIF
-TZ=UTC SWIFT_DETERMINISTIC_HASHING=1 \
-  .build/xcode/Build/Products/Debug/RunPlayStudio.app/Contents/MacOS/RunPlayStudio \
-  -AppleLocale en_US -AppleLanguages '(en-US)' \
-  --demo-assets render --output-dir .build/demo-assets
-
-# Record the versions, then check the sizes against the budget
+# Record the versions
 printf 'macos: %s (%s)\nxcode: %s\n' "$(sw_vers -productVersion)" \
   "$(sw_vers -buildVersion)" "$(xcodebuild -version | xargs)" \
   > .build/demo-assets/demo-assets-provenance.txt
+
+# Open the app with a new, empty library, so that it loads the bundled runs
+open -n --env RUNPLAY_LIBRARY_ROOT="$(mktemp -d)" \
+  .build/xcode/Build/Products/Debug/RunPlayStudio.app
+```
+
+Export the two summary cards and the replay video from that window. Save the
+cards and the GIF in `.build/demo-assets` under the names in the table. Then
+check all the sizes against the budget:
+
+```bash
 stat -f '%z %N' .build/demo-assets/*
 ```
 
@@ -83,16 +88,6 @@ stat -f '%z %N' .build/demo-assets/*
   test. Each launch makes a new, empty library in it, so that the app loads its
   bundled runs. The test runner is sandboxed and cannot write the screenshots
   itself, so the commands export the attachments.
-- The renderer refuses to start without the locale, the language, `TZ` and
-  `SWIFT_DETERMINISTIC_HASHING` above. It also refuses when the Mac has a
-  date-format override, such as a forced 24-hour clock. Each of them would
-  change the result.
-- `--output-dir` must exist beneath `.build/`, which git ignores.
-- `--only summary` renders only the cards and needs no network. `--only videos`
-  renders only the replay and its GIF.
-- The renderer fails when heart-rate colours are unavailable, or when the
-  bundled runs are not the two runs above. It also fails when a card is not
-  1200×1600, or when both cards are identical.
 
 ## How far the results reproduce
 
@@ -100,8 +95,7 @@ stat -f '%z %N' .build/demo-assets/*
   come from Apple Maps and change with its data, and MapKit can place labels
   differently. Window chrome, display scale and font rasterisation follow the
   Mac.
-- **Summary cards:** byte-identical across runs on one macOS build. Text
-  rasterisation can change between builds.
+- **Summary cards:** text rasterisation can change between macOS builds.
 - **Replay and GIF:** the basemap changes when Apple updates its map data, and
   the H.264 encoder does not write the same bytes twice.
 
@@ -130,5 +124,3 @@ file, land one and regenerate the other.
   target also holds the
   [keyboard and menu checks](accessibility-audit.md#swiftui-conventions). It is
   not part of `RunPlayStudioTests`, the `RunPlayStudio` scheme or CI.
-- `RunPlayStudio/Sources/DemoAssets/`: the headless mode, in debug builds only.
-  `DemoAssetCatalog` in `DemoAssetGenerator.swift` holds the export settings.

@@ -2,8 +2,7 @@ import AppIntents
 import SwiftUI
 import RunPlayCore
 
-/// The SwiftUI app. `RunPlayStudioEntryPoint` is the process entry point and
-/// launches it.
+@main
 struct RunPlayStudioApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var appState: AppState

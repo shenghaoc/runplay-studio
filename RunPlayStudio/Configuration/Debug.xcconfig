@@ -1,5 +1,5 @@
 // Debug.xcconfig — the SwiftPM debug configuration: no optimization, the
-// DEBUG condition (it enables the --demo-assets mode), and testability.
+// DEBUG condition, and testability.
 #include "Shared.xcconfig"
 
 // Keeps a Debug app apart from a Release app (RunPlayStudio.xcconfig). The
