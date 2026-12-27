@@ -62,9 +62,13 @@ public struct WorkoutVideoExporter: Sendable {
     private let profileBuilder: RouteMetricProfileBuilder
     private let lineBuilder: RouteMetricMapLineBuilder
     private let frameRenderer: WorkoutVideoFrameRenderer
+    private let panelRenderer: any WorkoutVideoPanelRendering
     private let assetEncoder: WorkoutVideoAssetEncoder
 
+    /// `panelRenderer` draws the text of every frame; the app supplies it,
+    /// because RunPlayCore has no UI.
     public init(
+        panelRenderer: any WorkoutVideoPanelRendering,
         mapPreparer: any WorkoutVideoMapPreparing = MapKitWorkoutVideoMapPreparer(),
         profileBuilder: RouteMetricProfileBuilder = RouteMetricProfileBuilder(),
         lineBuilder: RouteMetricMapLineBuilder = RouteMetricMapLineBuilder(),
@@ -74,7 +78,8 @@ public struct WorkoutVideoExporter: Sendable {
         self.profileBuilder = profileBuilder
         self.lineBuilder = lineBuilder
         self.frameRenderer = frameRenderer
-        self.assetEncoder = WorkoutVideoAssetEncoder(frameRenderer: frameRenderer)
+        self.panelRenderer = panelRenderer
+        self.assetEncoder = WorkoutVideoAssetEncoder(frameRenderer: frameRenderer, panelRenderer: panelRenderer)
     }
 
     public func export(
@@ -213,7 +218,7 @@ public struct WorkoutVideoExporter: Sendable {
         mapPreparation: WorkoutVideoMapPreparation,
         policy: WorkoutVideoExportPolicy = .poster,
         analysisContext: WorkoutAnalysisContext? = nil
-    ) throws -> WorkoutVideoPoster {
+    ) async throws -> WorkoutVideoPoster {
         try policy.validate()
         let sampler = WorkoutVideoReplaySampler(
             workout: workout,
@@ -239,9 +244,13 @@ public struct WorkoutVideoExporter: Sendable {
             width: mapPreparation.pixelWidth,
             height: mapPreparation.pixelHeight
         )
+        let panels = try await panelRenderer.panels(
+            for: model, frameSize: CGSize(width: policy.width, height: policy.height)
+        )
         let image = try frameRenderer.renderImage(
             frame: model,
             staticMap: mapPreparation.staticMapImage,
+            panels: panels,
             width: policy.width,
             height: policy.height,
             mapSize: mapSize

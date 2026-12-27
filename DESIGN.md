@@ -200,6 +200,10 @@ into the selected video length. Timing does not depend on machine speed or live
 replay.
 A **Map imagery via Apple Maps** badge sits bottom right, level with the
 progress caption, on every frame and on the poster.
+The header, the metrics panel, and the footer row are SwiftUI views
+(`VideoPanelRenderer`). The caption and the badge are one image, the footer
+row. A panel is drawn again only when its content, size or style changes. The
+marker and the progress bar are drawn for each frame.
 An unavailable metric route colour falls back to Solid. A video is thus never
 labelled with a colour mode that it cannot draw. During encoding, the
 configuration controls are disabled and the footer button becomes

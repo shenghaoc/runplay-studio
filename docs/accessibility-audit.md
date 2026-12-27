@@ -179,7 +179,9 @@ Timer ticks never announce.
   view-model label tests).
 - Video export exposes full duration names, appearance and route-colour labels,
   one coherent poster summary, frame-count progress, and explicit completed,
-  failed, cancelling, and cancelled status. The finished video plays in AVKit's
+  failed, cancelling, and cancelled status. The text in the video frames is
+  drawn by SwiftUI in fixed Light and Dark colours; the credit's contrast is
+  tested over a black and a white map. The finished video plays in AVKit's
   player, whose controls Apple labels. The native default and cancel
   actions remain keyboard reachable.
 

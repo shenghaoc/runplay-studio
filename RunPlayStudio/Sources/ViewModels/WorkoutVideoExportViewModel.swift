@@ -19,7 +19,7 @@ nonisolated protocol WorkoutVideoExportClient: Sendable {
         mapPreparation: WorkoutVideoMapPreparation,
         policy: WorkoutVideoExportPolicy,
         analysisContext: WorkoutAnalysisContext?
-    ) throws -> WorkoutVideoPoster
+    ) async throws -> WorkoutVideoPoster
 
     func export(
         workout: RunWorkout,
@@ -160,9 +160,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
         self.posterPolicy = posterPolicy
         self.temporaryRoot = temporaryRoot
         self.system = system
-        self.exporter = exporter ?? WorkoutVideoExporter(
-            mapPreparer: MapKitWorkoutVideoMapPreparer()
-        )
+        self.exporter = exporter ?? WorkoutVideoExporter(panelRenderer: VideoPanelRenderer())
         self.posterAccessibilityLabel = studioLocalized("\(workout.displayName), preview loading")
     }
 
@@ -510,7 +508,7 @@ final class WorkoutVideoExportViewModel: Identifiable {
                 try Task.checkCancellation()
                 let posterTask = Task.detached(name: "renderVideoPoster", priority: .userInitiated) {
                     try Task.checkCancellation()
-                    return try exporter.renderPosterResult(
+                    return try await exporter.renderPosterResult(
                         workout: workout,
                         configuration: config,
                         mapPreparation: map,

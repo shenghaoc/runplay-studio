@@ -13,7 +13,7 @@ import UniformTypeIdentifiers
 // compiles.
 @Suite struct WorkoutVideoExportViewModelTests {
     @Test func testDurationChangeDoesNotDropCachedMapAfterPrepare() async throws {
-        let exporter = WorkoutVideoExporter(mapPreparer: CountingVideoMapPreparer())
+        let exporter = WorkoutVideoExporter(panelRenderer: VideoPanelRenderer(), mapPreparer: CountingVideoMapPreparer())
         let counting = exporter
         _ = counting
 
@@ -39,7 +39,7 @@ import UniformTypeIdentifiers
                 appearance: .light,
                 routeColorMode: .solid
             ),
-            exporter: WorkoutVideoExporter(mapPreparer: preparer),
+            exporter: WorkoutVideoExporter(panelRenderer: VideoPanelRenderer(), mapPreparer: preparer),
             announcementPolicy: .silent(),
             policy: smallPolicy,
             posterPolicy: posterPolicy
@@ -70,7 +70,7 @@ import UniformTypeIdentifiers
                 routeColorMode: .solid
             ),
             analysisContext: WorkoutAnalysisContext(workout: workout),
-            exporter: WorkoutVideoExporter(mapPreparer: preparer),
+            exporter: WorkoutVideoExporter(panelRenderer: VideoPanelRenderer(), mapPreparer: preparer),
             announcementPolicy: .silent(),
             policy: WorkoutVideoExportPolicy(
                 width: 320,
@@ -115,7 +115,7 @@ import UniformTypeIdentifiers
                 appearance: .light,
                 routeColorMode: .solid
             ),
-            exporter: WorkoutVideoExporter(mapPreparer: preparer),
+            exporter: WorkoutVideoExporter(panelRenderer: VideoPanelRenderer(), mapPreparer: preparer),
             announcementPolicy: .silent(),
             policy: WorkoutVideoExportPolicy(
                 width: 320,
@@ -152,7 +152,7 @@ import UniformTypeIdentifiers
                 appearance: .light,
                 routeColorMode: .solid
             ),
-            exporter: WorkoutVideoExporter(mapPreparer: preparer),
+            exporter: WorkoutVideoExporter(panelRenderer: VideoPanelRenderer(), mapPreparer: preparer),
             announcementPolicy: .silent(),
             policy: WorkoutVideoExportPolicy(
                 width: 320,
@@ -896,6 +896,7 @@ private nonisolated struct TestVideoExportClient: WorkoutVideoExportClient, Send
     ) async throws -> WorkoutVideoExportResult
 
     private let base = WorkoutVideoExporter(
+        panelRenderer: VideoPanelRenderer(),
         mapPreparer: SyntheticWorkoutVideoMapPreparer()
     )
     private let posterFailureCounter: PosterFailureCounter
@@ -946,11 +947,11 @@ private nonisolated struct TestVideoExportClient: WorkoutVideoExportClient, Send
         mapPreparation: WorkoutVideoMapPreparation,
         policy: WorkoutVideoExportPolicy,
         analysisContext: WorkoutAnalysisContext?
-    ) throws -> WorkoutVideoPoster {
+    ) async throws -> WorkoutVideoPoster {
         if posterFailureCounter.consumeFailure() {
             throw WorkoutVideoExportError.frameRenderingFailed("Poster test failure")
         }
-        return try base.renderPosterResult(
+        return try await base.renderPosterResult(
             workout: workout,
             configuration: configuration,
             mapPreparation: mapPreparation,

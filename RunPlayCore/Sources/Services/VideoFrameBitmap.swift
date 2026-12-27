@@ -119,16 +119,17 @@ enum VideoFrameBitmap {
     }
 }
 
-/// The HUD colours used by the offline video renderer.
-struct VideoHUDPalette {
-    let background: CGColor
-    let panelBackground: CGColor
-    let primaryText: CGColor
-    let secondaryText: CGColor
-    let progressTrack: CGColor
-    let progressFill: CGColor
+/// The HUD colours of the offline video: Core draws the background and the
+/// progress bar with them, the app draws the text panels.
+public struct VideoHUDPalette {
+    public let background: CGColor
+    public let panelBackground: CGColor
+    public let primaryText: CGColor
+    public let secondaryText: CGColor
+    public let progressTrack: CGColor
+    public let progressFill: CGColor
 
-    init(appearance: PNGSummaryExportAppearance) {
+    public init(appearance: PNGSummaryExportAppearance) {
         switch appearance {
         case .light:
             background = CGColor(gray: 0.92, alpha: 1)
@@ -145,77 +146,5 @@ struct VideoHUDPalette {
             progressTrack = CGColor(gray: 0.35, alpha: 0.9)
             progressFill = CGColor(red: 0.4, green: 0.72, blue: 1.0, alpha: 1)
         }
-    }
-}
-
-/// HUD drawing shared by the video export and its poster.
-enum VideoHUDDrawing {
-    static func drawMap(_ map: CGImage, in context: CGContext, bounds: CGRect) {
-        context.saveGState()
-        context.draw(map, in: bounds)
-        context.restoreGState()
-    }
-
-    static func fillRoundedPanel(
-        _ rect: CGRect,
-        in context: CGContext,
-        color: CGColor,
-        radius: CGFloat
-    ) {
-        context.saveGState()
-        let path = CGMutablePath()
-        path.addRoundedRect(in: rect, cornerWidth: radius, cornerHeight: radius)
-        context.addPath(path)
-        context.setFillColor(color)
-        context.fillPath()
-        context.restoreGState()
-    }
-
-    /// The progress bar along the bottom margin and its caption under it.
-    static func drawProgress(
-        _ progressValue: Double,
-        caption: String,
-        locale: Locale?,
-        in context: CGContext,
-        bounds: CGRect,
-        palette: VideoHUDPalette,
-        captionMaxWidth: CGFloat
-    ) {
-        let margin: CGFloat = 28
-        let barHeight: CGFloat = 10
-        let labelHeight: CGFloat = 22
-        let barY = margin + labelHeight + 6
-        let barWidth = bounds.width - margin * 2
-        let trackRect = CGRect(x: margin, y: barY, width: barWidth, height: barHeight)
-
-        context.saveGState()
-        let trackPath = CGMutablePath()
-        trackPath.addRoundedRect(in: trackRect, cornerWidth: 5, cornerHeight: 5)
-        context.addPath(trackPath)
-        context.setFillColor(palette.progressTrack)
-        context.fillPath()
-
-        let progress = CGFloat(min(1, max(0, progressValue)))
-        if progress > 0 {
-            let fillWidth = max(barHeight, barWidth * progress)
-            let fillRect = CGRect(x: margin, y: barY, width: fillWidth, height: barHeight)
-            let fillPath = CGMutablePath()
-            fillPath.addRoundedRect(in: fillRect, cornerWidth: 5, cornerHeight: 5)
-            context.addPath(fillPath)
-            context.setFillColor(palette.progressFill)
-            context.fillPath()
-        }
-        context.restoreGState()
-
-        let font = VideoHUDText.systemFont(ofSize: 13, weight: .medium)
-        VideoHUDText.draw(
-            caption,
-            font: font,
-            color: palette.primaryText,
-            language: VideoHUDText.languageTag(for: locale),
-            at: CGPoint(x: margin, y: margin),
-            maxWidth: captionMaxWidth,
-            in: context
-        )
     }
 }

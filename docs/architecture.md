@@ -17,7 +17,11 @@ RunPlayStudio  →  RunPlayCore  →  ZIPFoundation, Garmin FIT SDK
 
 - **`RunPlayCore`** is the library target of [`Package.swift`](../Package.swift).
   It holds everything that needs no UI, including map snapshots and video
-  rendering. It contains no SwiftUI, views, windows, panels or menus.
+  rendering. It contains no SwiftUI, views, windows, panels or menus. The
+  text panels of a video frame are SwiftUI views, so Studio draws them
+  (`VideoPanelRenderer`, through `ImageRenderer`) and passes the images to
+  Core's video exporter as a `WorkoutVideoPanelRendering`. Core composites
+  them over the map and draws the marker and the progress bar.
 - **`RunPlayStudio`** is the app target of `RunPlayStudio.xcodeproj`. It holds
   the SwiftUI views, the UI state and the system integration. It is outside the
   package, so a Core member that it uses must be `public`, not `package`.

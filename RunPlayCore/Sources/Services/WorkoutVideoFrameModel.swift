@@ -158,6 +158,28 @@ public struct WorkoutVideoFrameModel: Sendable {
         )
     }
 
+    /// The metrics panel's label and value rows, in the frame's language.
+    public var metricRows: [(label: String, value: String)] {
+        var rows: [(label: String, value: String)] = [
+            (coreLocalized("Elapsed", locale: locale), formattedElapsed),
+            (coreLocalized("Active", locale: locale), formattedActive),
+            (coreLocalized("Distance", locale: locale), formattedDistance),
+            (coreLocalized("Active Pace", locale: locale), formattedPace),
+            (coreLocalized("Heart Rate", locale: locale), formattedHeartRate),
+            (coreLocalized("Elevation", locale: locale), formattedElevation),
+        ]
+        if let stateLabel {
+            rows.append((coreLocalized("State", locale: locale), stateLabel))
+        }
+        rows.append((coreLocalized("Route Color", locale: locale), routeColorMode.localizedName(locale: locale)))
+        return rows
+    }
+
+    /// The Apple Maps credit, in the frame's language.
+    public var mapCredit: String {
+        coreLocalized("Map imagery via Apple Maps", locale: locale)
+    }
+
     /// The progress caption under the bar: "Progress 45%  ·  Source 12:34 / 45:00".
     public var progressCaption: String {
         let percent = progressPercentLabel

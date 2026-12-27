@@ -4,16 +4,13 @@ import CoreVideo
 import Foundation
 
 /// Renders frames on demand into a caller-owned BGRA pixel buffer.
-///
-/// Implementations must not retain frames or pixel buffers, must not hop to
-/// the main actor for rendering, and must not escape locked pixel-buffer memory.
 public protocol OfflineVideoFrameProviding: Sendable {
     var frameCount: Int { get }
 
-    func renderFrame(
-        at frameIndex: Int,
-        into pixelBuffer: CVPixelBuffer
-    ) throws
+    /// The drawing of frame `frameIndex`. Work that suspends, such as text
+    /// drawn on the main actor, belongs here. The returned drawing must not
+    /// retain the pixel buffer or escape its locked memory.
+    func frameDrawing(at frameIndex: Int) async throws -> @Sendable (CVPixelBuffer) throws -> Void
 }
 
 /// Low-level H.264 MP4 writer with a temporary-file transaction. The file is
@@ -179,9 +176,7 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
             try Task.checkCancellation()
 
             let buffer = try Self.makePixelBuffer(pool: pool, sourceAttributes: sourceAttributes)
-            try buffer.withUnsafeBuffer { pixelBuffer in
-                try Self.render(frameAt: frameIndex, into: pixelBuffer, provider: provider)
-            }
+            try await Self.render(frameAt: frameIndex, into: buffer, provider: provider)
             try Task.checkCancellation()
 
             let time = CMTime(value: CMTimeValue(frameIndex), timescale: timescale)
@@ -231,10 +226,11 @@ public struct OfflineH264VideoAssetEncoder: Sendable {
     /// Renders one frame; a provider error that is not an export error
     /// becomes a frame-rendering failure.
     private static func render(
-        frameAt frameIndex: Int, into buffer: CVPixelBuffer, provider: any OfflineVideoFrameProviding
-    ) throws {
+        frameAt frameIndex: Int, into buffer: borrowing CVMutablePixelBuffer, provider: any OfflineVideoFrameProviding
+    ) async throws {
         do {
-            try provider.renderFrame(at: frameIndex, into: buffer)
+            let draw = try await provider.frameDrawing(at: frameIndex)
+            try buffer.withUnsafeBuffer { try draw($0) }
         } catch let error as WorkoutVideoExportError {
             throw error
         } catch {

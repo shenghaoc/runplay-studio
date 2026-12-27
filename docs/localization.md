@@ -127,10 +127,10 @@ The Quick Look preview extension has its own catalog, which is empty now:
   Traditional Chinese font for Han characters. SwiftUI's `\.locale` alone does
   not. The split table is a `Grid` sized to its content. Tile labels scale
   down rather than truncate.
-- **MP4 replay HUD:** `VideoHUDText` tags every string with the export's
-  language (`kCTLanguageAttributeName`, the CoreText equivalent). It measures
-  label columns with the real font instead of fixed Latin widths. It ends
-  overlong lines with an ellipsis instead of clipping mid-glyph.
+- **MP4 replay HUD:** `VideoPanelRenderer` draws the text panels as SwiftUI
+  views, typeset in the export's language (`.typesettingLanguage`) like the
+  card. SwiftUI sizes the label column to the text and ends an overlong line
+  with an ellipsis.
 
 ## App bundle and language selection
 

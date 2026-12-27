@@ -23,6 +23,7 @@ import Testing
 
         let workout = sampleWorkout()
         let exporter = WorkoutVideoExporter(
+            panelRenderer: SolidVideoPanelRenderer(),
             mapPreparer: SyntheticWorkoutVideoMapPreparer()
         )
         let destination = FileManager.default.temporaryDirectory
@@ -113,6 +114,7 @@ import Testing
         )
         let workout = sampleWorkout()
         let exporter = WorkoutVideoExporter(
+            panelRenderer: SolidVideoPanelRenderer(),
             mapPreparer: SyntheticWorkoutVideoMapPreparer()
         )
         let directory = FileManager.default.temporaryDirectory
@@ -170,6 +172,7 @@ import Testing
         )
         let workout = sampleWorkout()
         let exporter = WorkoutVideoExporter(
+            panelRenderer: SolidVideoPanelRenderer(),
             mapPreparer: SyntheticWorkoutVideoMapPreparer()
         )
         let directory = FileManager.default.temporaryDirectory
@@ -217,6 +220,7 @@ import Testing
 
     @Test func testMapFailureSurfacesStructuredError() async throws {
         let exporter = WorkoutVideoExporter(
+            panelRenderer: SolidVideoPanelRenderer(),
             mapPreparer: FailingVideoMapPreparer()
         )
         let destination = FileManager.default.temporaryDirectory
@@ -249,10 +253,13 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: destination.path))
     }
 
+    /// The poster is the half-size frame, with the footer row that carries
+    /// the Apple Maps credit.
     @Test(arguments: PNGSummaryExportAppearance.allCases)
-    func testPosterCarriesTheMapAttribution(appearance: PNGSummaryExportAppearance) async throws {
+    func testPosterCarriesTheFooterRow(appearance: PNGSummaryExportAppearance) async throws {
         let workout = sampleWorkout()
         let exporter = WorkoutVideoExporter(
+            panelRenderer: SolidVideoPanelRenderer(),
             mapPreparer: SyntheticWorkoutVideoMapPreparer()
         )
         // The sheet prepares the map at the video size and renders the poster
@@ -262,7 +269,7 @@ import Testing
             configuration: WorkoutVideoExportConfiguration(),
             policy: .production
         )
-        let poster = try exporter.renderPosterResult(
+        let poster = try await exporter.renderPosterResult(
             workout: workout,
             configuration: WorkoutVideoExportConfiguration(
                 duration: .fifteenSeconds,
@@ -273,15 +280,40 @@ import Testing
             policy: .poster
         )
         #expect(poster.image.width == WorkoutVideoExportPolicy.poster.width)
-        try VideoFramePixels.assertCredit(
-            try VideoMapAttribution.badge(for: appearance),
-            isDrawnClearIn: poster.image,
-            "\(appearance) poster"
+        let footer = SolidVideoPanelRenderer.footerFrame(frameSize: CGSize(width: 960, height: 540))
+        #expect(
+            try VideoFramePixels(poster.image).region(footer)
+                .allSatisfy { $0 == SolidVideoPanelRenderer.footerPixel }
         )
+    }
+
+    /// Every frame asks for its panels, so no frame is written without the
+    /// footer row.
+    @Test func testEveryFrameDrawsItsPanels() async throws {
+        let panels = SolidVideoPanelRenderer()
+        let exporter = WorkoutVideoExporter(
+            panelRenderer: panels,
+            mapPreparer: SyntheticWorkoutVideoMapPreparer()
+        )
+        let destination = FileManager.default.temporaryDirectory
+            .appendingPathComponent("runplay-video-panels-\(UUID().uuidString).mp4")
+        defer { try? FileManager.default.removeItem(at: destination) }
+        let result = try await exporter.export(
+            workout: sampleWorkout(),
+            configuration: WorkoutVideoExportConfiguration(
+                duration: .fifteenSeconds,
+                appearance: .light,
+                routeColorMode: .solid
+            ),
+            destinationURL: destination,
+            policy: .unitTest
+        )
+        #expect(panels.requestCount == result.frameCount)
     }
 
     @Test func testNoUsableRouteRejected() async {
         let exporter = WorkoutVideoExporter(
+            panelRenderer: SolidVideoPanelRenderer(),
             mapPreparer: SyntheticWorkoutVideoMapPreparer()
         )
         let destination = FileManager.default.temporaryDirectory
