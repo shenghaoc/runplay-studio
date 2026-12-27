@@ -23,7 +23,7 @@ extension AppleHealthArchiveScanResult {
             newCount: newRuns.count,
             alreadyImportedCount: candidates.count { $0.status == .duplicate },
             possibleDuplicateCount: candidates.count { $0.status == .possibleDuplicate },
-            unreadableCount: report.droppedWorkoutCount
+            unreadableCount: droppedWorkoutCount
         )
     }
 }

@@ -65,41 +65,19 @@ import Testing
             entry(600, 700),
             entry(800, 900, activityType: "HKWorkoutActivityTypeMadeUp"),
         ])
-        let result = AppleHealthWorkoutCandidateBuilder.build(from: input)
-        #expect(result.candidates.map(\.sourceIndex) == [1, 3])
-        #expect(result.candidates.allSatisfy { $0.window.activityType == "HKWorkoutActivityTypeRunning" })
-        #expect(result.excludedWorkoutCount == 3)
-        #expect(AppleHealthWorkoutCandidateBuilder.candidates(from: input) == result.candidates)
-    }
-
-    @Test func testExcludedWorkoutsAreCountedByActivityIdentifier() {
-        let result = AppleHealthWorkoutCandidateBuilder.build(from: scan([
-            entry(0, 100, activityType: "HKWorkoutActivityTypeCycling"),
-            entry(200, 300, activityType: "HKWorkoutActivityTypeCycling"),
-            entry(400, 500, activityType: "HKWorkoutActivityTypeSwimming"),
-            entry(600, 700),
-        ]))
-        #expect(
-            result.excludedWorkoutsByActivityType == [
-            "HKWorkoutActivityTypeCycling": 2,
-            "HKWorkoutActivityTypeSwimming": 1,
-        ]
-        )
-        #expect(result.excludedWorkoutCount == 3)
-        #expect(result.candidates.count + result.excludedWorkoutCount == 4)
+        let candidates = AppleHealthWorkoutCandidateBuilder.candidates(from: input)
+        #expect(candidates.map(\.sourceIndex) == [1, 3])
+        #expect(candidates.allSatisfy { $0.window.activityType == "HKWorkoutActivityTypeRunning" })
     }
 
     @Test func testOverlappingNonRunningWorkoutsCannotFlagARun() {
-        let result = AppleHealthWorkoutCandidateBuilder.build(from: scan([
+        let candidates = AppleHealthWorkoutCandidateBuilder.candidates(from: scan([
             entry(1_000, 2_000, activityType: "HKWorkoutActivityTypeCycling"),
             entry(1_000, 2_000),
             entry(1_500, 2_500, activityType: "HKWorkoutActivityTypeWalking"),
         ]))
-        #expect(result.candidates.count == 1)
-        #expect(result.candidates[0].status == .ready)
-        #expect(result.candidates[0].duplicateOrigin == nil)
-        #expect(result.candidates[0].isSelectedByDefault)
-        #expect(result.excludedWorkoutCount == 2)
+        #expect(candidates.count == 1)
+        #expect(candidates[0].status == .ready)
     }
 
     // MARK: - Route presence and provenance
@@ -114,8 +92,6 @@ import Testing
         #expect(!candidate.hasRoute)
         #expect(candidate.distanceProvenance == .sourceReported)
         #expect(candidate.status == .ready)
-        #expect(candidate.isSelectedByDefault)
-        #expect(candidate.statusDetail == nil)
     }
 
     @Test func testRoutedCandidateReportsGPSDerivedDistance() {
@@ -215,7 +191,7 @@ import Testing
 
     // MARK: - Overlap within the export
 
-    @Test func testExactDuplicateFlagsBothAndStartsThemUnchecked() {
+    @Test func testExactDuplicateFlagsBoth() {
         let candidates = AppleHealthWorkoutCandidateBuilder.candidates(from: scan([
             entry(1_000, 2_000),
             entry(1_000, 2_000),
@@ -223,13 +199,8 @@ import Testing
 
         for candidate in candidates {
             #expect(candidate.status == .duplicate)
-            #expect(candidate.duplicateOrigin == .withinExport)
-            #expect(!candidate.isSelectedByDefault)
-            #expect(
-                candidate.statusDetail == AppleHealthDuplicateOrigin.withinExport.userFacingDetail
-            )
         }
-        // Different identities, so a review sheet can show both.
+        // Different identities for the two.
         #expect(candidates[0].id != candidates[1].id)
     }
 
@@ -240,7 +211,6 @@ import Testing
         ]))
 
         #expect(candidates.map(\.status) == [.possibleDuplicate, .possibleDuplicate])
-        #expect(candidates.allSatisfy { !$0.isSelectedByDefault })
     }
 
     @Test func testAdjacentWorkoutsDoNotOverlap() {
@@ -250,21 +220,17 @@ import Testing
         ]))
 
         #expect(candidates.map(\.status) == [.ready, .ready])
-        #expect(candidates.allSatisfy { $0.isSelectedByDefault })
     }
 
     // MARK: - Overlap with the library
 
-    /// A library match outranks an in-export one, because it is the one the user
-    /// can act on.
-    @Test func testLibraryMatchOutranksAnInExportMatch() {
+    @Test func testAnExactLibraryMatchOutranksAnOverlapInTheExport() {
         let candidates = AppleHealthWorkoutCandidateBuilder.candidates(
-            from: scan([entry(1_000, 2_000), entry(1_000, 2_000)]),
+            from: scan([entry(1_000, 2_000), entry(1_500, 2_500)]),
             existingLibraryRuns: [AppleHealthLibraryRunWindow(startSeconds: 1_000, endSeconds: 2_000)]
         )
 
-        #expect(candidates.map(\.status) == [.duplicate, .duplicate])
-        #expect(candidates.map(\.duplicateOrigin) == [.existingLibrary, .existingLibrary])
+        #expect(candidates.map(\.status) == [.duplicate, .possibleDuplicate])
     }
 
     // MARK: - Cost of flagging
@@ -304,7 +270,6 @@ import Testing
             let expected = flaggedByComparingEveryPair(candidates, library: library)
 
             #expect(flagged.map(\.status) == expected.map(\.status), "\(windows)")
-            #expect(flagged.map(\.duplicateOrigin) == expected.map(\.duplicateOrigin), "\(windows)")
         }
     }
 
@@ -331,8 +296,8 @@ import Testing
         #expect(reads <= readBound(candidates: candidates.count, library: library.count))
         #expect(
             tally(candidates) == [
-            "duplicate withinExport": 400,
-            "possibleDuplicate existingLibrary": 1_800,
+            "duplicate": 400,
+            "possibleDuplicate": 1_800,
         ]
         )
     }
@@ -362,8 +327,8 @@ import Testing
         #expect(reads <= readBound(candidates: candidates.count, library: library.count))
         #expect(
             tally(candidates) == [
-            "duplicate withinExport": 400,
-            "possibleDuplicate withinExport": 1_800,
+            "duplicate": 400,
+            "possibleDuplicate": 1_800,
         ]
         )
     }
@@ -379,11 +344,9 @@ import Testing
         return 2 * candidates * searchLength
     }
 
-    /// Candidates counted by status and origin.
+    /// Candidates counted by status.
     private func tally(_ candidates: [AppleHealthWorkoutCandidate]) -> [String: Int] {
-        Dictionary(grouping: candidates) { candidate in
-            "\(candidate.status) \(candidate.duplicateOrigin.map { "\($0)" } ?? "none")"
-        }.mapValues(\.count)
+        Dictionary(grouping: candidates) { "\($0.status)" }.mapValues(\.count)
     }
 
     /// The definition flagging must reproduce: every pair of candidates, then
@@ -399,6 +362,12 @@ import Testing
             if start < otherEnd, otherStart < end { return .possibleDuplicate }
             return nil
         }
+        // An exact match outranks an overlap; a weaker match never downgrades.
+        func raise(_ candidate: inout AppleHealthWorkoutCandidate, to status: AppleHealthCandidateStatus) {
+            if status == .duplicate || candidate.status == .ready {
+                candidate.status = status
+            }
+        }
         var candidates = candidates
         for first in candidates.indices {
             for second in candidates.indices where second > first {
@@ -407,8 +376,8 @@ import Testing
                 guard let status = match(
                     lhs.startSeconds, lhs.endSeconds, rhs.startSeconds, rhs.endSeconds
                 ) else { continue }
-                candidates[first].apply(status, origin: .withinExport)
-                candidates[second].apply(status, origin: .withinExport)
+                raise(&candidates[first], to: status)
+                raise(&candidates[second], to: status)
             }
         }
         for index in candidates.indices {
@@ -417,7 +386,7 @@ import Testing
                 guard let status = match(
                     window.startSeconds, window.endSeconds, run.startSeconds, run.endSeconds
                 ) else { continue }
-                candidates[index].apply(status, origin: .existingLibrary)
+                raise(&candidates[index], to: status)
             }
         }
         return candidates
@@ -450,26 +419,20 @@ import Testing
         let libraryStart: Int64
         let libraryEnd: Int64
         let status: AppleHealthCandidateStatus
-        let duplicateOrigin: AppleHealthDuplicateOrigin?
-        let isSelectedByDefault: Bool
-        let checksStatusDetail: Bool
     }
 
     @Test(arguments: [
         OverlapRow(
-            testDescription: "testDuplicateOfALibraryRunIsFlaggedAndUnchecked",
-            libraryStart: 1_000, libraryEnd: 2_000, status: .duplicate,
-            duplicateOrigin: .existingLibrary, isSelectedByDefault: false, checksStatusDetail: true
+            testDescription: "testDuplicateOfALibraryRunIsFlagged",
+            libraryStart: 1_000, libraryEnd: 2_000, status: .duplicate
         ),
         OverlapRow(
             testDescription: "testLibraryOverlapThatIsNotExactIsAPossibleDuplicate",
-            libraryStart: 1_500, libraryEnd: 2_500, status: .possibleDuplicate,
-            duplicateOrigin: .existingLibrary, isSelectedByDefault: false, checksStatusDetail: false
+            libraryStart: 1_500, libraryEnd: 2_500, status: .possibleDuplicate
         ),
         OverlapRow(
             testDescription: "testLibraryRunThatDoesNotOverlapLeavesTheCandidateReady",
-            libraryStart: 2_000, libraryEnd: 3_000, status: .ready,
-            duplicateOrigin: nil, isSelectedByDefault: true, checksStatusDetail: false
+            libraryStart: 2_000, libraryEnd: 3_000, status: .ready
         ),
     ])
     func libraryWindowOverlapStatus(_ row: OverlapRow) {
@@ -490,10 +453,5 @@ import Testing
             ]
         )
         #expect(candidates[0].status == row.status)
-        #expect(candidates[0].duplicateOrigin == row.duplicateOrigin)
-        #expect(candidates[0].isSelectedByDefault == row.isSelectedByDefault)
-        if row.checksStatusDetail {
-            #expect(candidates[0].statusDetail == AppleHealthDuplicateOrigin.existingLibrary.userFacingDetail)
-        }
     }
 }

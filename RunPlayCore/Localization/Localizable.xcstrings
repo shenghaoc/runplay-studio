@@ -3605,22 +3605,6 @@
         }
       }
     },
-    "Duplicate" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重复"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重複"
-          }
-        }
-      }
-    },
     "Duplicate smart collection ID %@." : {
       "localizations" : {
         "zh-Hans" : {
@@ -6955,38 +6939,6 @@
         }
       }
     },
-    "Overlaps a run already in your library" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "与资料库中已有的一次跑步重叠"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "與資料庫中已有的一次跑步重疊"
-          }
-        }
-      }
-    },
-    "Overlaps another workout in this export" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "与此导出文件中的另一项运动重叠"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "與此匯出檔案中的另一項運動重疊"
-          }
-        }
-      }
-    },
     "Pace" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7127,22 +7079,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "位置"
-          }
-        }
-      }
-    },
-    "Possible duplicate" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可能重复"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可能重複"
           }
         }
       }

@@ -1,9 +1,6 @@
 import Foundation
 
-/// Why an Apple Health workout candidate is or is not offered for import.
-///
-/// Free-form strings are never the only representation: `statusDetail` adds
-/// context, but selection, reporting, and tests key off this enum.
+/// Why an Apple Health workout candidate is or is not imported.
 public enum AppleHealthCandidateStatus: String, Codable, Hashable, Sendable, CaseIterable {
     /// No overlapping window, within the export or in the library.
     case ready
@@ -11,37 +8,6 @@ public enum AppleHealthCandidateStatus: String, Codable, Hashable, Sendable, Cas
     case duplicate
     /// The window overlaps another workout's without matching it.
     case possibleDuplicate
-
-    /// Only an unflagged candidate is ever selected by default.
-    ///
-    /// Both duplicate states start unchecked: a workout the user already has, or
-    /// one that overlaps something, is not something to import behind their back.
-    public var isSelectedByDefault: Bool { self == .ready }
-
-    public var userFacingSummary: String {
-        switch self {
-        case .ready: return coreLocalized("Ready")
-        case .duplicate: return coreLocalized("Duplicate")
-        case .possibleDuplicate: return coreLocalized("Possible duplicate")
-        }
-    }
-}
-
-/// Where a duplicate flag came from.
-///
-/// The flag is the same either way, but the reason differs and the user needs to
-/// hear it: a match inside the export is two workouts in one file, while a match
-/// against the library is a run they have already imported.
-public enum AppleHealthDuplicateOrigin: String, Codable, Hashable, Sendable, CaseIterable {
-    case withinExport
-    case existingLibrary
-
-    public var userFacingDetail: String {
-        switch self {
-        case .withinExport: return coreLocalized("Overlaps another workout in this export")
-        case .existingLibrary: return coreLocalized("Overlaps a run already in your library")
-        }
-    }
 }
 
 /// The time window of a run already in the library.
@@ -151,9 +117,6 @@ public struct AppleHealthWorkoutCandidate: Identifiable, Hashable, Sendable {
 
     public var status: AppleHealthCandidateStatus
 
-    /// Set whenever `status` is not `.ready`.
-    public var duplicateOrigin: AppleHealthDuplicateOrigin?
-
     public init(
         id: String,
         sourceIndex: Int,
@@ -163,8 +126,7 @@ public struct AppleHealthWorkoutCandidate: Identifiable, Hashable, Sendable {
         isRouteFileMissing: Bool = false,
         heartRate: [AppleHealthHeartRateReading] = [],
         sourceDistanceMeters: Double? = nil,
-        status: AppleHealthCandidateStatus = .ready,
-        duplicateOrigin: AppleHealthDuplicateOrigin? = nil
+        status: AppleHealthCandidateStatus = .ready
     ) {
         self.id = id
         self.sourceIndex = sourceIndex
@@ -175,7 +137,6 @@ public struct AppleHealthWorkoutCandidate: Identifiable, Hashable, Sendable {
         self.heartRate = heartRate
         self.sourceDistanceMeters = sourceDistanceMeters
         self.status = status
-        self.duplicateOrigin = duplicateOrigin
     }
 
     /// Whether this candidate names a route file the archive can supply.
@@ -200,48 +161,6 @@ public struct AppleHealthWorkoutCandidate: Identifiable, Hashable, Sendable {
         hasRoute ? .gpsDerived : .sourceReported
     }
 
-    public var isSelectedByDefault: Bool { status.isSelectedByDefault }
-
-    /// Context for `status`, or nil when the candidate is unflagged.
-    public var statusDetail: String? {
-        guard status != .ready else { return nil }
-        return duplicateOrigin?.userFacingDetail
-    }
-
-    /// Record a duplicate match, keeping the strongest signal seen so far.
-    ///
-    /// An exact match outranks an overlap, and among exact matches a library
-    /// match outranks an in-export one because it is the one the user can act on.
-    /// A weaker match never downgrades a stronger one.
-    mutating func apply(
-        _ match: AppleHealthCandidateStatus,
-        origin: AppleHealthDuplicateOrigin
-    ) {
-        switch match {
-        case .duplicate:
-            if status != .duplicate || origin == .existingLibrary {
-                status = .duplicate
-                duplicateOrigin = origin
-            }
-        case .possibleDuplicate:
-            if status == .ready {
-                status = .possibleDuplicate
-                duplicateOrigin = origin
-            }
-        case .ready:
-            break
-        }
-    }
-}
-
-/// Running candidates and the activity types intentionally excluded from review.
-public struct AppleHealthCandidateBuildResult: Sendable {
-    public let candidates: [AppleHealthWorkoutCandidate]
-    public let excludedWorkoutsByActivityType: [String: Int]
-
-    public var excludedWorkoutCount: Int {
-        excludedWorkoutsByActivityType.values.reduce(0, +)
-    }
 }
 
 /// Turns a streaming scan into the candidate list a review can act on.
@@ -259,6 +178,10 @@ public enum AppleHealthWorkoutCandidateBuilder {
 
     /// Build running candidates, flagging duplicates after activity filtering.
     ///
+    /// The running activity identifier is kept regardless of route presence or
+    /// indoor metadata. Unknown and non-running identifiers are not runs. The
+    /// parser continues to expose every activity type.
+    ///
     /// - Parameter existingLibraryRuns: windows of runs already stored. Overlap
     ///   with one of these flags the candidate exactly as an in-export overlap
     ///   does; passing none simply means nothing to compare against.
@@ -266,33 +189,13 @@ public enum AppleHealthWorkoutCandidateBuilder {
         from scan: AppleHealthExportScan,
         existingLibraryRuns: [AppleHealthLibraryRunWindow] = []
     ) -> [AppleHealthWorkoutCandidate] {
-        build(from: scan, existingLibraryRuns: existingLibraryRuns).candidates
-    }
-
-    /// Keep the running activity identifier regardless of route presence or
-    /// indoor metadata. Unknown and non-running identifiers are counted rather
-    /// than treated as runs. The parser continues to expose every activity type.
-    public static func build(
-        from scan: AppleHealthExportScan,
-        existingLibraryRuns: [AppleHealthLibraryRunWindow] = []
-    ) -> AppleHealthCandidateBuildResult {
-        var candidates: [AppleHealthWorkoutCandidate] = []
-        var excluded: [String: Int] = [:]
-        for (index, workout) in scan.workouts.enumerated() {
-            guard workout.window.activityType == AppleHealthExportParser.runningActivityType else {
-                excluded[workout.window.activityType, default: 0] += 1
-                continue
-            }
-            // Keep the document ordinal, so filtering cannot change identity.
-            candidates.append(makeCandidate(workout, index: index))
+        // Keep the document ordinal, so filtering cannot change identity.
+        var candidates = scan.workouts.enumerated().compactMap { index, workout in
+            workout.window.activityType == AppleHealthExportParser.runningActivityType
+                ? makeCandidate(workout, index: index) : nil
         }
-
         flagDuplicates(in: &candidates, existingLibraryRuns: existingLibraryRuns)
-
-        return AppleHealthCandidateBuildResult(
-            candidates: candidates,
-            excludedWorkoutsByActivityType: excluded
-        )
+        return candidates
     }
 
     /// Flag each candidate whose window matches another candidate's or a stored
@@ -321,26 +224,20 @@ public enum AppleHealthWorkoutCandidateBuilder {
         let exportIndex = OverlapIndex(windows)
         let storedIndex = OverlapIndex(stored)
 
-        // Matches are applied export first, then library, which is the order
-        // `apply` ranks them in; a candidate's flags depend on nothing else.
+        // An exact match outranks an overlap, and a weaker match never
+        // downgrades a stronger one. Both sides of a match within the export
+        // are flagged: with two identical windows neither is knowably the
+        // original, so choosing one to keep would be a guess.
         for index in candidates.indices {
             let window = windows[index]
-            // Within the export. Both sides of a match are flagged: with two
-            // identical windows neither is knowably the original, so choosing one
-            // to keep would be a guess, and the user is the one who can tell them
-            // apart.
-            if copies[window, default: 0] > 1 {
-                candidates[index].apply(.duplicate, origin: .withinExport)
-            }
-            if exportIndex.overlaps(window, excluding: index, reads: &reads) {
-                candidates[index].apply(.possibleDuplicate, origin: .withinExport)
-            }
-            // Against runs already stored.
-            if storedWindows.contains(window) {
-                candidates[index].apply(.duplicate, origin: .existingLibrary)
-            }
-            if storedIndex.overlaps(window, excluding: nil, reads: &reads) {
-                candidates[index].apply(.possibleDuplicate, origin: .existingLibrary)
+            let overlaps = [
+                exportIndex.overlaps(window, excluding: index, reads: &reads),
+                storedIndex.overlaps(window, excluding: nil, reads: &reads)
+            ]
+            if copies[window, default: 0] > 1 || storedWindows.contains(window) {
+                candidates[index].status = .duplicate
+            } else if overlaps.contains(true), candidates[index].status == .ready {
+                candidates[index].status = .possibleDuplicate
             }
         }
         return reads
