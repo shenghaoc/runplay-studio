@@ -36,7 +36,7 @@ import Testing
         return files
     }
 
-    private func isEmptyLibrary(_ result: WorkoutLibraryLoadResult) -> Bool {
+    private static func isEmptyLibrary(_ result: WorkoutLibraryLoadResult) -> Bool {
         if case .demos(errorMessage: nil, _, libraryExists: false) = result { return true }
         return false
     }
@@ -51,7 +51,7 @@ import Testing
         let actor = WorkoutLibraryStoreActor(store: store)
         let folder = actor.unusedFolderForOldLibrary()
 
-        #expect(isEmptyLibrary(try await actor.startFresh(movingOldLibraryTo: folder)))
+        #expect(Self.isEmptyLibrary(try await actor.startFresh(movingOldLibraryTo: folder)))
 
         #expect(try Data(contentsOf: folder.appendingPathComponent("Library.store")) == garbage)
         #expect(try Data(contentsOf: folder.appendingPathComponent("Library.store-wal")) == Data("log".utf8))
@@ -107,9 +107,10 @@ import Testing
         ["Library.store-wal", "Library.store-shm"],
         ["Library.store-wal", "Library.store-shm", "Library.store"],
     ])
-    func testAnInterruptedMoveIsUndoneBeforeTheStoreIsOpened(movedFiles: [String]) throws {
+    func testAnInterruptedMoveIsUndoneBeforeTheStoreIsOpened(movedFiles: [String]) async throws {
         let workout = RunWorkout(source: .gpx)
-        try autoreleasepool {
+        // In a process of its own, whose end closes the files.
+        await #expect(processExitsWith: .success) { [root = root as URL, workout = workout as RunWorkout] in
             try SwiftDataWorkoutLibraryStore(rootURL: root)
                 .save(WorkoutLibraryState(workoutIDs: [workout.id]), writing: [workout])
         }
@@ -159,26 +160,35 @@ import Testing
 
     /// SwiftData opens this store, but its content cannot be read. The open
     /// files are closed first, so the new library does not touch the old one.
+    ///
+    /// As in the app, the library was damaged by an earlier process, and the
+    /// process that moves it has no other container. SwiftData holds a
+    /// container for a moment after a save to its store, and also while it
+    /// frees another container, such as one of a suite that runs in parallel.
     @Test func testAStoreThatOpensButCannotBeLoadedIsMoved() async throws {
         let workout = RunWorkout(source: .gpx)
-        let collection = WorkoutSmartCollection(name: "Long runs", query: WorkoutLibrarySavedQuery())
-        try store.save(
-            WorkoutLibraryState(workoutIDs: [workout.id], smartCollections: [collection]), writing: [workout]
-        )
-        do {
+        await #expect(processExitsWith: .success) { [root = root as URL, workout = workout as RunWorkout] in
+            let store = SwiftDataWorkoutLibraryStore(rootURL: root)
+            let collection = WorkoutSmartCollection(name: "Long runs", query: WorkoutLibrarySavedQuery())
+            try store.save(
+                WorkoutLibraryState(workoutIDs: [workout.id], smartCollections: [collection]), writing: [workout]
+            )
             let context = try store.makeContext()
             try #require(try context.fetch(FetchDescriptor<SmartCollectionRecord>()).first).query = Data("{".utf8)
             try context.save()
         }
-        let actor = WorkoutLibraryStoreActor(store: store)
-        let folder = actor.unusedFolderForOldLibrary()
+        await #expect(processExitsWith: .success) { [root = root as URL, workout = workout as RunWorkout] in
+            let store = SwiftDataWorkoutLibraryStore(rootURL: root)
+            let actor = WorkoutLibraryStoreActor(store: store)
+            let folder = actor.unusedFolderForOldLibrary()
 
-        #expect(isEmptyLibrary(try await actor.startFresh(movingOldLibraryTo: folder)))
-        let added = RunWorkout(source: .gpx)
-        try await actor.addWorkout(added, select: true)
+            #expect(LibraryStartFreshTests.isEmptyLibrary(try await actor.startFresh(movingOldLibraryTo: folder)))
+            let added = RunWorkout(source: .gpx)
+            try await actor.addWorkout(added, select: true)
 
-        #expect(try store.savedState().workoutIDs == [added.id])
-        #expect(try SwiftDataWorkoutLibraryStore(rootURL: folder).loadWorkout(id: workout.id).id == workout.id)
+            #expect(try store.savedState().workoutIDs == [added.id])
+            #expect(try SwiftDataWorkoutLibraryStore(rootURL: folder).loadWorkout(id: workout.id).id == workout.id)
+        }
     }
 
     @Test func testAStoreInUseIsNotMoved() throws {
