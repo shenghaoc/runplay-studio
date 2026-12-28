@@ -31,7 +31,8 @@ RunPlay Studio is not:
 - a social network or a Strava clone;
 - a generic fitness dashboard;
 - a web app;
-- an AI product;
+- an AI product: one optional search feature uses Apple's on-device model, and
+  there is no cloud AI, AI summary or training advice;
 - a custom 3D globe or terrain renderer.
 
 ## Desktop continuity
@@ -74,13 +75,13 @@ RunPlay Studio is a precision instrument, not a social network. The vibe is "pro
 
 ## Design Principles
 
-1. **Local-first privacy by design.** No app account, no cloud backend, no telemetry, no AI APIs. The app processes everything on-device. It uses the network for two things. The first is Apple's map services: map loading, and Look Around, which sends the location of the chosen replay point to Apple and only when the user asks. Open in Maps hands the location of that point to the Apple Maps app, also only on the user's click. The second is optional: Import from Garmin Connect downloads the user's own runs with an API key that the user makes. It is one-way and starts only by hand: no background sync, no upload, and no health data other than runs. This is not a feature flag. It shapes every decision: no login screen for the app, no sync settings, no "share to web" buttons.
+1. **Local-first privacy by design.** No app account, no cloud backend, no telemetry, no cloud AI. The app processes everything on-device, and Search in Plain Words uses Apple's on-device model only to turn a sentence into filters. It uses the network for two things. The first is Apple's map services: map loading, and Look Around, which sends the location of the chosen replay point to Apple and only when the user asks. Open in Maps hands the location of that point to the Apple Maps app, also only on the user's click. The second is optional: Import from Garmin Connect downloads the user's own runs with an API key that the user makes. It is one-way and starts only by hand: no background sync, no upload, and no health data other than runs. This is not a feature flag. It shapes every decision: no login screen for the app, no sync settings, no "share to web" buttons.
 
 2. **Data clarity over decoration.** Metrics use monospaced digits, semantic color, and consistent typography. Charts are interactive but uncluttered. Question every pixel of chrome: does it help the user understand their run?
 
 3. **Energetic precision.** Color signals meaning: blue = primary/action, orange = comparison, green = improvement, red = heart rate/effort. Colors are vibrant but never gratuitous. Motion is purposeful (map transitions, chart scrubbing), never decorative.
 
-4. **Focused depth, not shallow breadth.** Deep replay, rich comparison, relative route metric coloring on the native map, personal route heatmap across the local library, a scalable All Runs browser (search, filter, sort, favourites, tags, smart collections, name/notes), library-wide trends over time (distance, pace, heart rate, ascent by week/month/year, scoped to any smart collection), personal records, route groups, and precise segment detection. No feature-creep: if it does not help a runner understand their workout better, it does not ship.
+4. **Focused depth, not shallow breadth.** Deep replay, rich comparison, relative route metric coloring on the native map, personal route heatmap across the local library, a scalable All Runs browser (search, search in plain words, filter, sort, favourites, tags, smart collections, name/notes), library-wide trends over time (distance, pace, heart rate, ascent by week/month/year, scoped to any smart collection), personal records, route groups, and precise segment detection. No feature-creep: if it does not help a runner understand their workout better, it does not ship.
 
 5. **Native-first, not cross-platform lowest-common-denominator.** The app feels like a macOS app — native navigation, system fonts, platform conventions, Apple Maps integration. No Electron-style generic UI.
 

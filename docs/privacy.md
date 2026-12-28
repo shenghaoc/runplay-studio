@@ -237,11 +237,21 @@ The app works without an identity. The optional
 [Garmin Connect import](#garmin-connect-import) uses a key of your own Garmin
 account, and nothing else in the app needs it.
 
-## No AI API
+## No cloud AI
 
-RunPlay Studio does not connect to OpenAI, Anthropic, Google Gemini, or any
-other AI service. The app does all workout analysis locally with Apple
-frameworks.
+RunPlay Studio does not connect to OpenAI, Anthropic, Google Gemini, Apple's
+Private Cloud Compute, or any other AI service. The app does all workout
+analysis locally with Apple frameworks. It has no AI summaries and gives no
+training advice.
+
+One optional feature, **Search in Plain Words** in All Runs, uses Apple's
+on-device model. It starts only when you click its button, or press Return after
+a search that found no runs. The app reads fixed words, such as "last month",
+and the names of your tags itself. The model receives only the words that are
+left, your language and region, and the app's instructions. It returns dates,
+numbers and names, and the app makes filters from them. It receives no runs and
+no other library data. The words stay on your Mac. The feature is not shown
+when the model is not available on your Mac.
 
 ## Exports
 

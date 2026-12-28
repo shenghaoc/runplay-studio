@@ -25,7 +25,8 @@ Do not silently follow stale prose.
 - Keep the app local-only. Do not add an app-operated backend, accounts,
   telemetry, analytics, cloud sync, or AI API without an explicit product
   decision. One account connection is decided: the optional
-  [import from Garmin Connect](rulings.md#garmin-connect-import).
+  [import from Garmin Connect](rulings.md#garmin-connect-import). The one AI
+  feature is [plain-word search](rulings.md#on-device-model-for-plain-word-search).
 - Never commit real workout data, screenshots, or exports. Private dogfood
   files belong only in ignored `local-workouts/` or `private-workouts/` paths.
   Committed fixtures and demo assets must be synthetic or anonymized.
