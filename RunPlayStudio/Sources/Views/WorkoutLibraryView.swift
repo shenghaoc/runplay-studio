@@ -422,6 +422,10 @@ struct WorkoutLibraryView: View {
                 customDateRangeRow(customDateRange)
             }
 
+            if viewModel.limits.isActive {
+                limitsRow
+            }
+
             if persistedSelection.count > 1 {
                 HStack {
                     bulkTagButton
@@ -553,6 +557,37 @@ struct WorkoutLibraryView: View {
                 .disabled(range.end == nil)
             }
             Spacer()
+        }
+    }
+
+    /// The active distance, elapsed time and pace limits, each with a button
+    /// that removes it.
+    private var limitsRow: some View {
+        HStack(spacing: AppDesign.Spacing.large) {
+            if let summary = viewModel.limits.distanceSummary {
+                limitItem(summary) { viewModel.limits.distanceMeters = nil }
+            }
+            if let summary = viewModel.limits.elapsedSummary {
+                limitItem(summary) { viewModel.limits.elapsedSeconds = nil }
+            }
+            if let summary = viewModel.limits.activePaceSummary {
+                limitItem(summary) { viewModel.limits.activePaceSecondsPerKilometer = nil }
+            }
+            Spacer()
+        }
+    }
+
+    private func limitItem(_ summary: String, remove: @escaping () -> Void) -> some View {
+        HStack(spacing: AppDesign.Spacing.small) {
+            Text(summary)
+                .monospacedDigit()
+            Button(action: remove) {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            .help("Remove this limit")
+            .accessibilityLabel("Remove limit: \(summary)")
         }
     }
 

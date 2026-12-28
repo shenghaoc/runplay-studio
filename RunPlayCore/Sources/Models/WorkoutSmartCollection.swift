@@ -162,6 +162,10 @@ public enum WorkoutSmartCollectionQuerySummary: Sendable {
             parts.append(date)
         }
 
+        if let limits = query.filter.limits {
+            parts += [limits.distanceSummary, limits.elapsedSummary, limits.activePaceSummary].compactMap { $0 }
+        }
+
         if query.filter.source != .all {
             parts.append(query.filter.source.displayName)
         }

@@ -130,6 +130,89 @@ public struct WorkoutLibraryDataFilters: Hashable, Sendable, Codable {
     }
 }
 
+// MARK: - Limits
+
+/// An optional minimum and maximum, both inclusive.
+public struct WorkoutLibraryLimit: Hashable, Sendable, Codable {
+    public var minimum: Double?
+    public var maximum: Double?
+
+    public init(minimum: Double? = nil, maximum: Double? = nil) {
+        self.minimum = minimum
+        self.maximum = maximum
+    }
+
+    public var isActive: Bool { minimum != nil || maximum != nil }
+
+    /// False for a value that is not finite.
+    func contains(_ value: Double) -> Bool {
+        value.isFinite && value >= (minimum ?? -.infinity) && value <= (maximum ?? .infinity)
+    }
+}
+
+/// Limits on a run's distance, elapsed time and active pace.
+public struct WorkoutLibraryLimits: Hashable, Sendable, Codable {
+    public var distanceMeters: WorkoutLibraryLimit?
+    public var elapsedSeconds: WorkoutLibraryLimit?
+    public var activePaceSecondsPerKilometer: WorkoutLibraryLimit?
+
+    public init(
+        distanceMeters: WorkoutLibraryLimit? = nil,
+        elapsedSeconds: WorkoutLibraryLimit? = nil,
+        activePaceSecondsPerKilometer: WorkoutLibraryLimit? = nil
+    ) {
+        self.distanceMeters = distanceMeters
+        self.elapsedSeconds = elapsedSeconds
+        self.activePaceSecondsPerKilometer = activePaceSecondsPerKilometer
+    }
+
+    public static let none = WorkoutLibraryLimits()
+
+    public var isActive: Bool { activeCount > 0 }
+
+    public var activeCount: Int {
+        [distanceMeters, elapsedSeconds, activePaceSecondsPerKilometer]
+            .count { $0?.isActive == true }
+    }
+
+    /// The distance limit in words, or nil when there is none.
+    public var distanceSummary: String? {
+        guard let distanceMeters else { return nil }
+        let format = { (meters: Double) in DisplayFormatter.formatDistanceKm(meters) }
+        switch (distanceMeters.minimum.map(format), distanceMeters.maximum.map(format)) {
+        case let (minimum?, maximum?): return coreLocalized("Distance \(minimum) to \(maximum)")
+        case let (minimum?, nil): return coreLocalized("Distance at least \(minimum)")
+        case let (nil, maximum?): return coreLocalized("Distance at most \(maximum)")
+        case (nil, nil): return nil
+        }
+    }
+
+    /// The elapsed time limit in words, or nil when there is none.
+    public var elapsedSummary: String? {
+        guard let elapsedSeconds else { return nil }
+        let format = { (seconds: Double) in DisplayFormatter.formatElapsed(seconds) }
+        switch (elapsedSeconds.minimum.map(format), elapsedSeconds.maximum.map(format)) {
+        case let (minimum?, maximum?): return coreLocalized("Elapsed time \(minimum) to \(maximum)")
+        case let (minimum?, nil): return coreLocalized("Elapsed time at least \(minimum)")
+        case let (nil, maximum?): return coreLocalized("Elapsed time at most \(maximum)")
+        case (nil, nil): return nil
+        }
+    }
+
+    /// The active pace limit in words, or nil when there is none. A maximum
+    /// number of seconds is the slowest pace.
+    public var activePaceSummary: String? {
+        guard let activePaceSecondsPerKilometer else { return nil }
+        let format = { (pace: Double) in DisplayFormatter.formatPace(pace) }
+        switch (activePaceSecondsPerKilometer.minimum.map(format), activePaceSecondsPerKilometer.maximum.map(format)) {
+        case let (fastest?, slowest?): return coreLocalized("Active pace \(fastest) to \(slowest)")
+        case let (fastest?, nil): return coreLocalized("Active pace \(fastest) or slower")
+        case let (nil, slowest?): return coreLocalized("Active pace \(slowest) or faster")
+        case (nil, nil): return nil
+        }
+    }
+}
+
 // MARK: - Tag filters
 
 /// Whether selected tags require any-of or all-of matching.
@@ -204,6 +287,8 @@ public struct WorkoutLibraryFilter: Hashable, Sendable, Codable {
     public var data: WorkoutLibraryDataFilters
     public var tags: WorkoutLibraryTagFilter
     public var route: WorkoutLibraryRouteFilter
+    /// Optional, so that a smart collection saved without limits still decodes.
+    public var limits: WorkoutLibraryLimits?
 
     public init(
         favorite: WorkoutLibraryFavoriteFilter = .all,
@@ -211,7 +296,8 @@ public struct WorkoutLibraryFilter: Hashable, Sendable, Codable {
         source: WorkoutLibrarySourceFilter = .all,
         data: WorkoutLibraryDataFilters = .none,
         tags: WorkoutLibraryTagFilter = .anyTags,
-        route: WorkoutLibraryRouteFilter = .anyRoute
+        route: WorkoutLibraryRouteFilter = .anyRoute,
+        limits: WorkoutLibraryLimits? = nil
     ) {
         self.favorite = favorite
         self.date = date
@@ -219,6 +305,7 @@ public struct WorkoutLibraryFilter: Hashable, Sendable, Codable {
         self.data = data
         self.tags = tags
         self.route = route
+        self.limits = limits
     }
 
     public static let `default` = WorkoutLibraryFilter()
@@ -230,6 +317,7 @@ public struct WorkoutLibraryFilter: Hashable, Sendable, Codable {
             && !data.isActive
             && !tags.isActive
             && !route.isActive
+            && limits?.isActive != true
     }
 
     public var activeFilterCount: Int {
@@ -240,6 +328,7 @@ public struct WorkoutLibraryFilter: Hashable, Sendable, Codable {
         count += data.activeCount
         count += tags.activeFilterCount
         count += route.activeFilterCount
+        count += limits?.activeCount ?? 0
         return count
     }
 }

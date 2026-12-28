@@ -152,6 +152,10 @@ public struct WorkoutLibraryQueryService: WorkoutLibraryQuerying, Sendable {
             return false
         }
 
+        if let limits = filter.limits, !matchesLimits(entry: entry, limits: limits) {
+            return false
+        }
+
         return matchesDateBounds(entry.startDate, dateBounds: dateBounds)
     }
 
@@ -175,6 +179,20 @@ public struct WorkoutLibraryQueryService: WorkoutLibraryQuerying, Sendable {
         }
         if filter.data.requiresRecordedLaps, !entry.hasRecordedLaps {
             return false
+        }
+        return true
+    }
+
+    /// A run without a valid active pace matches no pace limit.
+    private static func matchesLimits(entry: WorkoutLibraryEntry, limits: WorkoutLibraryLimits) -> Bool {
+        if let limit = limits.distanceMeters, limit.isActive, !limit.contains(entry.totalDistanceMeters) {
+            return false
+        }
+        if let limit = limits.elapsedSeconds, limit.isActive, !limit.contains(entry.totalElapsedSeconds) {
+            return false
+        }
+        if let limit = limits.activePaceSecondsPerKilometer, limit.isActive {
+            return validPace(entry).map(limit.contains) ?? false
         }
         return true
     }

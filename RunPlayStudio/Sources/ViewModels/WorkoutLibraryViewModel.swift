@@ -32,6 +32,7 @@ private struct ManualQuerySnapshot: Equatable {
     var dataFilters: WorkoutLibraryDataFilters
     var tagFilter: WorkoutLibraryTagFilter
     var routeFilter: WorkoutLibraryRouteFilter
+    var limits: WorkoutLibraryLimits
 }
 
 /// Dedicated view model for All Runs search, filter, sort, and result state.
@@ -79,6 +80,9 @@ final class WorkoutLibraryViewModel {
         didSet { handleQueryMutation() }
     }
     var routeFilter: WorkoutLibraryRouteFilter = .anyRoute {
+        didSet { handleQueryMutation() }
+    }
+    var limits: WorkoutLibraryLimits = .none {
         didSet { handleQueryMutation() }
     }
 
@@ -387,6 +391,7 @@ final class WorkoutLibraryViewModel {
             dataFilters = .none
             tagFilter = .anyTags
             routeFilter = .anyRoute
+            limits = .none
         }
     }
 
@@ -399,6 +404,7 @@ final class WorkoutLibraryViewModel {
             dataFilters = .none
             tagFilter = .anyTags
             routeFilter = .anyRoute
+            limits = .none
         }
     }
 
@@ -416,6 +422,7 @@ final class WorkoutLibraryViewModel {
             dataFilters = .none
             tagFilter = .anyTags
             routeFilter = .anyRoute
+            limits = .none
         }
     }
 
@@ -608,7 +615,8 @@ final class WorkoutLibraryViewModel {
             source: sourceFilter,
             data: dataFilters,
             tags: tagFilter,
-            route: routeFilter
+            route: routeFilter,
+            limits: limits.isActive ? limits : nil
         )
     }
 
@@ -623,7 +631,8 @@ final class WorkoutLibraryViewModel {
             customDateEnd: customDateEnd,
             dataFilters: dataFilters,
             tagFilter: tagFilter,
-            routeFilter: routeFilter
+            routeFilter: routeFilter,
+            limits: limits
         )
     }
 
@@ -637,6 +646,7 @@ final class WorkoutLibraryViewModel {
             customDateStart = snapshot.customDateStart
             customDateEnd = snapshot.customDateEnd
             dataFilters = snapshot.dataFilters
+            limits = snapshot.limits
             tagFilter = Self.droppingDeletedTags(from: snapshot.tagFilter, known: tags)
             routeFilter = Self.redirectingMergedGroup(
                 from: snapshot.routeFilter,
@@ -702,6 +712,7 @@ final class WorkoutLibraryViewModel {
         sourceFilter = query.filter.source
         dataFilters = query.filter.data
         tagFilter = query.filter.tags
+        limits = query.filter.limits ?? .none
         // A collection can still name a group since merged or removed; a
         // merged-away group resolves to its target.
         routeFilter = Self.redirectingMergedGroup(
