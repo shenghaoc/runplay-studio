@@ -31,6 +31,7 @@ values do not agree, or when a run opens with an analysis note.
 | `demo-compare-window.png` | UI test | comparison of the two runs by distance, at 87%, Light, 1400×850 pt window, scrolled to its end | yes |
 | `demo-summary-light.png`, `demo-summary-dark.png` | the PNG summary export of the Morning Park Run | metrics-only layout, 1200×1600 at scale 1 | yes |
 | `demo-route-replay-light.gif` | the video export of the Morning Park Run, converted to a GIF | 720×405, 10 fps, 7.5 s loop at 2× playback, heart-rate route colours | yes |
+| `app-icon-light.png`, `app-icon-dark.png` | `RunPlayStudio/AppIcon.icon`, exported with Icon Composer | macOS, Default and Dark, 256×256 at scale 1 | yes |
 | `demo-assets-provenance.txt` | a command below | macOS and Xcode versions | yes |
 
 The committed files are in `docs/assets/`. The size budget is at most 3,000,000

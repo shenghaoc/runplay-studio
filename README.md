@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/app-icon-dark.png">
+    <img src="docs/assets/app-icon-light.png" width="96" alt="RunPlay Studio app icon: a runner above a coloured route on a map">
+  </picture>
+</p>
+
 # RunPlay Studio
 
 RunPlay Studio is a Mac app for looking back at your runs. It replays a run on

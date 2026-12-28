@@ -46,6 +46,15 @@
 - **License:** Apache License 2.0 (see the upstream repository's `LICENSE.txt`).
 - **Purpose:** `OrderedCollections`, used inside the FIT SDK.
 
+## Phosphor Icons
+
+- **Used:** the "person-simple-run" icon. The runner in the app icon
+  (`RunPlayStudio/AppIcon.icon`) is drawn from it, with changes.
+- **Upstream:** https://github.com/phosphor-icons/core
+- **License:** MIT, Copyright (c) 2023 Phosphor Icons. The full text is in
+  [phosphor-icons.txt](RunPlayStudio/Resources/Licenses/phosphor-icons.txt), and
+  the app contains that file.
+
 ## Test-only packages
 
 The tests link these packages. The app does not contain them, so the release
