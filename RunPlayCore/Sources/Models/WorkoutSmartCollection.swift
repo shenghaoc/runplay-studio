@@ -189,9 +189,17 @@ public enum WorkoutSmartCollectionQuerySummary: Sendable {
         switch date {
         case .allTime:
             return nil
-        case .last30Days, .last90Days, .currentCalendarYear, .custom:
+        case .last30Days, .last90Days, .currentCalendarYear:
             return date.displayName
+        case .custom(let start, let end?):
+            return coreLocalized("Date \(dayText(start)) to \(dayText(end))")
+        case .custom(let start, nil):
+            return coreLocalized("Date from \(dayText(start))")
         }
+    }
+
+    private static func dayText(_ date: Date) -> String {
+        date.formatted(date: .abbreviated, time: .omitted)
     }
 
     private static func dataSummaries(_ data: WorkoutLibraryDataFilters) -> [String] {

@@ -97,6 +97,8 @@ enum AccessibilityAnnouncementEvent: Equatable, Sendable {
     case trendsReady(runCount: Int)
     case recordsReady(runCount: Int)
     case queryResultPublished(count: Int)
+    case plainWordSearchNotUnderstood
+    case plainWordSearchFailed
     case comparisonEntered
     case comparisonExited
     case usingDistanceAlignment
@@ -119,6 +121,7 @@ enum AccessibilityAnnouncementEvent: Equatable, Sendable {
         switch self {
         case .importFailed, .exportFailed, .videoPreviewFailed, .videoExportFailed,
              .lookAroundNoNetwork, .lookAroundUnavailable,
+             .plainWordSearchNotUnderstood, .plainWordSearchFailed,
              .openedFilesImported(_, hasFailures: true): .default
         default: .low
         }
@@ -173,6 +176,10 @@ enum AccessibilityAnnouncementEvent: Equatable, Sendable {
         case .queryResultPublished(let count):
             if count == 0 { return studioLocalized("No runs match the current search or filters.") }
             return studioLocalized("\(count) runs.")
+        case .plainWordSearchNotUnderstood:
+            return studioLocalized("No filter was found in these words.")
+        case .plainWordSearchFailed:
+            return studioLocalized("These words could not be read. Try again, or use the filters.")
         case .comparisonEntered:
             return studioLocalized("Entered comparison.")
         case .comparisonExited:

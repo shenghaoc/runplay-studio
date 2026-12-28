@@ -105,7 +105,8 @@ final class WorkoutLibraryViewModel {
     private var unmodifiedQuery: WorkoutLibrarySavedQuery?
     private var manualQuerySnapshot: ManualQuerySnapshot?
     private let queryService: any WorkoutLibraryQuerying
-    private let calendar: Calendar
+    let calendar: Calendar
+    let plainWordSearch: PlainWordSearch
     private let announcementPolicy: AccessibilityAnnouncementPolicy
     /// Injected clock for relative filters (tests).
     var nowProvider: () -> Date = { Date() }
@@ -115,10 +116,12 @@ final class WorkoutLibraryViewModel {
     init(
         queryService: any WorkoutLibraryQuerying = WorkoutLibraryQueryService(),
         calendar: Calendar = .current,
+        plainWordReader: PlainWordReader = .onDevice,
         announcementPolicy: AccessibilityAnnouncementPolicy
     ) {
         self.queryService = queryService
         self.calendar = calendar
+        plainWordSearch = PlainWordSearch(reader: plainWordReader)
         self.announcementPolicy = announcementPolicy
     }
 
@@ -424,6 +427,26 @@ final class WorkoutLibraryViewModel {
             routeFilter = .anyRoute
             limits = .none
         }
+    }
+
+    /// Replace the search, filters and sort order in one update.
+    func replaceQuery(searchText: String, filter: WorkoutLibraryFilter, sort: WorkoutLibrarySort) {
+        updateQueryState {
+            self.searchText = searchText
+            self.sort = sort
+            favoriteFilter = filter.favorite
+            sourceFilter = filter.source
+            dataFilters = filter.data
+            tagFilter = filter.tags
+            routeFilter = filter.route
+            limits = filter.limits ?? .none
+            (customDateStart, customDateEnd) = rememberedCustomDates(for: filter.date)
+            dateFilter = filter.date
+        }
+    }
+
+    func announce(_ event: AccessibilityAnnouncementEvent) {
+        announcementPolicy.handle(event)
     }
 
     func retryQuery() {
@@ -807,6 +830,7 @@ final class WorkoutLibraryViewModel {
     private func scheduleQuery(force: Bool = false) {
         guard !isBatchingQueryChanges else { return }
 
+        plainWordSearch.libraryWillQuery(currentSavedQuery(), collectionID: activeCollectionID)
         queryTask?.cancel()
         queryGeneration &+= 1
         let generation = queryGeneration

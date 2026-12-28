@@ -2927,6 +2927,28 @@
         }
       }
     },
+    "Date %@ to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date %1$@ to %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期 %1$@ 至 %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期 %1$@ 至 %2$@"
+          }
+        }
+      }
+    },
     "Date filter %@." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2939,6 +2961,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "日期篩選：%@。"
+          }
+        }
+      }
+    },
+    "Date from %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期自 %@ 起"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期自 %@ 起"
           }
         }
       }
