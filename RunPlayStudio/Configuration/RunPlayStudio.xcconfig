@@ -16,8 +16,9 @@ GENERATE_INFOPLIST_FILE = NO
 INFOPLIST_FILE = RunPlayStudio/Info.plist
 INFOPLIST_PREPROCESS = NO
 
-// No asset catalog and no entitlements file.
-ASSETCATALOG_COMPILER_APPICON_NAME =
+// AppIcon.icon is an Icon Composer document. There is no asset catalog and no
+// entitlements file.
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
 CODE_SIGN_ENTITLEMENTS =
 ENABLE_PREVIEWS = NO
 COMBINE_HIDPI_IMAGES = YES

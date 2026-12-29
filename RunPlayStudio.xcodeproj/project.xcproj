@@ -25,6 +25,7 @@
       "children": [
         { "kind": "folder", "path": "Sources", "target-membership": [ "RunPlayStudio" ] },
         { "path": "Resources", "target-membership": [ "RunPlayStudio/resources" ] },
+        { "path": "AppIcon.icon", "target-membership": [ "RunPlayStudio/resources" ] },
         { "kind": "folder", "path": "Localization", "target-membership": [ "RunPlayStudio" ] },
         {
           "kind": "group",

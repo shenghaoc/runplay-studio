@@ -1,0 +1,123 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "srgb:0.65098,0.85098,0.47843,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "srgb:0.17255,0.35294,0.23529,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name-specializations": [
+            {
+              "value": "runner.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "runner-dark.svg"
+            },
+            {
+              "appearance": "tinted",
+              "value": "runner-dark.svg"
+            }
+          ],
+          "name": "Runner"
+        }
+      ],
+      "name": "Runner",
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.5
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name-specializations": [
+            {
+              "value": "route.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "route-dark.svg"
+            },
+            {
+              "appearance": "tinted",
+              "value": "route-dark.svg"
+            }
+          ],
+          "name": "Route",
+          "fill-specializations": [
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "name": "Route",
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.5
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name-specializations": [
+            {
+              "value": "map.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "map-dark.svg"
+            },
+            {
+              "appearance": "tinted",
+              "value": "map-dark.svg"
+            }
+          ],
+          "name": "Map"
+        }
+      ],
+      "name": "Map",
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.5
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}
