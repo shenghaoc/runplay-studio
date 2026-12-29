@@ -3,8 +3,8 @@ import Observation
 import RunPlayCore
 
 /// Which part of the run a distance chart shows, and what moves it: a pinch,
-/// a scroll, a distance that the user asks for, or the replay. Distances are
-/// in kilometres.
+/// a button, a scroll, a distance that the user asks for, or the replay.
+/// Distances are in kilometres.
 @Observable
 final class MetricChartViewport {
     /// What the user does to the chart. The chart does not follow the replay
@@ -92,6 +92,21 @@ final class MetricChartViewport {
     func endPinch() {
         pinchFactor = nil
         end(.pinch)
+    }
+
+    /// Zooms around the replay position, or around the middle when that is out
+    /// of sight.
+    func changeZoom(by step: Double) {
+        let visible = zoom.visible(from: start)
+        let isShown = replayPosition > 0 && visible.contains(replayPosition)
+        setZoom(
+            zoom.factor * step,
+            keeping: isShown ? replayPosition : (visible.lowerBound + visible.upperBound) / 2
+        )
+    }
+
+    func zoomOutToWholeRun() {
+        setZoom(1, keeping: 0)
     }
 
     /// The length and the start change in one update. Swift Charts draws one

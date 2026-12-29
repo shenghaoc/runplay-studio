@@ -326,34 +326,60 @@ struct MetricsChartView: View {
         }
     }
 
-    /// The metric picker and, while a position is shown, the current value.
+    /// The metric picker, the zoom buttons and, while a position is shown, the
+    /// current value. The buttons get their own row where one is too narrow.
     private var metricPickerRow: some View {
-        HStack {
-            Picker("Metric", selection: $selectedMetric) {
-                ForEach(MetricType.allCases, id: \.self) { metric in
-                    Text(metric.displayName).tag(metric)
-                }
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                metricPicker.fixedSize()
+                if canZoom { MetricChartZoomButtons(viewport: viewport) }
+                Spacer()
+                // A fixed width, so that the value neither moves the buttons
+                // nor decides if one row is wide enough.
+                ZStack(alignment: .trailing) { currentValueLabel.fixedSize() }
+                    .frame(width: 120, alignment: .trailing)
             }
-            .pickerStyle(.segmented)
-            .frame(maxWidth: 360)
-            .accessibilityLabel("Chart metric")
-            .accessibilityHint(metricPickerHint)
-            .help(metricPickerHint)
-
-            Spacer()
-
-            if currentDistance > 0, !chartData.isEmpty {
-                HStack(spacing: AppDesign.Spacing.xxSmall) {
-                    Circle()
-                        .fill(selectedMetric.chartColor)
-                        .frame(width: 6, height: 6)
-                    Text(currentValueText(of: selectedMetric))
-                        .font(AppDesign.Typography.compactMetric.monospacedDigit())
-                        .foregroundStyle(selectedMetric.chartColor)
+            VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
+                HStack {
+                    metricPicker.frame(maxWidth: 360, alignment: .leading)
+                    Spacer()
+                    currentValueLabel
                 }
+                if canZoom { MetricChartZoomButtons(viewport: viewport) }
             }
         }
         .padding(.horizontal)
+        // Room for the cursor's label, which stands above the plot.
+        .padding(.bottom, AppDesign.Spacing.large)
+    }
+
+    private var canZoom: Bool { timeDomainModel == nil && !chartData.isEmpty }
+
+    private var metricPicker: some View {
+        Picker("Metric", selection: $selectedMetric) {
+            ForEach(MetricType.allCases, id: \.self) { metric in
+                Text(metric.displayName).tag(metric)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .accessibilityLabel("Chart metric")
+        .accessibilityHint(metricPickerHint)
+        .help(metricPickerHint)
+    }
+
+    @ViewBuilder
+    private var currentValueLabel: some View {
+        if currentDistance > 0, !chartData.isEmpty {
+            HStack(spacing: AppDesign.Spacing.xxSmall) {
+                Circle()
+                    .fill(selectedMetric.chartColor)
+                    .frame(width: 6, height: 6)
+                Text(currentValueText(of: selectedMetric))
+                    .font(AppDesign.Typography.compactMetric.monospacedDigit())
+                    .foregroundStyle(selectedMetric.chartColor)
+            }
+        }
     }
 
     var body: some View {

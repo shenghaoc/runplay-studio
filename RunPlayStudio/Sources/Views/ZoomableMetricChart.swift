@@ -127,3 +127,24 @@ struct ZoomableMetricChart: View {
         dragDistance = nil
     }
 }
+
+/// Zoom In, Zoom Out and Show Whole Run, for a user without a trackpad.
+struct MetricChartZoomButtons: View {
+    let viewport: MetricChartViewport
+
+    var body: some View {
+        ControlGroup {
+            Button("Zoom In", systemImage: "plus.magnifyingglass") { viewport.changeZoom(by: 2) }
+                .help("Zoom In")
+                .disabled(!viewport.zoom.canZoomIn)
+            Button("Zoom Out", systemImage: "minus.magnifyingglass") { viewport.changeZoom(by: 0.5) }
+                .help("Zoom Out")
+                .disabled(!viewport.zoom.isZoomed)
+            Button("Show Whole Run", systemImage: "arrow.left.and.right") { viewport.zoomOutToWholeRun() }
+                .help("Show Whole Run")
+                .disabled(!viewport.zoom.isZoomed)
+        }
+        .labelStyle(.iconOnly)
+        .fixedSize()
+    }
+}
