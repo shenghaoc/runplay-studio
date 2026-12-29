@@ -187,11 +187,7 @@ struct MetricsChartView: View {
     var heartRate: HeartRateChartPlan = .routePoints
 
     @State private var selectedMetric: MetricType = .elevation
-    @State private var isDragging: Bool = false
-    @State private var dragDistance: Double? = nil
-    /// Each counts one kind of `ChartScrubFeedback`; a change plays it.
-    @State private var kilometreCrossings = 0
-    @State private var endSnaps = 0
+    @State private var viewport = MetricChartViewport()
     @State private var chartData: [MetricChartDataPoint] = []
     @State private var chartAccessibilityBaseModel: ChartAccessibilityModel?
     @State private var downsampledChartSamples: [MetricChartAccessibilitySample] = []
@@ -369,17 +365,20 @@ struct MetricsChartView: View {
                 TimeDomainHeartRateChart(model: timeModel)
             } else {
                 ZStack {
-                    MetricSeriesChart(
-                        points: chartData,
-                        metric: selectedMetric,
-                        usesStepInterpolation: usesStepInterpolation,
-                        xDomain: MetricChartXDomain.kilometers(
-                            totalDistanceMeters: routePoints.last?.distanceFromStartMeters ?? 0
+                    ZoomableMetricChart(
+                        series: MetricSeriesChart(
+                            points: chartData,
+                            metric: selectedMetric,
+                            usesStepInterpolation: usesStepInterpolation,
+                            xDomain: xDomain,
+                            highlightedRangeMeters: highlightedRangeMeters
                         ),
-                        highlightedRangeMeters: highlightedRangeMeters
+                        viewport: viewport,
+                        currentDistance: currentDistance,
+                        totalDistance: routePoints.last?.distanceFromStartMeters ?? 0,
+                        valueLabel: currentValueText(of: selectedMetric),
+                        onSeek: onSeek
                     )
-                    .equatable()
-                    .chartOverlay { proxy in chartInteractionLayer(proxy) }
                     .accessibilityChartDescriptor(MetricChartDescriptor(
                         model: accessibilityModel,
                         samples: downsampledChartSamples,
@@ -428,11 +427,13 @@ struct MetricsChartView: View {
             }
         }
         .onAppear {
+            showWholeRun()
             refreshChartData()
             seekDistance.show(meters: currentDistance)
         }
         .onChange(of: selectedMetric) { _, _ in refreshChartData() }
         .onChange(of: routePoints) { _, _ in refreshChartData() }
+        .onChange(of: MetricChartRunShape(routePoints)) { _, _ in showWholeRun() }
         .onChange(of: smoothingWindow) { _, _ in refreshChartData() }
         .onChange(of: summary) { _, _ in refreshChartData() }
         .onChange(of: heartRate) { previous, current in
@@ -445,6 +446,7 @@ struct MetricsChartView: View {
             if !seekFieldFocused {
                 seekDistance.show(meters: newValue)
             }
+            viewport.replayMoved(to: newValue / 1_000)
         }
         .onChange(of: seekFieldFocused) { _, isFocused in
             guard !isFocused else { return }
@@ -457,34 +459,12 @@ struct MetricsChartView: View {
         }
     }
 
-    // MARK: - Position And Drag
+    private var xDomain: ClosedRange<Double> {
+        MetricChartXDomain.kilometers(totalDistanceMeters: routePoints.last?.distanceFromStartMeters ?? 0)
+    }
 
-    /// The position cursor and the drag-to-seek surface over the chart.
-    @ViewBuilder
-    private func chartInteractionLayer(_ proxy: ChartProxy) -> some View {
-        let displayDistance = isDragging ? (dragDistance ?? currentDistance) : currentDistance
-        GeometryReader { geometry in
-            Rectangle()
-                .fill(Color.clear)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { value in
-                            handleChartDrag(at: value.location, proxy: proxy, geometry: geometry)
-                        }
-                        .onEnded { _ in
-                            handleChartDragEnd()
-                        }
-                )
-                .sensoryFeedback(.levelChange, trigger: kilometreCrossings)
-                .sensoryFeedback(.alignment, trigger: endSnaps)
-        }
-        MetricChartCursor(
-            proxy: proxy,
-            distanceMeters: displayDistance,
-            isDragging: isDragging,
-            label: currentValueText(of: selectedMetric)
-        )
+    private func showWholeRun() {
+        viewport.showRun(ofLength: xDomain.upperBound, replayPosition: currentDistance / 1_000)
     }
 
     // MARK: - Seek Distance Control
@@ -510,6 +490,7 @@ struct MetricsChartView: View {
                     let distance = max(0, min(newKm * 1000, totalKm * 1000))
                     onSeek?(distance)
                     seekDistance.show(meters: distance)
+                    viewport.reveal(distance / 1_000)
                 }
             ), in: 0...max(totalKm, 0.01), step: 0.1) {
                 Text(verbatim: "\(DisplayFormatter.formatDecimal(currentDistance / 1000, fractionDigits: 2)) / \(DisplayFormatter.formatDistanceKm(totalKm * 1_000))")
@@ -529,6 +510,7 @@ struct MetricsChartView: View {
         }
         onSeek?(meters)
         seekDistance.show(meters: meters)
+        viewport.reveal(meters / 1_000)
     }
 
     private func seekRelative(meters: Double) {
@@ -536,6 +518,7 @@ struct MetricsChartView: View {
         let next = max(0, min(currentDistance + meters, total))
         onSeek?(next)
         seekDistance.show(meters: next)
+        viewport.reveal(next / 1_000)
     }
 
     private var chartAccessibilityModel: ChartAccessibilityModel {
@@ -569,38 +552,6 @@ struct MetricsChartView: View {
                 .font(AppDesign.Typography.secondary)
                 .foregroundStyle(.secondary)
         }
-    }
-
-    // MARK: - Chart Interaction
-
-    private func handleChartDrag(at location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy) {
-        guard let anchor = proxy.plotFrame else { return }
-        let plotFrame = geometry[anchor]
-        guard plotFrame.width > 0 else { return }
-        // A drag past an edge of the plot stops at the start or the finish.
-        let plotX = min(max(location.x - plotFrame.origin.x, 0), plotFrame.width)
-        guard let positionKm: Double = proxy.value(atX: plotX, as: Double.self) else { return }
-
-        let totalDistance = routePoints.last?.distanceFromStartMeters ?? 0
-        guard let distance = ChartSelectionMapper.distanceForChartPosition(
-            positionKm: positionKm,
-            totalDistanceMeters: totalDistance
-        ) else { return }
-
-        switch ChartScrubFeedback.event(from: dragDistance, to: distance, totalDistanceMeters: totalDistance) {
-        case .kilometre: kilometreCrossings += 1
-        case .snap: endSnaps += 1
-        case nil: break
-        }
-        isDragging = true
-        dragDistance = distance
-
-        onSeek?(distance)
-    }
-
-    private func handleChartDragEnd() {
-        isDragging = false
-        dragDistance = nil
     }
 
     // MARK: - Chart Data
