@@ -137,6 +137,8 @@ extension WorkoutImportModel {
     enum FITSessionReviewPresentation {
         /// The screen opened.
         case presented
+        /// The file has several runs, and the caller wants no screen.
+        case needed
         case cancelled
         /// The scan refused the file (it cannot be read, is too large, or
         /// has too many sessions).
@@ -149,7 +151,7 @@ extension WorkoutImportModel {
 
     /// Scan a FIT file and, when it holds several runs, open the import
     /// screen. The caller reports any other result.
-    func presentFITSessionReview(from url: URL) async -> FITSessionReviewPresentation {
+    func presentFITSessionReview(from url: URL, opensScreen: Bool = true) async -> FITSessionReviewPresentation {
         guard let fitSessionService else { return .notNeeded }
 
         host?.operationState = .scanning(filename: url.lastPathComponent)
@@ -158,6 +160,7 @@ extension WorkoutImportModel {
             let result = try await fitSessionService.scanFITFile(at: url, existingWorkouts: storedWorkouts)
             try Task.checkCancellation()
             guard result.routing == .review else { return .notNeeded }
+            guard opensScreen else { return .needed }
             batchSession = BatchImportSession(fileURL: url, source: .fit(result))
             return .presented
         } catch is CancellationError {

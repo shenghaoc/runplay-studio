@@ -73,6 +73,22 @@ extension WorkoutImportModel {
         await Self.wait { [weak host] in host?.canImportOpenedFile ?? true } && host != nil
     }
 
+    /// Wait for a shortcut until a file can be imported, at most `patience`.
+    func waitUntilFileCanBeImported(for patience: Duration) async throws {
+        let deadline = ContinuousClock.now + patience
+        while host?.canImportOpenedFile == false {
+            try Task.checkCancellation()
+            guard ContinuousClock.now < deadline else { throw RunIntentError.appIsBusy }
+            let waiting = Task { await waitUntilFileCanBeImported() }
+            let limit = Task {
+                try await Task.sleep(until: deadline)
+                waiting.cancel()
+            }
+            _ = await withTaskCancellationHandler { await waiting.value } onCancel: { waiting.cancel() }
+            limit.cancel()
+        }
+    }
+
     /// Wait until no opened file is being imported.
     ///
     /// The queue can resume as soon as a file panel closes. An import that was

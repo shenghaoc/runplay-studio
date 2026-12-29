@@ -158,15 +158,23 @@ final class WorkoutImportModel {
         case failed(String)
     }
 
-    /// Parse and save one workout file, or open the import screen for a FIT
-    /// file with several runs.
-    func importFile(from url: URL, skipsDuplicates: Bool) async -> FileImportOutcome {
+    /// Parse and save one workout file. A FIT file with several runs opens the
+    /// import screen, or fails when `reviewsSessions` is false. With
+    /// `selectsRun`, the library remembers the run as its selection, so it can
+    /// be the run that opens at the next launch.
+    func importFile(
+        from url: URL, skipsDuplicates: Bool, reviewsSessions: Bool = true, selectsRun: Bool = true
+    ) async -> FileImportOutcome {
         guard let importService, let storeActor else { return .cancelled }
         // Only FIT containers are scanned for multiple sessions. GPX, TCX, and
         // JSON always take the direct path.
         if url.pathExtension.lowercased() == "fit" {
-            switch await presentFITSessionReview(from: url) {
+            switch await presentFITSessionReview(from: url, opensScreen: reviewsSessions) {
             case .presented: return .reviewing
+            case .needed:
+                return .failed(studioLocalized(
+                    "'\(url.lastPathComponent)' holds several runs. Import it in RunPlay Studio with File > Import File…."
+                ))
             case .cancelled: return .cancelled
             case .rejected(let message): return .failed(message)
             // The importer reports an unreadable container in its own words.
@@ -190,7 +198,7 @@ final class WorkoutImportModel {
             )
             try Task.checkCancellation()
             do {
-                try await storeActor.addWorkout(workout, select: true)
+                try await storeActor.addWorkout(workout, select: selectsRun)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {

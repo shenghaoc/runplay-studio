@@ -130,7 +130,8 @@ Favourites and editable name/notes stay local Application Support data only.
 The app gives macOS two things, both on this Mac only:
 
 - **Actions for Shortcuts.** "Open Run" opens one run of the library in the
-  app. "Find Runs" gives a shortcut the runs that match its filters. For each
+  app. "Import Run" imports the GPX, TCX and FIT files that a shortcut gives
+  it. "Find Runs" gives a shortcut the runs that match its filters. For each
   run, Shortcuts can read the name, date, distance, active time, average pace,
   average heart rate and tags. It gets no coordinates and no notes. The app
   gives these values only when a shortcut or its editor asks for them. **What
