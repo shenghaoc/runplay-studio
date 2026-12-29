@@ -8,7 +8,12 @@ extension AppState {
     /// The persisted library's runs, newest first; never a bundled demo.
     func libraryRuns() async -> [RunEntity] {
         await startOnce()
-        return RunEntity.libraryRuns(workouts: workouts, libraryWorkoutIDs: libraryWorkoutIDs)
+        let tagIDs = Dictionary(workoutLibrary.entries.map { ($0.id, $0.tagIDs) }, uniquingKeysWith: { first, _ in first })
+        let tags = libraryOrganization.tags
+        return RunEntity.libraryRuns(workouts: workouts, libraryWorkoutIDs: libraryWorkoutIDs) { workout in
+            let ids = tagIDs[workout.id] ?? []
+            return RunEntity(workout, tagNames: tags.filter { ids.contains($0.id) }.map(\.name))
+        }
     }
 
     /// Open a library run on a request from outside the window, and select it.

@@ -164,7 +164,7 @@ enum PlainStringScanner {
     /// `String.LocalizationValue`, which the compiler extracts into the catalog.
     private static let localisingCalls: Set<String> = [
         "studioLocalized", "coreLocalized", "localized", "LocalizedStringKey",
-        "LocalizedStringResource", "NSLocalizedString", "Text", "Button", "Label", "Toggle", "Picker",
+        "LocalizedStringResource", "Property", "Parameter", "NSLocalizedString", "Text", "Button", "Label", "Toggle", "Picker",
         "Section", "TableColumn", "DisclosureGroup", "LabeledContent", "ProgressView", "Menu", "TextField",
         "Stepper", "Link", "GroupBox", "Slider", "DatePicker", "SecureField", "CommandMenu", "Gauge", "Tab",
         "ContentUnavailableView", "Window", "help", "accessibilityLabel", "accessibilityHint",

@@ -83,6 +83,45 @@ import Testing
         #expect(!entity.detail.contains("150"))
     }
 
+    @Test func testShortcutsReadTheValuesThatTheRunHas() throws {
+        var workout = makeWorkout("Morning Loop")
+        workout.summary = RunSummary(
+            totalDistanceMeters: 8_800, totalElapsedSeconds: 2_640, averagePaceSecondsPerKilometer: 300, averageHeartRateBPM: 149.6
+        )
+        let entity = RunEntity(WorkoutSummary(workout), tagNames: ["Race"])
+        #expect(entity.distance == Measurement(value: 8.8, unit: .kilometers))
+        #expect(entity.activeTime == Measurement(value: 2_640, unit: .seconds))
+        #expect(entity.averagePace == Measurement(value: 300, unit: .seconds))
+        #expect(entity.averageHeartRate == 150)
+        #expect(entity.tags == ["Race"])
+
+        let empty = RunEntity(WorkoutSummary(RunWorkout(source: .gpx)), tagNames: [])
+        #expect(empty.date == nil)
+        #expect(empty.distance == nil)
+        #expect(empty.activeTime == nil)
+        #expect(empty.averagePace == nil)
+        #expect(empty.averageHeartRate == nil)
+    }
+
+    /// The run that Spotlight gets has a heart rate and a tag in the library.
+    @Test func testSpotlightGetsOnlyTheNameDateAndDistance() async throws {
+        let appState = try closedAppState([makeWorkout("Morning Loop")])
+        await appState.startOnce()
+        let id = try #require(appState.workouts.first?.id)
+        let tag = try #require(await appState.libraryOrganization.createTag(name: "Race", color: .red))
+        appState.workoutLibrary.applyWorkoutTagChange(workoutID: id, tagIDs: [tag.id])
+
+        let shown = try #require(await appState.libraryRuns().first)
+        #expect(shown.tags == ["Race"])
+        #expect(shown.averageHeartRate == 150)
+        let indexed = try #require(appState.indexableLibrary?.runs.first)
+        #expect(indexed.name == "Morning Loop")
+        #expect(indexed.tags.isEmpty)
+        #expect(indexed.averageHeartRate == nil)
+        #expect(indexed.averagePace == nil)
+        #expect(indexed.activeTime == nil)
+    }
+
     @Test func testTextSearchReadsTheNameAndTheDetail() {
         let entity = RunEntity(WorkoutSummary(makeWorkout("Morning Loop")))
         #expect(entity.matches("morning"))

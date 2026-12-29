@@ -2618,6 +2618,38 @@
         }
       }
     },
+    "Average Heart Rate (bpm)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均心率（bpm）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均心率（bpm）"
+          }
+        }
+      }
+    },
+    "Average Pace per Kilometre" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每公里平均配速"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每公里平均配速"
+          }
+        }
+      }
+    },
     "Average Power" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6766,6 +6798,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在所有跑步中尋找"
+          }
+        }
+      }
+    },
+    "Finds runs in your RunPlay Studio library by name, date, distance, time, pace, heart rate or tag." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按名称、日期、距离、时间、配速、心率或标签查找 RunPlay Studio 资料库中的跑步。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按名稱、日期、距離、時間、配速、心率或標籤尋找 RunPlay Studio 資料庫中的跑步。"
           }
         }
       }

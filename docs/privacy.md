@@ -129,9 +129,13 @@ Favourites and editable name/notes stay local Application Support data only.
 
 The app gives macOS two things, both on this Mac only:
 
-- **An action for Shortcuts.** "Open Run" opens one run of the library in the
-  app. Shortcuts asks the app for the runs when the user picks one; the app
-  answers with each run's name, date and distance.
+- **Actions for Shortcuts.** "Open Run" opens one run of the library in the
+  app. "Find Runs" gives a shortcut the runs that match its filters. For each
+  run, Shortcuts can read the name, date, distance, active time, average pace,
+  average heart rate and tags. It gets no coordinates and no notes. The app
+  gives these values only when a shortcut or its editor asks for them. **What
+  happens to them then is up to the shortcut:** it can pass them on, for example
+  to an AI model or an online service that you choose there.
 - **Entries in the system's on-device search index** (Core Spotlight), so a
   run can be found and opened from Spotlight. An entry holds the run's
   identifier, its name, its date, and one line of text with the date and the
