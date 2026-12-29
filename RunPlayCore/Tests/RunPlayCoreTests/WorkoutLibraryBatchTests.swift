@@ -45,6 +45,29 @@ import Testing
         #expect(try store.loadState() == nil)
     }
 
+    /// Small files are read ahead up to the window. After a file over the
+    /// limit, none is read before that run is staged.
+    @Test(arguments: [(1, [0, 0, 0, 0, 1, 2]), (WorkoutBatchImport.maxHeldBytes + 1, [0, 1, 2, 3, 4, 5])])
+    func testLargeFilesNarrowTheParseWindow(byteCount: Int, stagedAtRead: [Int]) async throws {
+        let staged = Mutex(0)
+        let seen = Mutex<[Int]>([])
+        let report = try await WorkoutBatchImport.run(
+            count: 6,
+            unreadableInScanCount: 0,
+            parseWindow: 4,
+            into: WorkoutLibraryStoreActor(store: store),
+            elevationCorrection: nil,
+            progress: { progress in staged.withLock { $0 = progress.completedCount } },
+            read: { index -> WorkoutBatchRead<Int> in
+                seen.withLock { $0.append(staged.withLock { $0 }) }
+                return .parse(index, byteCount: byteCount)
+            },
+            parse: { _ in .skipped }
+        )
+        #expect(report.skippedCount == 6)
+        #expect(seen.withLock { $0 } == stagedAtRead)
+    }
+
     @Test func testBatchListsItsRunsOnlyAtTheCommit() async throws {
         let actor = WorkoutLibraryStoreActor(store: store)
         let w1 = makeWorkout(name: "One")

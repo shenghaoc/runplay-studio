@@ -388,16 +388,16 @@ import ZIPFoundation
     /// Twelve candidates, more than the parse window: the counts, the
     /// progress and the staged order are those of a serial import, whatever
     /// the policy's bound. A bound of one is a serial import.
-    @Test(arguments: [1, 2])
+    @Test(arguments: [1, 8])
     func testImportBeyondTheParseWindowKeepsArchiveOrder(parsingConcurrency concurrency: Int) async throws {
         try await assertImportKeepsArchiveOrder(parsingConcurrency: concurrency)
     }
 
-    /// The window is the policy's bound; the default is two.
+    /// The window is the policy's bound; the default is at most eight.
     @Test(arguments: [1, 2, 3, 8])
     func testParseWindowIsThePolicysBound(concurrency: Int) {
         let processors = ProcessInfo.processInfo.activeProcessorCount
-        #expect(StravaArchiveService().parseWindow == min(2, processors))
+        #expect(StravaArchiveService().parseWindow == min(8, processors))
         let service = StravaArchiveService(policy: WorkoutArchiveSecurityPolicy(parsingConcurrency: concurrency))
         #expect(service.parseWindow == min(concurrency, processors))
     }
