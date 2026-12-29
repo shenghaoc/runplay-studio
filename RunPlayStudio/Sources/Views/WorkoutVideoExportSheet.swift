@@ -188,7 +188,31 @@ struct WorkoutVideoExportSheet: View {
                 RoundedRectangle(cornerRadius: 8)
                     .stroke(Color.secondary.opacity(0.25), lineWidth: 1)
             )
+
+            if let video = viewModel.sharedVideo {
+                draggableFile(video)
+            }
         }
+    }
+
+    /// The player takes the mouse itself, so the file is dragged from here.
+    private func draggableFile(_ video: SharedReplayVideo) -> some View {
+        HStack(spacing: AppDesign.Spacing.small) {
+            // SwiftUI has no view for the icon of a file type.
+            Image(nsImage: NSWorkspace.shared.icon(for: .mpeg4Movie))
+                .resizable()
+                .frame(width: 24, height: 24)
+                .accessibilityHidden(true)
+            Text(videoFilename)
+                .font(.callout)
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
+        .contentShape(Rectangle())
+        .draggable(DraggedReplayVideo(video: video.video))
+        // A move would take the file away from Save and Share.
+        .dragConfiguration(DragConfiguration(allowMove: false))
+        .help("Drag the video to Finder, Mail or Messages")
     }
 
     private var footer: some View {

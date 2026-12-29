@@ -67,7 +67,8 @@ import UniformTypeIdentifiers
         let saved = try #require(vm.previewData)
         let shared = vm.sharedCard
 
-        #expect(shared.suggestedFilename == vm.defaultFilename())
+        // The receiver adds ".png".
+        #expect(shared.suggestedFilename.map { $0 + ".png" } == vm.defaultFilename())
         #expect(shared.exportedContentTypes() == [.png])
         #expect(try await shared.exported(as: .png) == saved)
 

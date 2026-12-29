@@ -5280,6 +5280,38 @@
         }
       }
     },
+    "Drag the video to Finder, Mail or Messages" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将视频拖到访达、邮件或信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將影片拖到 Finder、郵件或訊息"
+          }
+        }
+      }
+    },
+    "Drag the card to Finder, Mail or Messages" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将卡片拖到访达、邮件或信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將卡片拖到 Finder、郵件或訊息"
+          }
+        }
+      }
+    },
     "Each zone starts at a percentage of your maximum and ends where the next one starts. The settings stay on this Mac." : {
       "localizations" : {
         "zh-Hans" : {

@@ -3,7 +3,10 @@ import Foundation
 import Synchronization
 import UniformTypeIdentifiers
 
-/// The summary card as `ShareLink` shares it: the bytes that saving writes,
+// Each suggested file name is without its extension. The receiver adds the one
+// of the content type, and Finder adds it also when the name has it already.
+
+/// The summary card as `ShareLink` shares it and as a drag hands it over: the bytes that saving writes,
 /// under the filename that the save panel suggests.
 nonisolated struct SharedSummaryCard: Transferable {
     let data: Data
@@ -11,7 +14,7 @@ nonisolated struct SharedSummaryCard: Transferable {
 
     static var transferRepresentation: some TransferRepresentation {
         DataRepresentation(exportedContentType: .png) { $0.data }
-            .suggestedFileName { $0.filename }
+            .suggestedFileName { ($0.filename as NSString).deletingPathExtension }
     }
 }
 
@@ -24,16 +27,32 @@ nonisolated struct SharedReplayVideo: Transferable {
         // The system calls this when the share menu opens, before the user
         // picks a destination, and the receiving app reads the file later.
         FileRepresentation(exportedContentType: .mpeg4Movie) { item in
-            item.video.markOfferedForSharing()
-            return SentTransferredFile(item.video.url)
+            SentTransferredFile(item.video.offeredURL())
         }
-        .suggestedFileName { $0.video.url.lastPathComponent }
+        .suggestedFileName { $0.video.suggestedName }
+    }
+}
+
+/// The finished replay video as a drag hands it over.
+///
+/// It adds the file's URL to what the share menu gets, because Finder on macOS
+/// did not take a drop of a file representation alone (Apple developer forums,
+/// thread 708794). It is its own type, so the share menu stays as it is.
+nonisolated struct DraggedReplayVideo: Transferable {
+    let video: TemporaryReplayVideo
+
+    static var transferRepresentation: some TransferRepresentation {
+        // Not a proxy for `SharedReplayVideo`: Core Transferable stops the app
+        // when a proxied type suggests a file name.
+        FileRepresentation(exportedContentType: .mpeg4Movie) { SentTransferredFile($0.video.offeredURL()) }
+            .suggestedFileName { $0.video.suggestedName }
+        ProxyRepresentation { $0.video.offeredURL() }
     }
 }
 
 /// A finished replay video in its own folder under the temporary directory.
 ///
-/// A video that was never offered for sharing is removed as soon as the sheet
+/// A video that was never shared or dragged out is removed as soon as the sheet
 /// has no more use for it. A video that was offered stays, because no API says
 /// when the receiving app has finished reading it; `removeStale` removes it
 /// later.
@@ -51,6 +70,9 @@ nonisolated final class TemporaryReplayVideo: Sendable {
 
     var folder: URL { url.deletingLastPathComponent() }
 
+    /// The file name for a receiver, which adds the extension.
+    var suggestedName: String { url.deletingPathExtension().lastPathComponent }
+
     var wasOfferedForSharing: Bool {
         offeredForSharing.withLock { $0 }
     }
@@ -67,6 +89,12 @@ nonisolated final class TemporaryReplayVideo: Sendable {
             [.modificationDate: Date()],
             ofItemAtPath: folder.path
         )
+    }
+
+    /// The file for another app, which keeps it on disk.
+    func offeredURL() -> URL {
+        markOfferedForSharing()
+        return url
     }
 
     /// Removes the video now, unless it was offered for sharing.
