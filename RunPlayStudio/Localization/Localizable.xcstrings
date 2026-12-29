@@ -4020,22 +4020,6 @@
         }
       }
     },
-    "Configure map, appearance, and route color before saving a 1200×1600 PNG." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保存 1200×1600 的 PNG 前，请先设置地图、外观和路线着色。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "儲存 1200×1600 的 PNG 前，請先設定地圖、外觀和路線著色。"
-          }
-        }
-      }
-    },
     "Container" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6696,28 +6680,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "篩選（%lld）"
-          }
-        }
-      }
-    },
-    "Final output: %@ H.264 MP4 · source elapsed timeline compressed to %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Final output: %1$@ H.264 MP4 · source elapsed timeline compressed to %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最终输出：%1$@ H.264 MP4 · 原始总用时时间线压缩为 %2$@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最終輸出：%1$@ H.264 MP4 · 原始總用時時間軸壓縮為 %2$@"
           }
         }
       }
@@ -10966,28 +10928,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未儲存任何內容。你的資料庫保持不變。"
-          }
-        }
-      }
-    },
-    "Offline H.264 MP4 · %lld×%lld · %lld fps · no audio" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Offline H.264 MP4 · %1$lld×%2$lld · %3$lld fps · no audio"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "离线 H.264 MP4 · %1$lld×%2$lld · %3$lld fps · 无音频"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "離線 H.264 MP4 · %1$lld×%2$lld · %3$lld fps · 無音訊"
           }
         }
       }

@@ -56,13 +56,8 @@ struct PNGSummaryExportSheet: View {
 
     private var header: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Export Summary Card")
-                    .font(.title2.weight(.semibold))
-                Text("Configure map, appearance, and route color before saving a 1200×1600 PNG.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
+            Text("Export Summary Card")
+                .font(.title2.weight(.semibold))
             Spacer()
         }
         .padding(20)
