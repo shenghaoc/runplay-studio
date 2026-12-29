@@ -390,12 +390,6 @@ struct WorkoutLibraryView: View {
                 customDateRangeRow(customDateRange)
             }
 
-            if viewModel.activeFilterCount > 0 {
-                Text("\(viewModel.activeFilterCount) filters active")
-                    .font(AppDesign.Typography.compactLabel)
-                    .foregroundStyle(.secondary)
-            }
-
             if persistedSelection.count > 1 {
                 HStack {
                     bulkTagButton
