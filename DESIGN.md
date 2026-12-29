@@ -128,7 +128,7 @@ The system uses **flat tonal layering**. Native adaptive backgrounds, not decora
 
 - **Panel Background:** `.background` — native grouped surface for panels.
 - **Card Background:** `.background.secondary` — subtly separated card surfaces.
-- **Overlay Background:** `.regularMaterial` or `.ultraThinMaterial` — legends and controls on a map or chart.
+- **Overlay Background:** Liquid Glass (`glassEffect(_:in:)`) for legends and controls on a map; `.interactive()` for controls only, and neighbouring controls in one `GlassEffectContainer`. `.ultraThinMaterial` for the label on a chart. `.regularMaterial` for the loading cards outside a map, and for empty and error views.
 
 All surfaces are flat at rest. No component has a shadow. This keeps the interface clean and content-first: the data, not the chrome, defines the visual weight.
 

@@ -69,8 +69,7 @@ struct RouteMetricLegendView: View {
             }
         }
         .padding(AppDesign.Spacing.medium)
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.medium))
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: AppDesign.Radius.medium))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilitySummary)
     }

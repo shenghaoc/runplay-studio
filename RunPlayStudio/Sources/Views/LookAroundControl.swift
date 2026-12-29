@@ -19,8 +19,7 @@ struct LookAroundControl: View {
             .buttonStyle(.borderless)
             .padding(.horizontal, AppDesign.Spacing.medium)
             .padding(.vertical, AppDesign.Spacing.small)
-            .background(.regularMaterial)
-            .clipShape(Capsule())
+            .glassEffect(.regular.interactive(), in: Capsule())
             .help("Shows Apple's Look Around imagery at the replay position. This sends the location of that point to Apple.")
             .accessibilityLabel("Look Around")
             .accessibilityHint("Shows Apple's Look Around imagery at the replay position. This sends the location of that point to Apple.")
@@ -55,8 +54,9 @@ struct LookAroundControl: View {
         }
         // Shrinks inside a short map, so the panel is never clipped.
         .frame(maxWidth: Self.panelSize.width, maxHeight: Self.panelSize.height)
-        .background(.regularMaterial)
+        // The glass does not clip the imagery.
         .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.large))
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: AppDesign.Radius.large))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Look Around")
     }

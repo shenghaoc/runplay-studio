@@ -227,8 +227,7 @@ struct ComparisonMapView: View {
         }
         .font(AppDesign.Typography.compactMetric)
         .padding(AppDesign.Spacing.medium)
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.medium))
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: AppDesign.Radius.medium))
         .accessibilityElement(children: .combine)
     }
 

@@ -210,9 +210,9 @@ per-keystroke search.
 ## Increased Contrast and Reduce Transparency
 
 - Controls use system semantic colours and `AppDesign` tokens.
-- Map overlays use `.regularMaterial` / `.ultraThinMaterial`. Thus Reduce
-  Transparency hardens materials through the system, not through custom
-  hardcoded fills.
+- Map overlays use Liquid Glass, and other overlays use `.regularMaterial` /
+  `.ultraThinMaterial`. Thus Reduce Transparency hardens them through the
+  system, not through custom hardcoded fills.
 
 ## SwiftUI conventions
 

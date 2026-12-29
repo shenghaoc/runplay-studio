@@ -441,8 +441,7 @@ struct PersonalHeatmapView: View {
         case .loading where viewModel.snapshot == nil:
             ProgressView("Building heatmap…")
                 .padding()
-                .background(.regularMaterial)
-                .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.medium))
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: AppDesign.Radius.medium))
         case .empty(let reason):
             emptyState(reason)
         case .failed(let message):

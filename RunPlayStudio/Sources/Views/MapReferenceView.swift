@@ -167,15 +167,18 @@ struct MapReferenceView: View {
         .accessibilityLabel("Workout route map")
         .accessibilityValue(routeSummary.spokenSummary)
         .overlay(alignment: .topLeading) {
-            VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
-                HStack(spacing: AppDesign.Spacing.small) {
-                    if mapViewModel != nil {
-                        routeColorControl
+            // No spacing, so each control keeps its own capsule.
+            GlassEffectContainer(spacing: 0) {
+                VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
+                    HStack(spacing: AppDesign.Spacing.small) {
+                        if mapViewModel != nil {
+                            routeColorControl
+                        }
+                        mapStyleControl
                     }
-                    mapStyleControl
-                }
-                if currentPoint != nil {
-                    followRunnerControl
+                    if currentPoint != nil {
+                        followRunnerControl
+                    }
                 }
             }
             .padding()
@@ -184,10 +187,12 @@ struct MapReferenceView: View {
             if currentPoint != nil {
                 // One above the other: beside each other they reach the
                 // controls on the left at the minimum window.
-                VStack(alignment: .trailing, spacing: AppDesign.Spacing.small) {
-                    openInMapsControl
-                    if let lookAround {
-                        LookAroundControl(model: lookAround) { lookAroundAtCurrentPoint() }
+                GlassEffectContainer(spacing: 0) {
+                    VStack(alignment: .trailing, spacing: AppDesign.Spacing.small) {
+                        openInMapsControl
+                        if let lookAround {
+                            LookAroundControl(model: lookAround) { lookAroundAtCurrentPoint() }
+                        }
                     }
                 }
                 .padding()
@@ -328,8 +333,7 @@ struct MapReferenceView: View {
             .menuStyle(.borderlessButton)
             .padding(.horizontal, AppDesign.Spacing.medium)
             .padding(.vertical, AppDesign.Spacing.small)
-            .background(.regularMaterial)
-            .clipShape(Capsule())
+            .glassEffect(.regular.interactive(), in: Capsule())
             .help(studioLocalized("Color the route by solid, relative pace, heart rate, power, or corrected elevation"))
             .accessibilityLabel(studioLocalized("Route Color"))
             .accessibilityValue(preferredMode.displayName)
@@ -370,8 +374,7 @@ struct MapReferenceView: View {
         .fixedSize()
         .padding(.horizontal, AppDesign.Spacing.medium)
         .padding(.vertical, AppDesign.Spacing.small)
-        .background(.regularMaterial)
-        .clipShape(Capsule())
+        .glassEffect(.regular.interactive(), in: Capsule())
         .help(studioLocalized("Show the map as a standard map, satellite imagery, or both"))
         .accessibilityLabel(studioLocalized("Map Style"))
         .accessibilityValue(mapStyle.displayName)
@@ -390,8 +393,7 @@ struct MapReferenceView: View {
         .buttonStyle(.borderless)
         .padding(.horizontal, AppDesign.Spacing.medium)
         .padding(.vertical, AppDesign.Spacing.small)
-        .background(.regularMaterial)
-        .clipShape(Capsule())
+        .glassEffect(.regular.interactive(), in: Capsule())
         .help(studioLocalized("Keeps the map on the runner during replay. In 3D the map turns with the direction of travel. Moving the map turns this off."))
         .accessibilityLabel(studioLocalized("Follow Runner"))
         .accessibilityHint(studioLocalized("Keeps the map on the runner during replay. In 3D the map turns with the direction of travel. Moving the map turns this off."))
@@ -405,8 +407,7 @@ struct MapReferenceView: View {
         .buttonStyle(.borderless)
         .padding(.horizontal, AppDesign.Spacing.medium)
         .padding(.vertical, AppDesign.Spacing.small)
-        .background(.regularMaterial)
-        .clipShape(Capsule())
+        .glassEffect(.regular.interactive(), in: Capsule())
         .help("Opens the replay position in Apple Maps. This hands the location of that point to Apple Maps.")
         .accessibilityLabel("Open in Maps")
         .accessibilityHint("Opens the replay position in Apple Maps. This hands the location of that point to Apple Maps.")
@@ -421,8 +422,7 @@ struct MapReferenceView: View {
                         .font(AppDesign.Typography.compactLabel)
                         .foregroundStyle(.secondary)
                         .padding(AppDesign.Spacing.small)
-                        .background(.regularMaterial)
-                        .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.small))
+                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: AppDesign.Radius.small))
                         .accessibilityLabel(reason)
                 }
 
