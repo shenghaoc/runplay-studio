@@ -1,7 +1,7 @@
 import Foundation
 
-/// What a scan found in a Strava export, a FIT file with several runs, or an
-/// Apple Health export. An activity that is not a run is in none of the counts.
+/// What a scan found in a Strava export, a FIT file with several runs, an
+/// Apple Health export or a Garmin Connect list. An activity that is not a run is in none of the counts.
 public struct WorkoutBatchScanCounts: Hashable, Sendable {
     /// Runs the import adds.
     public var newCount: Int
@@ -57,6 +57,10 @@ public struct WorkoutBatchImportReport: Hashable, Sendable {
     public var elevationCorrections: [DEMElevationCorrection?] = []
     public var wasCancelled = false
     public var commitFailed = false
+    /// Why the source ended the import early. The runs before that are saved.
+    public var stopReason: String?
+    /// Runs that the import did not try, because it ended early.
+    public var untriedCount = 0
     public var errorMessage: String?
 
     public init() {}
@@ -91,10 +95,12 @@ enum WorkoutBatchItem: Sendable {
     case failed(WorkoutBatchImportReport.Failure)
 }
 
-/// One run after its source is read: a value to parse, or its result.
+/// One run after its source is read: a value to parse, its result, or the
+/// reason to read no more runs.
 enum WorkoutBatchRead<Value: Sendable>: Sendable {
     case parse(Value)
     case item(WorkoutBatchItem)
+    case stop(String)
 }
 
 /// The one loop that every batch import runs.
@@ -140,10 +146,11 @@ enum WorkoutBatchImport {
         do {
             try await withThrowingTaskGroup(of: (Int, WorkoutBatchItem).self) { group in
                 var nextRead = 0
+                var end = count
                 var items: [Int: WorkoutBatchItem] = [:]
                 for index in 0..<count {
                     try Task.checkCancellation()
-                    while nextRead < count, nextRead < index + max(1, parseWindow) {
+                    while nextRead < end, nextRead < index + max(1, parseWindow) {
                         switch try await read(nextRead) {
                         case .item(let item):
                             items[nextRead] = item
@@ -151,9 +158,14 @@ enum WorkoutBatchImport {
                             group.addTask(name: "parseBatchWorkout") { [nextRead] in
                                 (nextRead, try await parse(value))
                             }
+                        case .stop(let reason):
+                            report.stopReason = reason
+                            report.untriedCount = count - nextRead
+                            end = nextRead
                         }
                         nextRead += 1
                     }
+                    guard index < end else { break }
                     while items[index] == nil, let (finished, item) = try await group.next() {
                         items[finished] = item
                     }
@@ -168,25 +180,7 @@ enum WorkoutBatchImport {
             }
             try Task.checkCancellation()
 
-            guard !staged.isEmpty else {
-                await storeActor.rollbackBatchImport(batch)
-                return report
-            }
-            let selectedID = newest(staged)
-            do {
-                report.importedWorkoutIDs = try await storeActor.commitBatchImport(
-                    batch, selectedWorkoutID: selectedID
-                )
-                report.selectedWorkoutID = selectedID
-                report.withoutRouteCount = staged.count(where: \.withoutRoute)
-            } catch is CancellationError {
-                // The commit refuses a cancelled task before it saves anything.
-                throw CancellationError()
-            } catch {
-                await storeActor.rollbackBatchImport(batch)
-                report.commitFailed = true
-                report.errorMessage = error.localizedDescription
-            }
+            try await commit(staged, in: batch, of: storeActor, report: &report)
             return report
         } catch is CancellationError {
             await storeActor.rollbackBatchImport(batch)
@@ -195,6 +189,33 @@ enum WorkoutBatchImport {
         } catch {
             await storeActor.rollbackBatchImport(batch)
             throw error
+        }
+    }
+
+    /// Commits the staged runs, or rolls the batch back when there is none or
+    /// the commit fails.
+    private static func commit(
+        _ staged: [StagedRun],
+        in batch: WorkoutLibraryBatchToken,
+        of storeActor: WorkoutLibraryStoreActor,
+        report: inout WorkoutBatchImportReport
+    ) async throws {
+        guard !staged.isEmpty else {
+            await storeActor.rollbackBatchImport(batch)
+            return
+        }
+        let selectedID = newest(staged)
+        do {
+            report.importedWorkoutIDs = try await storeActor.commitBatchImport(batch, selectedWorkoutID: selectedID)
+            report.selectedWorkoutID = selectedID
+            report.withoutRouteCount = staged.count(where: \.withoutRoute)
+        } catch is CancellationError {
+            // The commit refuses a cancelled task before it saves anything.
+            throw CancellationError()
+        } catch {
+            await storeActor.rollbackBatchImport(batch)
+            report.commitFailed = true
+            report.errorMessage = error.localizedDescription
         }
     }
 

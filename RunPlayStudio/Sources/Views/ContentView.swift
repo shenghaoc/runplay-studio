@@ -145,7 +145,7 @@ struct ContentView: View {
     /// otherwise it closes the session.
     private var batchImportPresented: Binding<Bool> {
         Binding(
-            get: { imports.batchScan != nil || imports.batchSession != nil },
+            get: { imports.isPresentingImportSession },
             set: { isPresented in
                 guard !isPresented else { return }
                 if imports.batchSession?.phase == .report {
@@ -243,7 +243,16 @@ struct ContentView: View {
             handleArchiveImporterResult(result, as: .appleHealth)
         }
         .sheet(isPresented: batchImportPresented) {
-            if let scan = imports.batchScan {
+            if let setup = imports.garminSetup {
+                GarminImportSetupView(
+                    setup: setup,
+                    isRemovingKey: imports.isRemovingGarminKey,
+                    onContinue: imports.beginGarminScan,
+                    onRemoveKey: imports.removeGarminKey,
+                    onCancel: imports.cancelBatchImport
+                )
+                .interactiveDismissDisabled(imports.isRemovingGarminKey)
+            } else if let scan = imports.batchScan {
                 BatchImportScanView(filename: scan.filename, onCancel: imports.cancelBatchImport)
                     .interactiveDismissDisabled()
             } else if let session = imports.batchSession {
@@ -310,7 +319,8 @@ struct ContentView: View {
             showAllRuns: { appState.navigation.showWorkoutLibrary(restoreManualQuery: true) },
             importFile: { appState.showImporter = true },
             importStravaArchive: { appState.showArchiveImporter = true },
-            importAppleHealthExport: { appState.showAppleHealthImporter = true }
+            importAppleHealthExport: { appState.showAppleHealthImporter = true },
+            importFromGarminConnect: { Task { await imports.beginGarminSetup() } }
         ))
         .focusedSceneValue(\.sheetPresentationActive, isSheetPresented)
         .onPreferenceChange(CommandBlockingPresentationPreferenceKey.self) {

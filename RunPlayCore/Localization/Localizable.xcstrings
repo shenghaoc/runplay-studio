@@ -4289,6 +4289,102 @@
         }
       }
     },
+    "Garmin Connect could not be reached. Check your internet connection and try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接 Garmin Connect。请检查网络连接，然后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法連線 Garmin Connect。請檢查網路連線，然後再試一次。"
+          }
+        }
+      }
+    },
+    "Garmin Connect gave an answer that the app cannot use (HTTP %lld)." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin Connect 返回了 App 无法使用的内容（HTTP %lld）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin Connect 傳回了 App 無法使用的內容（HTTP %lld）。"
+          }
+        }
+      }
+    },
+    "Garmin Connect lists more than %lld runs since this day, and the app cannot read a longer list. Choose a later day." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin Connect 中自这一天起的跑步超过 %lld 次，App 无法读取更长的列表。请选择更晚的日期。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin Connect 中自這一天起的跑步超過 %lld 次，App 無法讀取更長的列表。請選擇更晚的日期。"
+          }
+        }
+      }
+    },
+    "Garmin did not accept the API key. It is wrong or has expired. Enter a new key." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin 未接受此 API 密钥。密钥有误或已过期，请输入新的密钥。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin 未接受此 API 金鑰。金鑰有誤或已過期，請輸入新的金鑰。"
+          }
+        }
+      }
+    },
+    "Garmin received too many requests. Try again after %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin 收到的请求过多。请在 %@ 之后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin 收到的要求過多。請在 %@ 之後再試一次。"
+          }
+        }
+      }
+    },
+    "Garmin received too many requests. Try again later." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin 收到的请求过多。请稍后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin 收到的要求過多。請稍後再試一次。"
+          }
+        }
+      }
+    },
     "Generated locally by RunPlay Studio • Map imagery via Apple Maps • No account required" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4889,6 +4985,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "它含有空的路徑組成部分"
+          }
+        }
+      }
+    },
+    "It has no FIT, GPX or TCX file." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其中没有 FIT、GPX 或 TCX 文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其中沒有 FIT、GPX 或 TCX 檔案。"
           }
         }
       }

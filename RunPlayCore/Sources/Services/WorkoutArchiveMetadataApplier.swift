@@ -69,7 +69,7 @@ public enum WorkoutArchiveCandidateBuilder {
         existingWorkouts: [WorkoutSummary],
         policy: WorkoutArchiveSecurityPolicy = .default
     ) -> [WorkoutArchiveCandidate] {
-        let existingProviderIDs = Set(existingWorkouts.compactMap { $0.importProvenance?.providerActivityID })
+        let existingProviderIDs = Set(existingWorkouts.compactMap { stravaID(of: $0.importProvenance) })
 
         var seenProviderIDs = Set<String>()
         var readyBytes = Int64.zero
@@ -195,7 +195,13 @@ public enum WorkoutArchiveCandidateBuilder {
                 return true
             }
             guard let pid = candidate.providerActivityID else { return false }
-            return provenance?.providerActivityID == pid
+            return stravaID(of: provenance) == pid
         }
+    }
+
+    /// The activity ID to compare with a Strava one. A Garmin ID is as long,
+    /// so an equal one names another activity.
+    private static func stravaID(of provenance: WorkoutImportProvenance?) -> String? {
+        provenance?.provider == .garminConnect ? nil : provenance?.providerActivityID
     }
 }

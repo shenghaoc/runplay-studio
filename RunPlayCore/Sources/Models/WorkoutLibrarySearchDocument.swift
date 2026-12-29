@@ -63,6 +63,8 @@ public struct WorkoutLibrarySearchDocument: Hashable, Sendable {
             return ["Strava", "strava"]
         case .appleHealthExport:
             return ["Apple Health", "apple", "health"]
+        case .garminConnect:
+            return ["Garmin Connect", "garmin", "connect"]
         case .singleFile:
             return ["single", "file"]
         case .fitMultiSessionFile:

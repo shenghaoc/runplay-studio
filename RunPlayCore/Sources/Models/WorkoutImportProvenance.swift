@@ -13,6 +13,8 @@ public enum WorkoutImportProvider: String, Codable, Hashable, Sendable, CaseIter
     /// stable per-workout ID to quote, so `providerActivityID` holds this
     /// importer's own content-derived candidate identity instead.
     case appleHealthExport
+    /// Activity downloaded from Garmin Connect with the user's own API key.
+    case garminConnect
     /// One session extracted from a multi-session FIT container.
     ///
     /// Ordinary one-session FIT files keep `.singleFile`; this case exists so
@@ -28,7 +30,7 @@ public enum WorkoutImportProvider: String, Codable, Hashable, Sendable, CaseIter
 /// Privacy: never store absolute archive paths, account emails, or profile IDs.
 public struct WorkoutImportProvenance: Codable, Hashable, Sendable {
     public var provider: WorkoutImportProvider
-    /// Provider-native activity identifier when available (e.g. Strava activity ID).
+    /// Provider-native activity identifier when available (e.g. a Strava or Garmin activity ID).
     public var providerActivityID: String?
     /// Lowercase hex SHA-256 of the original activity-file bytes before parsing.
     ///

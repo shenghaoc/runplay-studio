@@ -1398,6 +1398,40 @@
         }
       }
     },
+    "%lld runs were not downloaded. Import again to get them." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld run was not downloaded. Import again to get it."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld runs were not downloaded. Import again to get them."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %lld 次跑步未下载。再次导入即可获取。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %lld 次跑步未下載。再次匯入即可取得。"
+          }
+        }
+      }
+    },
     "%lld runs." : {
       "localizations" : {
         "en" : {
@@ -2322,6 +2356,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "任何標籤"
+          }
+        }
+      }
+    },
+    "API key" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API 密钥"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API 金鑰"
           }
         }
       }
@@ -3970,6 +4020,22 @@
         }
       }
     },
+    "Continue" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "繼續"
+          }
+        }
+      }
+    },
     "Continuous route" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5244,6 +5310,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完成"
+          }
+        }
+      }
+    },
+    "Download your runs from Garmin Connect with your own API key" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用你自己的 API 密钥从 Garmin Connect 下载跑步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用你自己的 API 金鑰從 Garmin Connect 下載跑步"
           }
         }
       }
@@ -6934,6 +7016,22 @@
         }
       }
     },
+    "Garmin did not accept the API key in your keychain." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin 未接受钥匙串中的 API 密钥。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garmin 未接受鑰匙圈中的 API 金鑰。"
+          }
+        }
+      }
+    },
     "Generating preview…" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7664,18 +7762,18 @@
         }
       }
     },
-    "Import a GPX, TCX, FIT, or JSON file, a Strava archive, or an Apple Health export." : {
+    "Import a GPX, TCX, FIT, or JSON file, a Strava archive, an Apple Health export, or your runs from Garmin Connect." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "导入 GPX、TCX、FIT 或 JSON 文件、Strava 存档，或 Apple 健康导出文件。"
+            "value" : "导入 GPX、TCX、FIT 或 JSON 文件、Strava 存档、Apple 健康导出文件，或 Garmin Connect 中的跑步。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "匯入 GPX、TCX、FIT 或 JSON 檔案、Strava 封存檔，或 Apple 健康匯出檔案。"
+            "value" : "匯入 GPX、TCX、FIT 或 JSON 檔案、Strava 封存檔、Apple 健康匯出檔案，或 Garmin Connect 中的跑步。"
           }
         }
       }
@@ -7900,6 +7998,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匯入檔案…"
+          }
+        }
+      }
+    },
+    "Import from Garmin Connect" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从 Garmin Connect 导入"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從 Garmin Connect 匯入"
+          }
+        }
+      }
+    },
+    "Import from Garmin Connect…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从 Garmin Connect 导入…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從 Garmin Connect 匯入…"
           }
         }
       }
@@ -9278,6 +9408,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "低功率 → 高功率"
+          }
+        }
+      }
+    },
+    "Make a personal API key on Garmin’s website and paste it here. It is kept only in your keychain." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在 Garmin 网站上创建个人 API 密钥，然后粘贴到此处。密钥只保存在你的钥匙串中。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在 Garmin 網站上建立個人 API 金鑰，然後貼到此處。金鑰只儲存在你的鑰匙圈中。"
           }
         }
       }
@@ -10946,6 +11092,22 @@
         }
       }
     },
+    "Open Garmin’s API key page" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 Garmin 的 API 密钥页面"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開 Garmin 的 API 金鑰頁面"
+          }
+        }
+      }
+    },
     "Open Heart Rate Settings…" : {
       "localizations" : {
         "zh-Hans" : {
@@ -12264,6 +12426,22 @@
         }
       }
     },
+    "Remove" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除"
+          }
+        }
+      }
+    },
     "Remove “%@” from %lld runs?" : {
       "localizations" : {
         "en" : {
@@ -12336,6 +12514,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從路線中移除"
+          }
+        }
+      }
+    },
+    "Remove the API key" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除 API 密钥"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除 API 金鑰"
           }
         }
       }
@@ -12464,6 +12658,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新命名…"
+          }
+        }
+      }
+    },
+    "Replace the API key" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "替换 API 密钥"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取代 API 金鑰"
+          }
+        }
+      }
+    },
+    "Replace…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "替换…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取代…"
           }
         }
       }
@@ -13580,6 +13806,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此路線上的跑步"
+          }
+        }
+      }
+    },
+    "Runs since" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "起始日期"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "起始日期"
           }
         }
       }
@@ -15469,6 +15711,22 @@
         }
       }
     },
+    "The app asks Garmin for the list of your runs from this day and downloads the new ones. It uploads nothing." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App 会向 Garmin 请求从这一天起的跑步列表，并下载其中的新跑步。App 不会上传任何内容。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App 會向 Garmin 要求從這一天起的跑步列表，並下載其中的新跑步。App 不會上傳任何內容。"
+          }
+        }
+      }
+    },
     "The elevation source could not be changed: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -15513,6 +15771,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此檔案夾會以書籤形式儲存在這台 Mac 上的運動資料庫旁。圖磚絕不會離開這台 Mac，也不會上傳任何內容。"
+          }
+        }
+      }
+    },
+    "The Garmin API key could not be read from or saved to your keychain. %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法从钥匙串读取或向其保存 Garmin API 密钥。%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法從鑰匙圈讀取或向其儲存 Garmin API 金鑰。%@"
           }
         }
       }
@@ -16912,6 +17186,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "黃色"
+          }
+        }
+      }
+    },
+    "Your API key is saved in your keychain." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 API 密钥已保存在钥匙串中。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 API 金鑰已儲存在鑰匙圈中。"
           }
         }
       }
