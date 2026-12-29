@@ -12420,6 +12420,22 @@
         }
       }
     },
+    "Rename Smart Collection" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名智能合集"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新命名智慧型合集"
+          }
+        }
+      }
+    },
     "Rename this route" : {
       "localizations" : {
         "zh-Hans" : {
@@ -15597,6 +15613,22 @@
         }
       }
     },
+    "The smart collection could not be renamed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法重命名该智能合集。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法重新命名該智慧型合集。"
+          }
+        }
+      }
+    },
     "The source reported no distance for this run, and it has no GPS route to measure one." : {
       "localizations" : {
         "zh-Hans" : {
@@ -16107,6 +16139,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法刪除智慧型合集"
+          }
+        }
+      }
+    },
+    "Unable to Rename Smart Collection" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法重命名智能合集"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法重新命名智慧型合集"
           }
         }
       }

@@ -13,6 +13,11 @@ struct WorkoutLibraryView: View {
     @State private var showSaveCollection = false
     @State private var collectionToDelete: WorkoutSmartCollection?
     @State private var collectionDeleteError: String?
+    @State private var collectionToRename: WorkoutSmartCollection?
+    @State private var collectionNameDraft = ""
+    /// A failed rename that waits until the name alert has closed.
+    @State private var pendingRenameError: String?
+    @State private var collectionRenameError: String?
     @FocusState private var searchFocused: Bool
     static let inspectorStorageKey = "runplay.libraryInspector"
     /// The inspector's state is per window, and it starts closed.
@@ -54,6 +59,8 @@ struct WorkoutLibraryView: View {
             || appState.showSmartCollectionsManager
             || collectionToDelete != nil
             || collectionDeleteError != nil
+            || collectionToRename != nil
+            || collectionRenameError != nil
     }
 
     private var libraryActions: LibraryActions {
@@ -205,17 +212,7 @@ struct WorkoutLibraryView: View {
                 onOpen: { id in
                     appState.navigation.showSmartCollection(id: id)
                 },
-                onRename: { id, name in
-                    guard let existing = organization.smartCollections.first(where: { $0.id == id }) else {
-                        return false
-                    }
-                    let updated = await organization.updateSmartCollection(
-                        id: id,
-                        name: name,
-                        query: existing.query
-                    )
-                    return updated != nil
-                },
+                onRename: renameCollection,
                 onDelete: { id in
                     await organization.deleteSmartCollection(id: id)
                 },
@@ -247,6 +244,41 @@ struct WorkoutLibraryView: View {
         } message: { error in
             Text(error)
         }
+        .alert("Rename Smart Collection", item: $collectionToRename) { collection in
+            TextField("Name", text: $collectionNameDraft)
+            Button("Cancel", role: .cancel) {}
+            Button("Rename") {
+                let name = collectionNameDraft
+                Task {
+                    guard await !renameCollection(id: collection.id, name: name) else { return }
+                    pendingRenameError = organization.organizationEditError
+                        ?? studioLocalized("The smart collection could not be renamed.")
+                    if NSApp.windows.allSatisfy({ $0.attachedSheet == nil }) { showRenameError() }
+                }
+            }
+            .keyboardShortcut(.defaultAction)
+            .disabled(collectionNameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+        // An alert that opens while the last one is still closing stays empty.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndSheetNotification)) { _ in
+            showRenameError()
+        }
+        .alert("Unable to Rename Smart Collection", item: $collectionRenameError) { _ in
+            Button("OK") {}
+        } message: { error in
+            Text(error)
+        }
+    }
+
+    private func renameCollection(id: UUID, name: String) async -> Bool {
+        guard let existing = organization.smartCollections.first(where: { $0.id == id }) else { return false }
+        return await organization.updateSmartCollection(id: id, name: name, query: existing.query) != nil
+    }
+
+    private func showRenameError() {
+        guard let error = pendingRenameError else { return }
+        pendingRenameError = nil
+        collectionRenameError = error
     }
 
     private var navigationTitle: String {
@@ -315,8 +347,8 @@ struct WorkoutLibraryView: View {
             }
             if let collection = viewModel.activeSmartCollection {
                 Button("Rename…") {
-                    // The manager sheet does the renaming.
-                    appState.showSmartCollectionsManager = true
+                    collectionNameDraft = collection.name
+                    collectionToRename = collection
                 }
                 Button("Delete…", role: .destructive) {
                     collectionToDelete = collection
