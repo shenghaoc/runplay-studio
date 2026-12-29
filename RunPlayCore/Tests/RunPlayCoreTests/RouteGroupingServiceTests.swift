@@ -49,6 +49,35 @@ import Testing
         #expect(Set(assigned).count == 1)
     }
 
+    /// Ten equal groups, more than run at the same time. The first group is
+    /// matched last, and still wins the tie and names the error.
+    @Test func testTheFirstGroupWinsATieWhateverFinishesFirst() async throws {
+        struct Unreadable: Error, Equatable { let id: UUID }
+        let run = RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: 0)
+        let facts = RouteGroupingRouteFacts(workout: run)
+        let groups = (0..<10).map { _ in
+            WorkoutRouteGroup(representativeSummary: WorkoutRouteGroupSummary(workoutID: UUID(), startDate: nil, facts: facts))
+        }
+        let first = try #require(groups[0].representativeSummary?.workoutID)
+        for fails in [false, true] {
+            let assign = {
+                try await self.service.assign(
+                    newWorkouts: [run], existingGroups: groups, policy: .default,
+                    representativeLoader: { id in
+                        if id == first { try await Task.sleep(for: .milliseconds(50)) }
+                        if fails { throw Unreadable(id: id) }
+                        return run
+                    }
+                )
+            }
+            if fails {
+                await #expect(throws: Unreadable(id: first)) { try await assign() }
+            } else {
+                #expect(try await assign().assignments.map(\.groupID) == [groups[0].id])
+            }
+        }
+    }
+
     @Test func testIncrementalAssignmentCreatesSingletonForUniqueRoute() async throws {
         let loop = RouteGroupingFixtures.loopRepeat(sideMeters: 1_250, index: 0)
         let otherLoop = RouteGroupingFixtures.workout(
