@@ -353,6 +353,28 @@ termination and feedback clauses above, and the owner accepted them.
 [`FITParser.swift`](../RunPlayCore/Sources/Importers/FITParser.swift),
 [THIRD_PARTY_NOTICES.md: Garmin FIT Swift SDK](../THIRD_PARTY_NOTICES.md#garmin-fit-swift-sdk).
 
+## Garmin Connect import
+
+**Rule.** The app may connect to one outside account: the user's own Garmin
+Connect account, through Garmin's Personal API and a key that the user makes
+(owner decision, 2026-12-29). The connection is optional and starts only by
+hand. It imports runs and nothing else. There is no background sync, no upload
+and no other health data. Requests go over HTTPS to
+`personal.connectapi.garmin.com` only.
+
+**Scope.** `GarminConnectClient`, `GarminConnectImportService`,
+`GarminKeyStore` and the import screen.
+
+**Reason.**
+
+- The key belongs in the login keychain. The app is signed ad hoc without
+  entitlements, and the data protection keychain refuses such an app
+  (`errSecMissingEntitlement`).
+- The key and the token are in no log, error, preference, file or test.
+- Garmin can ask for a pause in the middle of an import. The runs that are
+  complete are then saved, because a first import could otherwise never finish.
+- Another service, or more than runs from Garmin, needs a new owner decision.
+
 ## FIT protocol questions
 
 **Rule.** Settle a question about the FIT protocol from Garmin's own SDKs, in this

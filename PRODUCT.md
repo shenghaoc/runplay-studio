@@ -12,7 +12,7 @@ Context: post-run analysis at a desk, not mid-activity. The user has just finish
 
 ## Product Purpose
 
-RunPlay Studio is a local-first desktop replay and analysis studio for GPS running workouts. Import completed runs from GPX, TCX, FIT, or JSON files, from a multi-session FIT container, from a local Strava bulk-export ZIP, or from an Apple Health export archive. Explore them with synchronized 2D/3D maps, charts, split analysis, and route comparison. Export summaries in these forms:
+RunPlay Studio is a local-first desktop replay and analysis studio for GPS running workouts. Import completed runs from GPX, TCX, FIT, or JSON files, from a multi-session FIT container, from a local Strava bulk-export ZIP, from an Apple Health export archive, or, if the user connects it, from Garmin Connect. Explore them with synchronized 2D/3D maps, charts, split analysis, and route comparison. Export summaries in these forms:
 
 - JSON or CSV.
 - Configurable PNG summary cards (optional static Apple Maps region, Light/Dark appearance, and metric route coloring) at a fixed 1200×1600 pixel size.
@@ -20,7 +20,7 @@ RunPlay Studio is a local-first desktop replay and analysis studio for GPS runni
 
 A summary card or a finished video can also go to the macOS share menu, or be dragged to another app. The file leaves the app only when the user picks a destination there or drops it.
 
-Success means: a runner opens the app, imports a workout, and within seconds sees the route on a map with meaningful metrics. There are no accounts, no cloud, and no friction.
+Success means: a runner opens the app, imports a workout, and within seconds sees the route on a map with meaningful metrics. No account is needed, and there is no cloud and no friction.
 
 ## Scope
 
@@ -74,7 +74,7 @@ RunPlay Studio is a precision instrument, not a social network. The vibe is "pro
 
 ## Design Principles
 
-1. **Local-first privacy by design.** No accounts, no cloud backend, no telemetry, no AI APIs. The app processes everything on-device. Its one network activity is Apple's map services: map loading, and Look Around, which sends the location of the chosen replay point to Apple and only when the user asks. Open in Maps hands the location of that point to the Apple Maps app, also only on the user's click. This is not a feature flag. It shapes every decision: no login screen, no sync settings, no "share to web" buttons.
+1. **Local-first privacy by design.** No app account, no cloud backend, no telemetry, no AI APIs. The app processes everything on-device. It uses the network for two things. The first is Apple's map services: map loading, and Look Around, which sends the location of the chosen replay point to Apple and only when the user asks. Open in Maps hands the location of that point to the Apple Maps app, also only on the user's click. The second is optional: Import from Garmin Connect downloads the user's own runs with an API key that the user makes. It is one-way and starts only by hand: no background sync, no upload, and no health data other than runs. This is not a feature flag. It shapes every decision: no login screen for the app, no sync settings, no "share to web" buttons.
 
 2. **Data clarity over decoration.** Metrics use monospaced digits, semantic color, and consistent typography. Charts are interactive but uncluttered. Question every pixel of chrome: does it help the user understand their run?
 

@@ -179,11 +179,12 @@ The core data atom: label + value + optional icon. Only the icon has the semanti
 
 ### Import screen
 
-Strava archive, Apple Health and multi-session FIT import share one sheet: the
+Strava archive, Apple Health, multi-session FIT and Garmin Connect import share one sheet: the
 number of new runs as its heading, the file name, one row for each nonzero count
 (already imported, possible duplicates, could not be read), and a footer with
 Cancel and Import. It has no table, search or checkboxes. The progress and the
-report replace the counts in place; they do not open a second sheet. The
+report replace the counts in place; they do not open a second sheet. For Garmin
+Connect, the same sheet first asks for the API key and the start date. The
 progress bar is determinate, because the number of new runs is known.
 
 ### Empty State

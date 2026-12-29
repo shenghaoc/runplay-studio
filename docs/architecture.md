@@ -50,8 +50,8 @@ The app has its String Catalog in `Bundle.main`, and Core has its own
 
 1. **Choose the path.** `WorkoutImportModel` receives every file, from a
    command, a drop or Finder. A Strava ZIP, an Apple Health ZIP or a FIT file
-   with several sessions goes to the import screen. Any other file goes straight to
-   the import.
+   with several sessions goes to the import screen, and so does a list of runs
+   from Garmin Connect. Any other file goes straight to the import.
 2. **Parse.** `WorkoutImporterFactory` picks the importer by file extension. An
    importer turns the file into route points and metadata. Parsing never runs on
    the main actor.

@@ -10,7 +10,7 @@
 RunPlay Studio is a Mac app for looking back at your runs. It replays a run on
 Apple Maps, shows its charts and splits, compares it with other runs, and keeps
 your records and trends. It works with files on your Mac, and it needs no
-account.
+account. If you want, it can also download your runs from Garmin Connect.
 
 <p align="center">
   <img src="docs/assets/demo-app-window.png" width="760" alt="RunPlay Studio replaying the bundled synthetic Morning Park Run: a loop in Golden Gate Park on Apple Maps coloured by heart rate, a marker at 2.43 km, and the time, pace, elevation and heart rate at that point">
@@ -109,6 +109,7 @@ Dock icon, or use **Open With** in Finder.
 | JSON | The app's own format for a route and its metrics |
 | Strava export ZIP | Runs, and walks and hikes with GPS that are GPX or TCX files, from a bulk export |
 | Apple Health export ZIP | Running workouts, including indoor runs without a route |
+| Garmin Connect (optional) | Your runs since a day that you choose, with your own Garmin API key |
 
 See [import formats](docs/import-formats.md) and the
 [Apple Health guide](docs/apple-health-import.md) for the steps and limits.
@@ -116,11 +117,15 @@ See [import formats](docs/import-formats.md) and the
 ## Privacy
 
 Your runs stay on your Mac, and the app never changes the files you import.
-There is no account, tracking, cloud service or AI service.
+There is no RunPlay Studio account, tracking, cloud service or AI service.
 
-The app uses the network only for Apple's maps. To load a map, it asks Apple for
-the area around your route. Two features pass on the location of the point you
-chose, and only when you ask: **Look Around** sends it to Apple, and **Open in
+The app uses the network for Apple's maps and, only if you set it up, for
+**Import from Garmin Connect**. That import sends Garmin your API key, the day
+you chose and the IDs of the runs to download. It uploads nothing, and it runs
+only when you start it. The key is kept in your Mac's keychain.
+
+To load a map, the app asks Apple for the area around your route. Two features
+pass on the location of the point you chose, and only when you ask: **Look Around** sends it to Apple, and **Open in
 Maps** gives it to the Apple Maps app. See [the privacy policy](docs/privacy.md).
 
 ## Known limits
