@@ -183,6 +183,11 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
     /// another operation writes: a save is atomic, so this reads the run
     /// before or after it.
     public func loadWorkout(id: UUID) throws -> RunWorkout {
+        try Self.workout(id: id, from: workoutData(id: id))
+    }
+
+    /// The stored bytes of a run, if the library lists it.
+    func workoutData(id: UUID) throws -> Data {
         let data: Data? = try read { context in
             guard try Self.runRow(id: id, in: context) != nil else { return nil }
             var descriptor = FetchDescriptor<RunPayload>(predicate: #Predicate { $0.workoutID == id })
@@ -190,6 +195,10 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
             return try runDataAccess.withLock { _ in try context.fetch(descriptor).first?.data }
         }
         guard let data else { throw WorkoutLibraryError.workoutMissing(id) }
+        return data
+    }
+
+    static func workout(id: UUID, from data: Data) throws -> RunWorkout {
         let workout: RunWorkout
         do {
             workout = try JSONDecoder().decode(RunWorkout.self, from: data)
@@ -299,7 +308,11 @@ public final class SwiftDataWorkoutLibraryStore: Sendable {
 
     /// Replace one listed run: its data and its row, in one save.
     func saveWorkout(_ workout: RunWorkout) throws {
-        let payload = try EncodedWorkout(workout)
+        try saveWorkout(workout, encoded: EncodedWorkout(workout))
+    }
+
+    /// `saveWorkout(_:)` for a run that is encoded already.
+    func saveWorkout(_ workout: RunWorkout, encoded payload: EncodedWorkout) throws {
         try write { context in
             guard let row = try Self.runRow(id: workout.id, in: context) else {
                 throw WorkoutLibraryError.workoutMissing(workout.id)

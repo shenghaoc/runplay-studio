@@ -1,8 +1,8 @@
 import Foundation
 
 /// The per-workout computes of `WorkoutLibraryStoreActor`'s library passes
-/// (personal records and DEM elevation). The actor loads each workout, calls
-/// one step, and saves the result, in that order.
+/// (personal records and DEM elevation). A pass loads a workout, calls one
+/// step outside the actor, and saves the result on the actor.
 enum WorkoutLibraryPassSteps {
 
     /// What one step did to a workout.
