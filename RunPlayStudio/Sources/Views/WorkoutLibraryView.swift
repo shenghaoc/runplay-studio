@@ -763,7 +763,7 @@ struct WorkoutLibraryView: View {
     }
 
     private var libraryTable: some View {
-        Table(viewModel.matchingEntries, selection: $viewModel.tableSelection) {
+        Table(viewModel.matchingEntries, selection: $viewModel.tableSelection, sortOrder: $viewModel.columnSort) {
             TableColumn("") { entry in
                 Image(systemName: entry.isFavorite ? "star.fill" : "star")
                     .foregroundStyle(entry.isFavorite ? Color.yellow : Color.secondary)
@@ -771,14 +771,14 @@ struct WorkoutLibraryView: View {
             }
             .width(24)
 
-            TableColumn("Date") { entry in
+            TableColumn("Date", sortUsing: LibraryColumnSort(.date)) { entry in
                 Text(Self.formatDate(entry.startDate))
                     .font(.body.monospacedDigit())
                     .accessibilityLabel(Self.formatDate(entry.startDate))
             }
             .width(min: 100, ideal: Self.dateColumnWidth)
 
-            TableColumn("Name") { entry in
+            TableColumn("Name", sortUsing: LibraryColumnSort(.name)) { entry in
                 Text(entry.displayName)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -792,19 +792,19 @@ struct WorkoutLibraryView: View {
             }
             .width(min: 100, ideal: 160)
 
-            TableColumn("Distance") { entry in
+            TableColumn("Distance", sortUsing: LibraryColumnSort(.distance)) { entry in
                 Text(Self.formatDistance(entry.totalDistanceMeters))
                     .font(.body.monospacedDigit())
             }
             .width(min: 80, ideal: 90)
 
-            TableColumn("Active Pace") { entry in
+            TableColumn("Active Pace", sortUsing: LibraryColumnSort(.activePace)) { entry in
                 Text(Self.formatPace(entry.activePaceSecondsPerKilometer))
                     .font(.body.monospacedDigit())
             }
             .width(min: 90, ideal: 100)
 
-            TableColumn("Elapsed") { entry in
+            TableColumn("Elapsed", sortUsing: LibraryColumnSort(.elapsed)) { entry in
                 Text(Self.formatElapsed(entry.totalElapsedSeconds))
                     .font(.body.monospacedDigit())
             }
