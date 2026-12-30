@@ -136,6 +136,7 @@ struct ExportView: View {
                 showError(studioLocalized("Failed to save: \(error.localizedDescription)"))
             }
         }
+        .fileDialogCustomizationID("export-data")
         .blocksBackgroundCommands(
             showingError || showingSuccess || showingExporter || pngViewModel != nil || videoViewModel != nil
         )
