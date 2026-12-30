@@ -157,7 +157,8 @@ nothing over the network for it. A cancelled export posts nothing.
 
 During a video export the app also tells macOS that user-started work is in
 progress, so App Nap and idle sleep do not stop the export. It withdraws this
-when the export finishes, fails or is cancelled.
+when the export finishes, fails or is cancelled. It does the same while it
+scans or imports several runs at once.
 
 ## Quick Look preview and thumbnails in Finder
 

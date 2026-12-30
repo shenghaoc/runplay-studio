@@ -19,7 +19,10 @@ import Testing
     }
 
     /// `beforeExtraction` runs in the scan, just before the document is read.
-    private func makeAppState(beforeExtraction: @escaping @Sendable () -> Void = {}) -> AppState {
+    private func makeAppState(
+        systemActivities: any SystemActivities = NoSystemActivities(),
+        beforeExtraction: @escaping @Sendable () -> Void = {}
+    ) -> AppState {
         AppState(
             storeActor: WorkoutLibraryStoreActor(
                 store: SwiftDataWorkoutLibraryStore(rootURL: tempDir.appendingPathComponent("library"))
@@ -34,6 +37,7 @@ import Testing
                     return nil
                 }
             ),
+            systemActivities: systemActivities,
             accessibilityAnnouncer: RecordingAccessibilityAnnouncer()
         )
     }
@@ -108,6 +112,50 @@ import Testing
         #expect(appState.imports.batchSession?.counts == WorkoutBatchScanCounts(newCount: 1))
     }
 
+    @Test func testTheMacStaysAwakeDuringAScanAndAnImport() async throws {
+        let activities = RecordingSystemActivities()
+        let appState = makeAppState(systemActivities: activities)
+        let archive = try exportArchive(healthDocument(runningFrom: 0, to: 600))
+
+        appState.imports.beginArchiveImport(from: archive, as: .appleHealth)
+        #expect(activities.heldCount == 1)
+        await appState.imports.batchTask?.value
+        #expect(activities.heldCount == 0, "the review waits for the user")
+
+        appState.imports.confirmBatchImport()
+        #expect(activities.heldCount == 1)
+        await appState.imports.batchTask?.value
+        #expect(appState.imports.batchSession?.report?.importedCount == 1)
+        #expect(activities.heldCount == 0)
+        #expect(activities.begunCount == 2)
+    }
+
+    @Test func testTheMacMaySleepAfterAFailedOrCancelledImport() async throws {
+        let activities = RecordingSystemActivities()
+        let appState = makeAppState(systemActivities: activities)
+        appState.imports.beginArchiveImport(from: try exportArchive("<NotHealthData/>"), as: .appleHealth)
+        await appState.imports.batchTask?.value
+        #expect(appState.showingError)
+        #expect(activities.heldCount == 0)
+        appState.closeErrorAlert()
+
+        let archive = try exportArchive(healthDocument(runningFrom: 0, to: 600))
+        appState.imports.beginArchiveImport(from: archive, as: .appleHealth)
+        #expect(activities.heldCount == 1)
+        appState.imports.cancelBatchImport()
+        #expect(activities.heldCount == 0)
+
+        appState.imports.beginArchiveImport(from: archive, as: .appleHealth)
+        await appState.imports.batchTask?.value
+        appState.imports.confirmBatchImport()
+        let importTask = try #require(appState.imports.batchTask)
+        appState.imports.cancelBatchImport()
+        await importTask.value
+        #expect(appState.imports.batchSession?.report?.wasCancelled == true)
+        #expect(activities.heldCount == 0)
+        #expect(activities.begunCount == 4)
+    }
+
     /// Bundled demos stand in for an empty library without being in it.
     @Test func testBundledDemosDoNotCountAsLibraryRuns() async throws {
         let appState = makeAppState()
@@ -123,5 +171,23 @@ import Testing
         appState.imports.confirmBatchImport()
         await appState.imports.batchTask?.value
         #expect(appState.imports.batchSession?.report?.importedCount == 1)
+    }
+}
+
+/// Records the activities, and tells the system nothing.
+private final class RecordingSystemActivities: SystemActivities {
+    private var held: Set<ObjectIdentifier> = []
+    private(set) var begunCount = 0
+    var heldCount: Int { held.count }
+
+    func beginActivity(reason: String) -> any NSObjectProtocol {
+        let token = NSObject()
+        begunCount += 1
+        held.insert(ObjectIdentifier(token))
+        return token
+    }
+
+    func endActivity(_ token: any NSObjectProtocol) {
+        held.remove(ObjectIdentifier(token))
     }
 }
