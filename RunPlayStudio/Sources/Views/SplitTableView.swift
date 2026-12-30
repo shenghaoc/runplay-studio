@@ -272,7 +272,7 @@ private struct DistanceSplitsTableView: View {
                 }
             }
             .playsReplayWithSpace()
-            .copyable(CopiedRows.splits(splits, selection: selection))
+            .offersSelectedRows(CopiedRows.splits(splits, selection: selection))
             .onChange(of: columnCustomization) { _, updated in
                 storedColumnCustomization =
                     (try? JSONEncoder().encode(updated)) ?? Data()
@@ -413,7 +413,7 @@ private struct RecordedLapsTableView: View {
                 }
             }
             .playsReplayWithSpace()
-            .copyable(CopiedRows.recordedLaps(recordedLaps, selection: selection))
+            .offersSelectedRows(CopiedRows.recordedLaps(recordedLaps, selection: selection))
             // Selecting a lap seeks; Return and a double click seek to it again,
             // and the context menu seeks to the lap it was opened on.
             .onChange(of: selection) { _, id in
