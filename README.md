@@ -73,8 +73,8 @@ routes, with the differences on charts and a shared map.
   a heatmap of where you run, and your repeated routes.
 - **Correct the elevation.** Use terrain tiles that you download yourself. See
   [DEM tiles](docs/dem-tiles.md).
-- **Use it from macOS.** Open a run from Spotlight or Shortcuts, and press Space
-  in Finder to preview a GPX, TCX or FIT file.
+- **Use it from macOS.** Open a run from Spotlight, import and find runs in
+  Shortcuts, and press Space in Finder to preview a GPX, TCX or FIT file.
 - **Use it your way.** The app is in English, 简体中文 and 繁體中文, and it works
   with the keyboard and VoiceOver.
 

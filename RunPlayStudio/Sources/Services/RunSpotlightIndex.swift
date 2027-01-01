@@ -141,7 +141,7 @@ actor RunSpotlightIndexer {
     /// The smallest write that makes the index hold `wanted`, or none.
     private func write(_ wanted: [UUID: RunEntity], state: Data) async throws {
         if let indexed {
-            let changed = wanted.values.filter { indexed[$0.id] != $0 }
+            let changed = wanted.values.filter { indexed[$0.id]?.looksInSpotlight(like: $0) != true }
             let removed = indexed.keys.filter { wanted[$0] == nil }
             guard !changed.isEmpty || !removed.isEmpty else { return }
             try await index.update(
@@ -166,6 +166,14 @@ actor RunSpotlightIndexer {
             }
         }
         return Data(hash.finalize())
+    }
+}
+
+private extension RunEntity {
+    /// Whether Spotlight shows both runs in the same way. Their tags and other
+    /// values can differ, because Spotlight does not get them.
+    nonisolated func looksInSpotlight(like other: RunEntity) -> Bool {
+        id == other.id && name == other.name && date == other.date && distanceMeters == other.distanceMeters
     }
 }
 

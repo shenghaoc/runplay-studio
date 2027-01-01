@@ -336,6 +336,22 @@
         }
       }
     },
+    "'%@' holds several runs. Import it in RunPlay Studio with File > Import File…." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”包含多次跑步。请在 RunPlay Studio 中通过“文件”>“导入文件…”导入。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」包含多次跑步。請在 RunPlay Studio 中透過「檔案」>「匯入檔案…」匯入。"
+          }
+        }
+      }
+    },
     "'%@' is missing required data. %@" : {
       "localizations" : {
         "en" : {
@@ -902,6 +918,22 @@
         }
       }
     },
+    "%@: not tried, because RunPlay Studio was busy." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：未尝试导入，因为 RunPlay Studio 正忙。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：未嘗試匯入，因為 RunPlay Studio 正在忙碌。"
+          }
+        }
+      }
+    },
     "%@: open RunPlay Studio to save or share it." : {
       "localizations" : {
         "zh-Hans" : {
@@ -914,6 +946,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@：打開 RunPlay Studio 以儲存或分享。"
+          }
+        }
+      }
+    },
+    "%@: this is not a GPX, TCX or FIT file." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：这不是 GPX、TCX 或 FIT 文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：這不是 GPX、TCX 或 FIT 檔案。"
           }
         }
       }
@@ -2854,6 +2902,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "平均觸地時間"
+          }
+        }
+      }
+    },
+    "Average Heart Rate (bpm)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均心率（bpm）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均心率（bpm）"
+          }
+        }
+      }
+    },
+    "Average Pace per Kilometre" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每公里平均配速"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每公里平均配速"
           }
         }
       }
@@ -6908,6 +6988,22 @@
         }
       }
     },
+    "Files" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檔案"
+          }
+        }
+      }
+    },
     "Filter the library" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7006,6 +7102,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在所有跑步中尋找"
+          }
+        }
+      }
+    },
+    "Finds runs in your RunPlay Studio library by name, date, distance, time, pace, heart rate or tag." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按名称、日期、距离、时间、配速、心率或标签查找 RunPlay Studio 资料库中的跑步。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按名稱、日期、距離、時間、配速、心率或標籤尋找 RunPlay Studio 資料庫中的跑步。"
           }
         }
       }
@@ -8322,6 +8434,22 @@
         }
       }
     },
+    "Import Run" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入跑步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯入跑步"
+          }
+        }
+      }
+    },
     "Import running activities from a local Strava bulk-export ZIP" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8540,6 +8668,40 @@
         }
       }
     },
+    "Imported %lld runs." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Imported %lld run."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Imported %lld runs."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已导入 %lld 次跑步。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已匯入 %lld 次跑步。"
+          }
+        }
+      }
+    },
     "Imported but could not save to your library. Check available storage and app permissions. Details: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -8638,6 +8800,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匯入"
+          }
+        }
+      }
+    },
+    "Imports GPX, TCX or FIT files into your RunPlay Studio library and returns the new runs. A run that is already in the library is skipped." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将 GPX、TCX 或 FIT 文件导入 RunPlay Studio 资料库，并返回新的跑步。资料库中已有的跑步会被跳过。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將 GPX、TCX 或 FIT 檔案匯入 RunPlay Studio 資料庫，並傳回新的跑步。資料庫中已有的跑步會被略過。"
           }
         }
       }

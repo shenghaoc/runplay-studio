@@ -146,6 +146,10 @@ private actor FakeRunIndex: RunSearchIndex {
         // No change.
         await indexer.sync(entities([first, imported]))
         #expect(await index.writes.count == 4)
+
+        // A new tag, which Spotlight does not show.
+        await indexer.sync([first, imported].map { RunEntity(WorkoutSummary($0), tagNames: ["Race"]) })
+        #expect(await index.writes.count == 4)
         #expect(await Set(index.runs.values.map(\.name)) == ["A renamed", "C"])
     }
 
