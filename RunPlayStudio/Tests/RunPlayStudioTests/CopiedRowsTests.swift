@@ -5,8 +5,8 @@ import SwiftUI
 import Testing
 @testable import RunPlayStudio
 
-/// Edit > Copy in the tables. No test copies: that would replace the user's
-/// clipboard.
+/// Edit > Copy and the Services menu in the tables. No test copies: that would
+/// replace the user's clipboard.
 @Suite struct CopiedRowsTests {
     private let splits = (1...3).map { index in
         RunSplit(splitIndex: index, distanceMeters: 1_000, elapsedSeconds: 300, paceSecondsPerKilometer: 300,
@@ -15,7 +15,7 @@ import Testing
 
     /// The table in a window that is never on screen. AppKit asks the
     /// responders in the same way as for a visible one.
-    @Test func testCopyIsEnabledWhileASplitIsSelected() async throws {
+    @Test func testCopyAndServicesGetTheSelectedSplits() async throws {
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1_000, height: 500), styleMask: [.titled], backing: .buffered, defer: false
         )
@@ -26,11 +26,26 @@ import Testing
         #expect(table.allowsMultipleSelection)
         #expect(window.makeFirstResponder(table))
         #expect(!canCopy(in: window))
+        #expect(try textForServices(in: window) == nil)
 
         table.selectRowIndexes([0, 2], byExtendingSelection: false)
         let deadline = ContinuousClock.now + .seconds(5)
         while !canCopy(in: window), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
         #expect(canCopy(in: window))
+
+        #expect(try textForServices(in: window)
+            == CopiedRows.splits(splits, selection: [splits[0].id, splits[2].id]).first)
+    }
+
+    /// What a service gets, on a pasteboard of the test's own.
+    private func textForServices(in window: NSWindow) throws -> String? {
+        let requestor = try #require(
+            window.firstResponder?.validRequestor(forSendType: .string, returnType: nil) as? any NSServicesMenuRequestor
+        )
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let isWritten = requestor.writeSelection?(to: pasteboard, types: [.string]) ?? false
+        return isWritten ? pasteboard.string(forType: .string) : nil
     }
 
     @Test func testOneTextHoldsTheSelectedRowsInTableOrder() throws {

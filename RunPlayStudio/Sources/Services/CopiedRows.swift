@@ -1,9 +1,9 @@
-import Foundation
 import RunPlayCore
+import SwiftUI
 
-/// What Edit > Copy puts on the clipboard for the selected rows of a table:
-/// one text with a header row, in table order. Empty without a selected row,
-/// which disables the command.
+/// What Edit > Copy and the Services menu get for the selected rows of a
+/// table: one text with a header row, in table order. Empty without a
+/// selected row, which disables Copy and gives a service nothing.
 enum CopiedRows {
     static func splits(_ splits: [RunSplit], selection: Set<RunSplit.ID>) -> [String] {
         text(ExportService().splitsTable(splits.filter { selection.contains($0.id) }))
@@ -19,5 +19,14 @@ enum CopiedRows {
 
     private static func text(_ table: ExportTable) -> [String] {
         table.rows.isEmpty ? [] : [table.tabSeparatedText]
+    }
+}
+
+extension View {
+    /// Offers the selected rows, from `CopiedRows`, to Edit > Copy and to the
+    /// Services menu.
+    func offersSelectedRows(_ rows: @autoclosure @escaping () -> [String]) -> some View {
+        copyable(rows())
+            .exportableToServices(rows())
     }
 }

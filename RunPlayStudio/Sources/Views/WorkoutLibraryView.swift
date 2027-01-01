@@ -863,7 +863,7 @@ struct WorkoutLibraryView: View {
                 appState.navigation.openWorkoutFromLibrary(workout)
             }
         }
-        .copyable(CopiedRows.runs(viewModel.matchingEntries, selection: viewModel.tableSelection))
+        .offersSelectedRows(CopiedRows.runs(viewModel.matchingEntries, selection: viewModel.tableSelection))
         .onDeleteCommand {
             // Delete only when exactly one row is selected.
             guard viewModel.tableSelection.count == 1,

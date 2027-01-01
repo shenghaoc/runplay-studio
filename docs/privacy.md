@@ -252,6 +252,13 @@ the app until you pick a destination in that menu or drop the file. The destinat
 extension) then receives the file, and its own privacy policy applies. A card
 or video that includes a map shows the route region, so share it deliberately.
 
+### Services menu
+
+macOS offers the selected splits, laps or runs of a table to the Services menu,
+as the same text that Copy gives. A service gets that text only when you choose
+it, and its own privacy policy then applies. For runs the text holds
+names, dates, tags and devices, but no route or notes.
+
 ### PNG summary card
 
 - Output is an exact **1200×1600** pixel PNG with deterministic Light or Dark
