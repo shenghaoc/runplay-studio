@@ -64,9 +64,13 @@ public actor AppleHealthImportService {
         let candidates = scan.newRuns
         let libraryWindows = AppleHealthLibraryRunWindow.windows(for: existingWorkouts)
         let archiveService = archiveService
+        let routeSizes = (try? await archiveService.routeSizes(
+            forArchivePaths: candidates.map(\.routeArchivePath), archiveAt: archiveURL
+        )) ?? []
         return try await WorkoutBatchImport.run(
             count: candidates.count,
             unreadableInScanCount: scan.counts.unreadableCount,
+            parseWindow: OrderedConcurrentWork.maxConcurrentItems,
             into: storeActor,
             // An Apple Health run keeps the elevation of its route file.
             elevationCorrection: nil,
@@ -76,7 +80,7 @@ public actor AppleHealthImportService {
                 // workout: the same export read twice gives the same windows.
                 Self.windowMatchesLibrary(candidates[index].window, libraryWindows)
                     ? .item(.skipped)
-                    : .parse(candidates[index])
+                    : .parse(candidates[index], byteCount: routeSizes.isEmpty ? 0 : routeSizes[index])
             },
             parse: { candidate in
                 do {

@@ -347,7 +347,7 @@ public actor AppleHealthArchiveService {
     /// refused rather than normalized away — and a symbolic link is refused even
     /// when it sits under the route directory, because following one would let
     /// the archive read outside itself.
-    public func routeGPXData(
+    public nonisolated func routeGPXData(
         forArchivePath archivePath: String,
         archiveAt archiveURL: URL,
         isCancelled: @Sendable () -> Bool = { false }
@@ -375,13 +375,16 @@ public actor AppleHealthArchiveService {
             )
         }
 
+        // The import plans its memory with the declared size, so the data must
+        // not grow beyond it. The guard above keeps it under the limit.
+        let declaredBytes = Int(entry.uncompressedSize)
         var data = Data()
-        data.reserveCapacity(Int(min(entry.uncompressedSize, UInt64(limitBytes))))
+        data.reserveCapacity(declaredBytes)
         let checksum = try Self.extract(entry, from: archive) { chunk in
-            guard Int64(data.count) + Int64(chunk.count) <= limitBytes else {
-                throw AppleHealthArchiveError.entryTooLarge(
+            guard chunk.count <= declaredBytes - data.count else {
+                throw AppleHealthArchiveError.entryExceedsDeclaredSize(
                     path: normalized,
-                    limitBytes: limitBytes
+                    declaredBytes: entry.uncompressedSize
                 )
             }
             if isCancelled() { throw CancellationError() }
@@ -393,6 +396,18 @@ public actor AppleHealthArchiveService {
             throw AppleHealthArchiveError.entryChecksumMismatch(path: normalized)
         }
         return data
+    }
+
+    /// The declared size of each route, or 0 for no route or one that
+    /// `routeGPXData` would refuse for its size.
+    nonisolated func routeSizes(forArchivePaths paths: [String?], archiveAt archiveURL: URL) async throws -> [Int] {
+        let listing = try listEntries(in: openArchive(archiveURL))
+        return paths.map { path in
+            guard let path, let entry = try? entry(matching: path, in: listing),
+                  entry.uncompressedSize <= UInt64(max(0, sourceByteLimit))
+            else { return 0 }
+            return Int(entry.uncompressedSize)
+        }
     }
 
     /// Extracts an entry and returns its checksum. A damaged ZIP becomes an
@@ -447,11 +462,11 @@ public actor AppleHealthArchiveService {
     ///
     /// Shared with every other importer rather than restated, so the app accepts
     /// exactly one payload size everywhere.
-    private var sourceByteLimit: Int64 {
+    private nonisolated var sourceByteLimit: Int64 {
         min(policy.maxUncompressedEntryBytes, sourcePayloadByteLimit)
     }
 
-    private func openArchive(_ url: URL) throws -> Archive {
+    private nonisolated func openArchive(_ url: URL) throws -> Archive {
         if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
            Int64(size) > policy.maxArchiveFileBytes {
             throw AppleHealthArchiveError.archiveTooLarge(limitBytes: policy.maxArchiveFileBytes)
@@ -473,7 +488,7 @@ public actor AppleHealthArchiveService {
         var pathsByLowercased: [String: [String]]
     }
 
-    private func listEntries(in archive: Archive) throws -> EntryListing {
+    private nonisolated func listEntries(in archive: Archive) throws -> EntryListing {
         var byPath: [String: Entry] = [:]
         var paths: [String] = []
         var pathsByLowercased: [String: [String]] = [:]
@@ -511,7 +526,7 @@ public actor AppleHealthArchiveService {
     ///
     /// Several case-insensitive matches throw rather than resolve to whichever the
     /// archive lists first.
-    private func entry(matching normalizedPath: String, in listing: EntryListing) throws -> Entry? {
+    private nonisolated func entry(matching normalizedPath: String, in listing: EntryListing) throws -> Entry? {
         if let exact = listing.byPath[normalizedPath] { return exact }
         let matches = listing.pathsByLowercased[normalizedPath.lowercased()] ?? []
         guard matches.count <= 1 else {

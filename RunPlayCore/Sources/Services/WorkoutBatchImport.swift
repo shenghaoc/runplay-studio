@@ -98,13 +98,19 @@ enum WorkoutBatchItem: Sendable {
 /// One run after its source is read: a value to parse, its result, or the
 /// reason to read no more runs.
 enum WorkoutBatchRead<Value: Sendable>: Sendable {
-    case parse(Value)
+    /// `byteCount` is the size of the run's file.
+    case parse(Value, byteCount: Int)
     case item(WorkoutBatchItem)
     case stop(String)
 }
 
 /// The one loop that every batch import runs.
 enum WorkoutBatchImport {
+    /// No further file is read while the runs that are not staged yet came
+    /// from more bytes than this. With one more file of the largest size,
+    /// that is what two of the largest files take.
+    static let maxHeldBytes = WorkoutImportResourceLimits.maxSourceFileBytes
+
     private struct StagedRun {
         let id: UUID
         let startDate: Date?
@@ -112,7 +118,8 @@ enum WorkoutBatchImport {
     }
 
     /// Reads `count` runs in order, parses up to `parseWindow` of them at the
-    /// same time, and stages them in order. Commits once at the end.
+    /// same time, and stages them in order. Large files narrow that window
+    /// (`maxHeldBytes`). Commits once at the end.
     ///
     /// A cancelled import, a failed commit and a thrown error each roll the
     /// batch back, so the library is unchanged. `read` runs on the caller's
@@ -148,13 +155,16 @@ enum WorkoutBatchImport {
                 var nextRead = 0
                 var end = count
                 var items: [Int: WorkoutBatchItem] = [:]
+                var heldBytes: [Int: Int] = [:]
                 for index in 0..<count {
                     try Task.checkCancellation()
-                    while nextRead < end, nextRead < index + max(1, parseWindow) {
+                    while nextRead < end, nextRead < index + max(1, parseWindow),
+                          heldBytes.values.reduce(0, +) <= maxHeldBytes {
                         switch try await read(nextRead) {
                         case .item(let item):
                             items[nextRead] = item
-                        case .parse(let value):
+                        case .parse(let value, let byteCount):
+                            heldBytes[nextRead] = byteCount
                             group.addTask(name: "parseBatchWorkout") { [nextRead] in
                                 (nextRead, try await parse(value))
                             }
@@ -169,6 +179,7 @@ enum WorkoutBatchImport {
                     while items[index] == nil, let (finished, item) = try await group.next() {
                         items[finished] = item
                     }
+                    heldBytes[index] = nil
                     if let item = items.removeValue(forKey: index) {
                         try await stage(
                             item, in: batch, of: storeActor,

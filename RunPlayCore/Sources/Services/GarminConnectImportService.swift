@@ -121,7 +121,9 @@ public actor GarminConnectImportService {
         return try await WorkoutBatchImport.run(
             count: runs.count,
             unreadableInScanCount: scan.counts.unreadableCount,
-            parseWindow: policy.parsingConcurrency,
+            // The network sets the pace, and a wider window would download
+            // more runs before the first one counts as done.
+            parseWindow: 2,
             into: storeActor,
             elevationCorrection: elevationCorrection,
             progress: progress,
@@ -132,7 +134,7 @@ public actor GarminConnectImportService {
                     let file = try reader.activityFile(inZIP: zip)
                     let hash = ContentHasher.sha256Hex(of: file.bytes)
                     guard hashes.insert(hash).inserted else { return .item(.skipped) }
-                    return .parse(Download(run: run, file: file, hash: hash))
+                    return .parse(Download(run: run, file: file, hash: hash), byteCount: file.bytes.count)
                 } catch is CancellationError {
                     throw CancellationError()
                 } catch let error as GarminConnectError where error.stopsImport {

@@ -212,9 +212,8 @@ public actor StravaArchiveService {
 
     /// Candidates parsed at the same time: the policy's `parsingConcurrency`,
     /// and no more than the processors in use. Parsing is most of an import;
-    /// staging stays serial on the store actor. The bound also caps the
-    /// activity files and parsed workouts held at once. With a bound of one
-    /// the import is serial.
+    /// staging stays serial on the store actor. With a bound of one the
+    /// import is serial.
     public nonisolated var parseWindow: Int {
         max(1, min(policy.parsingConcurrency, ProcessInfo.processInfo.activeProcessorCount))
     }
@@ -253,7 +252,9 @@ public actor StravaArchiveService {
         ) {
             return .item(.skipped)
         }
-        return .parse(ActivityRead(candidate: candidate, bytes: activityBytes, hash: hash))
+        return .parse(
+            ActivityRead(candidate: candidate, bytes: activityBytes, hash: hash), byteCount: activityBytes.count
+        )
     }
 
     /// The parsed workout with the candidate's Strava metadata and

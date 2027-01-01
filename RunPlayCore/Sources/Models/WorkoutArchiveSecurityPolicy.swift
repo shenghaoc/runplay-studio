@@ -18,7 +18,7 @@ public struct WorkoutArchiveSecurityPolicy: Hashable, Sendable {
     public var maxCSVFieldBytes: Int
     public var maxCSVRowBytes: Int
     public var maxCSVRows: Int
-    /// Bound concurrent activity parse/stage operations.
+    /// Activities parsed at the same time.
     public var parsingConcurrency: Int
     /// Check cancellation every N rows/entries/bytes of this stride.
     public var cancellationCheckStride: Int
@@ -36,7 +36,7 @@ public struct WorkoutArchiveSecurityPolicy: Hashable, Sendable {
         maxCSVFieldBytes: Int = 64 * 1024,
         maxCSVRowBytes: Int = 256 * 1024,
         maxCSVRows: Int = 100_000,
-        parsingConcurrency: Int = 2,
+        parsingConcurrency: Int = OrderedConcurrentWork.maxConcurrentItems,
         cancellationCheckStride: Int = 64
     ) {
         self.maxArchiveFileBytes = maxArchiveFileBytes

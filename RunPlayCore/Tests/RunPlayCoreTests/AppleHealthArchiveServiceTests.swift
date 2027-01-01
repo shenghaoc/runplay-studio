@@ -467,6 +467,35 @@ import ZIPFoundation
         }
     }
 
+    /// A damaged size must not reach the sum of bytes that an import holds.
+    @Test func testARouteAboveTheLimitCountsAsNoBytes() async throws {
+        let gpx = routeGPX()
+        let url = try writeZip(named: "export.zip", entries: [(Self.routePath, gpx)])
+        for (limit, size) in [(gpx.count, gpx.count), (gpx.count - 1, 0)] {
+            let sizes = try await makeService(sourcePayloadByteLimit: Int64(limit))
+                .routeSizes(forArchivePaths: [Self.routePath, nil], archiveAt: url)
+            #expect(sizes == [size, 0])
+        }
+    }
+
+    @Test func testARouteThatExceedsItsDeclaredSizeIsRefused() async throws {
+        let gpx = routeGPX()
+        let url = try writeArchive(
+            named: "understated.zip", entries: [(Self.routePath, .file, gpx)], compression: .deflate
+        )
+        var bytes = try Data(contentsOf: url)
+        let central = try #require(bytes.range(of: Data([0x50, 0x4b, 0x01, 0x02]))).lowerBound
+        let declared = UInt32(gpx.count - 1)
+        withUnsafeBytes(of: declared.littleEndian) {
+            bytes.replaceSubrange((central + 24)..<(central + 28), with: $0)
+        }
+        try bytes.write(to: url)
+
+        await assertThrows(.entryExceedsDeclaredSize(path: Self.routePath, declaredBytes: UInt64(declared))) {
+            _ = try await self.makeService().routeGPXData(forArchivePath: Self.routePath, archiveAt: url)
+        }
+    }
+
     @Test func testTooManyEntriesIsRefused() async throws {
         let url = try writeZip(named: "export.zip", entries: [
             (Self.exportPath, healthDocument(workouts: runningWorkout())),

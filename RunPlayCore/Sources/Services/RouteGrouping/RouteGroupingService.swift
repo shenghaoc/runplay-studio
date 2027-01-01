@@ -57,7 +57,9 @@ struct RouteGroupingService: Sendable {
     ///
     /// New workouts are processed in canonical start-date order (UUID
     /// tiebreak) so a batch import behaves like the same imports arriving
-    /// one by one. Each is matched only against groups whose persisted
+    /// one by one; each can found a group for the next. The candidate groups
+    /// of one workout are matched at the same time, and
+    /// `representativeLoader` runs that way too. Each is matched only against groups whose persisted
     /// representative summary passes the stage-1 filter; the representative
     /// snapshot for a surviving candidate comes from `representativeLoader`,
     /// which may return `nil` (unreadable snapshot) and simply removes that
@@ -68,8 +70,8 @@ struct RouteGroupingService: Sendable {
         newWorkouts: [RunWorkout],
         existingGroups: [WorkoutRouteGroup],
         policy: RouteGroupingPolicy,
-        isCancelled: @Sendable () -> Bool = { false },
-        representativeLoader: @Sendable (UUID) async throws -> RunWorkout?
+        isCancelled: @escaping @Sendable () -> Bool = { false },
+        representativeLoader: @escaping @Sendable (UUID) async throws -> RunWorkout?
     ) async throws -> AssignmentResult {
         let ordered = Self.chronologicallyOrdered(newWorkouts)
         var working: [WorkingGroup] = existingGroups.map { group in
@@ -109,33 +111,10 @@ struct RouteGroupingService: Sendable {
             let facts = route.facts
             let date = route.date
 
-            // Stage 1 over representative summaries, then stage 2 against
-            // loaded representative snapshots. Candidates are evaluated in a
-            // deterministic order and the best-scoring match wins.
-            var best: (index: Int, outcome: RouteGroupingMatchOutcome)?
-            for groupIndex in working.indices {
-                guard RouteGroupCandidateFilter.isCandidate(
-                    facts,
-                    working[groupIndex].representativeSummary.facts,
-                    policy: policy
-                ) else {
-                    continue
-                }
-                let representativeID = working[groupIndex].representativeSummary.workoutID
-                guard let representative = try await representativeLoader(representativeID) else {
-                    continue
-                }
-                let outcome = try matcher.match(
-                    workout: workout,
-                    workoutFacts: facts,
-                    representative: representative,
-                    representativeFacts: working[groupIndex].representativeSummary.facts,
-                    policy: policy,
-                    isCancelled: isCancelled
-                )
-                guard outcome.matches else { continue }
-                best = Self.betterMatch(best, or: (groupIndex, outcome))
-            }
+            let best = try await bestMatch(
+                for: workout, facts: facts, among: working, policy: policy,
+                isCancelled: isCancelled, representativeLoader: representativeLoader
+            )
 
             if let best {
                 assignments.append(WorkoutRouteGroupAssignment(
@@ -185,6 +164,63 @@ struct RouteGroupingService: Sendable {
     }
 
     // MARK: - Helpers
+
+    /// The best-scoring group for one workout.
+    ///
+    /// Stage 1 over representative summaries, then stage 2 against loaded
+    /// representative snapshots. Several candidates are matched at the same
+    /// time. Their results are taken in group order, so the winner of a tie
+    /// and the first error are those of a serial pass.
+    private func bestMatch(
+        for workout: RunWorkout,
+        facts: RouteGroupingRouteFacts,
+        among working: [WorkingGroup],
+        policy: RouteGroupingPolicy,
+        isCancelled: @escaping @Sendable () -> Bool,
+        representativeLoader: @escaping @Sendable (UUID) async throws -> RunWorkout?
+    ) async throws -> (index: Int, outcome: RouteGroupingMatchOutcome)? {
+        let candidates = working.indices.filter {
+            RouteGroupCandidateFilter.isCandidate(facts, working[$0].representativeSummary.facts, policy: policy)
+        }
+        let summaries = candidates.map { working[$0].representativeSummary }
+        var best: (index: Int, outcome: RouteGroupingMatchOutcome)?
+        var failure: (any Error)?
+        await OrderedConcurrentWork.run(
+            costs: summaries.map(\.facts.routePointCount),
+            maxCost: WorkoutImportResourceLimits.maxRoutePointCount,
+            operation: { [matcher] position -> Result<RouteGroupingMatchOutcome?, any Error> in
+                do {
+                    guard let representative = try await representativeLoader(summaries[position].workoutID) else {
+                        return .success(nil)
+                    }
+                    return .success(try matcher.match(
+                        workout: workout,
+                        workoutFacts: facts,
+                        representative: representative,
+                        representativeFacts: summaries[position].facts,
+                        policy: policy,
+                        isCancelled: isCancelled
+                    ))
+                } catch {
+                    return .failure(error)
+                }
+            },
+            consume: { position, result in
+                switch result {
+                case .success(let outcome):
+                    if let outcome, outcome.matches {
+                        best = Self.betterMatch(best, or: (candidates[position], outcome))
+                    }
+                    return true
+                case .failure(let error):
+                    failure = error
+                    return false
+                }
+            }
+        )
+        if let failure { throw failure }
+        return best
+    }
 
     /// The per-workout prelude. Checks cancellation
     /// and derives the workout's route facts and start

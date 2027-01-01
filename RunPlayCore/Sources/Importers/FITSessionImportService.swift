@@ -125,7 +125,7 @@ public actor FITSessionImportService {
                 }
                 // Never stage two workouts with the same provider identity.
                 guard stagedIDs.insert(live.providerActivityID).inserted else { return .item(.skipped) }
-                return .parse(live)
+                return .parse(live, byteCount: 0)
             },
             parse: { live in
                 let provenance = WorkoutImportProvenance(

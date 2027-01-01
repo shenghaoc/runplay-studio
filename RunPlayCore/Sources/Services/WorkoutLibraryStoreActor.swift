@@ -394,14 +394,12 @@ public actor WorkoutLibraryStoreActor {
         policy: RouteQualityPolicy = .runningDefault,
         progress: (@Sendable (PersonalRecordsBackfillUpdate) -> Void)? = nil
     ) async -> PersonalRecordsBackfillResult {
-        let workoutIDs = (try? store.loadState())?.workoutIDs ?? []
         let totals = await runWorkoutPass(
-            workoutIDs: workoutIDs,
             step: { try WorkoutLibraryPassSteps.personalRecords(&$0, policy: policy) },
-            report: { completed, name, workout, isSaved in
+            report: { completed, total, name, workout, isSaved in
                 progress?(PersonalRecordsBackfillUpdate(
                     completedCount: completed,
-                    totalCount: workoutIDs.count,
+                    totalCount: total,
                     currentWorkoutName: name,
                     computedWorkout: workout,
                     isSaved: isSaved
@@ -435,18 +433,16 @@ public actor WorkoutLibraryStoreActor {
         corrector: DEMElevationCorrector = DEMElevationCorrector(),
         progress: (@Sendable (DEMElevationPassUpdate) -> Void)? = nil
     ) async -> DEMElevationPassResult {
-        let workoutIDs = (try? store.loadState())?.workoutIDs ?? []
         let tileSet = source.tileSet
         var correctedCount = 0
         var keptRecordedCount = 0
         let totals = await runWorkoutPass(
-            workoutIDs: workoutIDs,
             step: {
                 try WorkoutLibraryPassSteps.demElevation(
                     &$0, source: source, tileSet: tileSet, corrector: corrector
                 )
             },
-            report: { completed, name, workout, isSaved in
+            report: { completed, total, name, workout, isSaved in
                 // Only saved runs count here: after a failed save the library
                 // still holds the old elevation. An applied correction can
                 // leave every point as recorded: barometric altitude outranks
@@ -460,7 +456,7 @@ public actor WorkoutLibraryStoreActor {
                 }
                 progress?(DEMElevationPassUpdate(
                     completedCount: completed,
-                    totalCount: workoutIDs.count,
+                    totalCount: total,
                     currentWorkoutName: name,
                     correctedWorkout: workout,
                     isSaved: isSaved
@@ -536,8 +532,26 @@ public actor WorkoutLibraryStoreActor {
         var saveFailures = 0
     }
 
+    /// One workout after its step.
+    private enum WorkoutPassComputation: Sendable {
+        case failed
+        case cancelled
+        case skipped(name: String)
+        /// `source` is the digest of the stored bytes that the step read.
+        case changed(
+            RunWorkout, encoded: Result<SwiftDataWorkoutLibraryStore.EncodedWorkout, any Error>, source: String
+        )
+    }
+
     /// Runs one library pass: for each listed workout, load it, apply `step`,
     /// save it when the step changed it, and report it.
+    ///
+    /// Several workouts are loaded and computed at the same time, outside the
+    /// actor. They are saved and reported on the actor, in library order. An
+    /// edit or a delete can therefore land between the load and the save. A
+    /// workout whose stored bytes changed since its load is loaded and
+    /// computed again on the actor, which nothing can interrupt before its
+    /// save, so an edit is kept and a deleted run stays deleted.
     ///
     /// The calling task's cancellation is checked before every workout and
     /// inside each step, and either one ends the pass early with the partial
@@ -552,50 +566,76 @@ public actor WorkoutLibraryStoreActor {
     /// the workout's display name, the changed workout (`nil` when the step
     /// skipped it), and whether that workout was saved.
     private func runWorkoutPass(
-        workoutIDs: [UUID],
-        step: (inout RunWorkout) throws -> WorkoutLibraryPassSteps.Outcome,
-        report: (_ completedCount: Int, _ name: String, _ workout: RunWorkout?, _ isSaved: Bool) -> Void
+        step: @escaping @Sendable (inout RunWorkout) throws -> WorkoutLibraryPassSteps.Outcome,
+        report: (
+            _ completedCount: Int, _ totalCount: Int, _ name: String, _ workout: RunWorkout?, _ isSaved: Bool
+        ) -> Void
     ) async -> WorkoutPassTotals {
         var totals = WorkoutPassTotals()
-        for (index, workoutID) in workoutIDs.enumerated() {
-            if Task.isCancelled { break }
+        guard let library = try? store.loadLibrary() else { return totals }
+        let workoutIDs = library.state.workoutIDs
+        await OrderedConcurrentWork.run(
+            costs: library.summaries.map(\.pointCount),
+            maxCost: WorkoutImportResourceLimits.maxRoutePointCount,
+            operation: { [store] in Self.compute(workoutIDs[$0], in: store, step: step) },
+            consume: { index, computed in
+                // Yield so concurrent library operations interleave with a long
+                // pass instead of waiting for the whole pass.
+                await Task.yield()
+                if Task.isCancelled { return false }
 
-            // Yield so concurrent library operations interleave with a long
-            // pass instead of waiting for the whole pass.
-            await Task.yield()
-            if Task.isCancelled { break }
-
-            guard var workout = try? store.loadWorkout(id: workoutID) else {
-                totals.failed += 1
-                continue
+                var computed = computed
+                if case .changed(_, _, let source) = computed,
+                   (try? store.workoutData(id: workoutIDs[index])).map(ContentHasher.sha256Hex) != source {
+                    computed = Self.compute(workoutIDs[index], in: store, step: step)
+                }
+                switch computed {
+                case .cancelled:
+                    return false
+                case .failed:
+                    totals.failed += 1
+                case .skipped(let name):
+                    totals.skipped += 1
+                    report(index + 1, workoutIDs.count, name, nil, true)
+                case .changed(let workout, let encoded, _):
+                    var isSaved = true
+                    do {
+                        try store.saveWorkout(workout, encoded: encoded.get())
+                    } catch {
+                        totals.saveFailures += 1
+                        isSaved = false
+                    }
+                    totals.changed += 1
+                    report(index + 1, workoutIDs.count, workout.displayName, workout, isSaved)
+                }
+                return true
             }
-            let name = workout.displayName
-            let outcome: WorkoutLibraryPassSteps.Outcome
-            do {
-                outcome = try step(&workout)
-            } catch is CancellationError {
-                break
-            } catch {
-                totals.failed += 1
-                continue
-            }
-            if outcome == .skipped {
-                totals.skipped += 1
-                report(index + 1, name, nil, true)
-                continue
-            }
-
-            var isSaved = true
-            do {
-                try store.saveWorkout(workout)
-            } catch {
-                totals.saveFailures += 1
-                isSaved = false
-            }
-            totals.changed += 1
-            report(index + 1, name, workout, isSaved)
-        }
+        )
         return totals
+    }
+
+    /// Loads one workout, applies `step`, and encodes the result.
+    private static func compute(
+        _ workoutID: UUID,
+        in store: SwiftDataWorkoutLibraryStore,
+        step: (inout RunWorkout) throws -> WorkoutLibraryPassSteps.Outcome
+    ) -> WorkoutPassComputation {
+        do {
+            try Task.checkCancellation()
+            let data = try store.workoutData(id: workoutID)
+            var workout = try SwiftDataWorkoutLibraryStore.workout(id: workoutID, from: data)
+            switch try step(&workout) {
+            case .skipped:
+                return .skipped(name: workout.displayName)
+            case .changed:
+                let encoded = Result { try SwiftDataWorkoutLibraryStore.EncodedWorkout(workout) }
+                return .changed(workout, encoded: encoded, source: ContentHasher.sha256Hex(of: data))
+            }
+        } catch is CancellationError {
+            return .cancelled
+        } catch {
+            return .failed
+        }
     }
 
     // MARK: - Route groups

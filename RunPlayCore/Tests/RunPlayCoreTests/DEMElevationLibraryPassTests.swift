@@ -181,6 +181,58 @@ import Testing
         #expect(resumed.skippedCount == 1)
     }
 
+    /// The pass has read the second run when the first one is reported. An
+    /// edit or a delete of the second run then lands before the pass saves it.
+    /// With one processor the pass reads one run at a time.
+    @Test(.enabled(if: OrderedConcurrentWork.maxConcurrentItems > 1), arguments: [false, true])
+    func testAnEditOrADeleteDuringThePassSurvivesIt(deletes: Bool) async throws {
+        let workouts = try (0..<2).map { _ in try SyntheticDEMTiles.importedWorkout(recorded: { _ in 100 }) }
+        try seed(workouts)
+        let source = SyntheticDEMTiles(height: 250)
+        let recorder = PassRecorder()
+        let store = self.store
+        let second = workouts[1]
+
+        let result = await actor.correctElevation(using: source, progress: { update in
+            recorder.append(update)
+            guard update.completedCount == 1 else { return }
+            // Each run asks for its tiles once, after it is loaded.
+            let deadline = ContinuousClock.now + .seconds(30)
+            while source.requests.count < 2, ContinuousClock.now < deadline { usleep(1_000) }
+            guard source.requests.count == 2 else {
+                Issue.record("The pass did not read the second run ahead")
+                return
+            }
+            do {
+                if deletes {
+                    var state = try store.savedState()
+                    state.workoutIDs.removeAll { $0 == second.id }
+                    try store.save(state)
+                } else {
+                    var edited = second
+                    edited.metadata.name = "Edited"
+                    try store.saveWorkout(edited)
+                }
+            } catch {
+                Issue.record(error)
+            }
+        })
+
+        #expect(result == .init(
+            correctedCount: deletes ? 1 : 2, skippedCount: 0, failedCount: deletes ? 1 : 0, saveFailureCount: 0
+        ))
+        let kept = deletes ? [workouts[0].id] : workouts.map(\.id)
+        #expect(recorder.correctedIDs == kept)
+        #expect(try store.savedState().workoutIDs == kept)
+        if deletes {
+            #expect(!store.hasData(for: second.id))
+        } else {
+            let saved = try store.loadWorkout(id: second.id)
+            #expect(saved.metadata.name == "Edited")
+            #expect(saved.demElevationCorrection?.outcome == .applied)
+        }
+    }
+
     @Test func testOptingOutAndBackIn() async throws {
         let source = SyntheticDEMTiles(height: 250)
         let workout = try SyntheticDEMTiles.importedWorkout(recorded: { _ in 100 })
