@@ -16,7 +16,7 @@ enum BatchImportArchive {
 }
 
 /// One import of several runs: a Strava archive, a FIT file with several runs,
-/// or an Apple Health export. The import screen shows it.
+/// an Apple Health export, or a Garmin Connect list. The import screen shows it.
 @Observable
 final class BatchImportSession {
     /// What the scan found.
@@ -24,6 +24,7 @@ final class BatchImportSession {
         case strava(WorkoutArchiveScanResult)
         case fit(FITSessionScanResult)
         case appleHealth(AppleHealthArchiveScanResult)
+        case garminConnect(GarminConnectScanResult)
     }
 
     enum Phase {
@@ -32,7 +33,10 @@ final class BatchImportSession {
         case report
     }
 
-    let fileURL: URL
+    static let garminName = "Garmin Connect" // l10n-exempt: product name
+
+    /// The file with the runs. Nil for Garmin Connect.
+    let fileURL: URL?
     let source: Source
     let counts: WorkoutBatchScanCounts
     var phase = Phase.reviewing
@@ -41,17 +45,18 @@ final class BatchImportSession {
     /// Whether this import corrects elevation, so the report can say so.
     var correctsElevation = false
 
-    init(fileURL: URL, source: Source) {
+    init(fileURL: URL?, source: Source) {
         self.fileURL = fileURL
         self.source = source
         switch source {
         case .strava(let scan): counts = scan.counts
         case .fit(let scan): counts = scan.counts
         case .appleHealth(let scan): counts = scan.counts
+        case .garminConnect(let scan): counts = scan.counts
         }
     }
 
-    var fileName: String { fileURL.lastPathComponent }
+    var fileName: String { fileURL?.lastPathComponent ?? Self.garminName }
 }
 
 // Import of several runs at once. The scan, the import and the report are the
@@ -65,7 +70,7 @@ extension WorkoutImportModel {
     func beginArchiveImport(from url: URL, as archive: BatchImportArchive) {
         // One import at a time: two reviews would let a user commit one while
         // cancelling the other.
-        guard host?.operationState == .idle, batchScan == nil, batchSession == nil else { return }
+        guard host?.operationState == .idle, !isPresentingImportSession else { return }
         let hasService = switch archive {
         case .strava: archiveService != nil
         case .appleHealth: appleHealthArchiveService != nil
@@ -75,22 +80,31 @@ extension WorkoutImportModel {
             return
         }
 
-        let scan = BatchImportScan(filename: url.lastPathComponent)
+        startScan(named: url.lastPathComponent) { [weak self] in
+            guard let source = try await self?.scanArchive(at: url, as: archive) else { throw UnknownArchive() }
+            return BatchImportSession(fileURL: url, source: source)
+        }
+    }
+
+    private struct UnknownArchive: LocalizedError {
+        var errorDescription: String? {
+            studioLocalized("This ZIP does not appear to be a supported Strava bulk export.")
+        }
+    }
+
+    /// Scan a source while the import screen shows its name, then open the
+    /// session or report the failure.
+    func startScan(named name: String, makeSession: @escaping () async throws -> BatchImportSession) {
+        let scan = BatchImportScan(filename: name)
         batchScan = scan
         host?.operationState = .scanning(filename: scan.filename)
         batchTask = Task(name: "scanArchive") { [weak self] in
             do {
-                let source = try await self?.scanArchive(at: url, as: archive)
+                let session = try await makeSession()
                 // A cancelled scan can finish after a replacement starts. It
                 // may never change the new state.
                 guard !Task.isCancelled, let self, batchScan?.id == scan.id else { return }
-                if let source {
-                    batchSession = BatchImportSession(fileURL: url, source: source)
-                } else {
-                    reportImportFailure(
-                        studioLocalized("This ZIP does not appear to be a supported Strava bulk export.")
-                    )
-                }
+                batchSession = session
             } catch {
                 guard !Task.isCancelled, let self, batchScan?.id == scan.id else { return }
                 reportImportFailure(error.localizedDescription)
@@ -195,16 +209,19 @@ extension WorkoutImportModel {
             session.report = report
             session.phase = .report
             host?.operationState = .idle
-            if report.importedCount > 0 {
-                announcementPolicy.handle(.importCompleted(name: session.fileName))
-            } else if report.commitFailed {
-                announcementPolicy.handle(.importFailed(
-                    message: report.errorMessage ?? studioLocalized("Could not save imported workouts.")
-                ))
-            } else if report.wasCancelled {
-                announcementPolicy.handle(.importCancelled)
-            }
+            if let event = Self.announcement(of: report, name: session.fileName) { announcementPolicy.handle(event) }
         }
+    }
+
+    /// What VoiceOver says about a finished import. A cancelled import is no
+    /// failure, even when the source ended it first.
+    static func announcement(of report: WorkoutBatchImportReport, name: String) -> AccessibilityAnnouncementEvent? {
+        if report.importedCount > 0 { return .importCompleted(name: name) }
+        if report.wasCancelled { return .importCancelled }
+        guard report.commitFailed || report.stopReason != nil else { return nil }
+        return .importFailed(
+            message: report.errorMessage ?? report.stopReason ?? studioLocalized("Could not save imported workouts.")
+        )
     }
 
     private func importNewRuns(
@@ -218,24 +235,31 @@ extension WorkoutImportModel {
         }
         switch session.source {
         case .strava(let scan):
-            guard let archiveService else { throw CancellationError() }
+            guard let archiveService, let fileURL = session.fileURL else { throw CancellationError() }
             session.correctsElevation = elevationCorrection != nil
             return try await archiveService.importNewRuns(
-                of: scan, from: session.fileURL, existingWorkouts: existingWorkouts,
+                of: scan, from: fileURL, existingWorkouts: existingWorkouts,
                 storeActor: storeActor, elevationCorrection: elevationCorrection, progress: progress
             )
         case .fit(let scan):
-            guard let fitSessionService else { throw CancellationError() }
+            guard let fitSessionService, let fileURL = session.fileURL else { throw CancellationError() }
             session.correctsElevation = elevationCorrection != nil
             return try await fitSessionService.importNewRuns(
-                of: scan, from: session.fileURL, existingWorkouts: existingWorkouts,
+                of: scan, from: fileURL, existingWorkouts: existingWorkouts,
                 storeActor: storeActor, elevationCorrection: elevationCorrection, progress: progress
             )
         case .appleHealth(let scan):
-            guard let appleHealthArchiveService else { throw CancellationError() }
+            guard let appleHealthArchiveService, let fileURL = session.fileURL else { throw CancellationError() }
             return try await AppleHealthImportService(archiveService: appleHealthArchiveService).importNewRuns(
-                of: scan, archiveAt: session.fileURL, existingWorkouts: existingWorkouts,
+                of: scan, archiveAt: fileURL, existingWorkouts: existingWorkouts,
                 storeActor: storeActor, progress: progress
+            )
+        case .garminConnect(let scan):
+            guard let garminService else { throw CancellationError() }
+            session.correctsElevation = elevationCorrection != nil
+            return try await garminService.importNewRuns(
+                of: scan, existingWorkouts: existingWorkouts,
+                storeActor: storeActor, elevationCorrection: elevationCorrection, progress: progress
             )
         }
     }
@@ -246,8 +270,12 @@ extension WorkoutImportModel {
     ///
     /// A running import is only asked to stop: the screen stays and ends on a
     /// report, which says that nothing was saved, or that the commit came
-    /// first.
+    /// first. The Garmin setup stays open while its key is being removed.
     func cancelBatchImport() {
+        if garminSetup != nil {
+            if !isRemovingGarminKey { garminSetup = nil }
+            return
+        }
         batchTask?.cancel()
         batchTask = nil
         if batchScan != nil {

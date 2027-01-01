@@ -22,6 +22,7 @@ struct AppWorkspaceActions: Equatable {
     var importFile: () -> Void = {}
     var importStravaArchive: () -> Void = {}
     var importAppleHealthExport: () -> Void = {}
+    var importFromGarminConnect: () -> Void = {}
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.owner == rhs.owner }
 }
@@ -106,6 +107,12 @@ struct WorkoutViewCommands: Commands {
                 workspaceActions?.importAppleHealthExport()
             }
             .help("Review and import workouts from a local Apple Health export.zip")
+            .disabled(isSheetBlocking)
+
+            Button("Import from Garmin Connect…") {
+                workspaceActions?.importFromGarminConnect()
+            }
+            .help("Download your runs from Garmin Connect with your own API key")
             .disabled(isSheetBlocking)
 
             Divider()

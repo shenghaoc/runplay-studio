@@ -88,6 +88,7 @@ private extension WorkoutImportProvider {
         case .singleFile: studioLocalized("Single file")
         case .stravaBulkExport: studioLocalized("Strava archive")
         case .appleHealthExport: studioLocalized("Apple Health export")
+        case .garminConnect: BatchImportSession.garminName
         case .fitMultiSessionFile: studioLocalized("FIT file with several sessions")
         case .unknown: nil
         }

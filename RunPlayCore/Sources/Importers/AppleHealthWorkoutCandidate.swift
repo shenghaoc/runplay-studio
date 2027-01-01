@@ -251,7 +251,7 @@ public enum AppleHealthWorkoutCandidateBuilder {
     /// overlapping. The export records back-to-back workouts that share a
     /// boundary second, and counting that as a duplicate would flag ordinary
     /// consecutive runs.
-    private struct OccupiedTime {
+    struct OccupiedTime {
         /// `IndexSet` holds no negative numbers, so times are counted from here.
         let firstSecond: Int64
         private var windows: Set<AppleHealthLibraryRunWindow> = []

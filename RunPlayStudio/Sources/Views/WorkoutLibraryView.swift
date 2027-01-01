@@ -701,7 +701,7 @@ struct WorkoutLibraryView: View {
         ContentUnavailableView {
             Label("No runs yet", systemImage: "figure.run")
         } description: {
-            Text("Import a GPX, TCX, FIT, or JSON file, a Strava archive, or an Apple Health export.")
+            Text("Import a GPX, TCX, FIT, or JSON file, a Strava archive, an Apple Health export, or your runs from Garmin Connect.")
         } actions: {
             VStack {
                 Button("Import File…") { appState.showImporter = true }
@@ -714,6 +714,9 @@ struct WorkoutLibraryView: View {
                 Button("Import Apple Health Export…") { appState.showAppleHealthImporter = true }
                     .help("Review and import workouts from an Apple Health export.zip")
                     .accessibilityLabel("Import Apple Health Export")
+                Button("Import from Garmin Connect…") { Task { await appState.imports.beginGarminSetup() } }
+                    .help("Download your runs from Garmin Connect with your own API key")
+                    .accessibilityLabel("Import from Garmin Connect")
             }
         }
     }

@@ -3,14 +3,22 @@ import Observation
 import RunPlayCore
 
 /// Owns every way a workout enters the library: single files, Strava
-/// archives, FIT files with several runs and Apple Health exports, with the
-/// one import screen.
+/// archives, FIT files with several runs, Apple Health exports and Garmin
+/// Connect, with the one import screen.
 @Observable
 final class WorkoutImportModel {
     /// The archive scan in progress.
     var batchScan: BatchImportScan?
     /// The import that the import screen shows.
     var batchSession: BatchImportSession?
+    /// The key and start date of a Garmin Connect import, while the import
+    /// screen asks for them.
+    var garminSetup: GarminImportSetup?
+    /// Garmin refused the saved key, so the setup asks for a new one.
+    @ObservationIgnored
+    var wasGarminKeyRejected = false
+    /// The saved key is being deleted. macOS can ask the user first.
+    var isRemovingGarminKey = false
 
     @ObservationIgnored
     weak var host: AppState?
@@ -26,6 +34,9 @@ final class WorkoutImportModel {
     let fitSessionService: FITSessionImportService?
     /// Apple Health `export.zip` reader. Nil disables Apple Health import.
     let appleHealthArchiveService: AppleHealthArchiveService?
+    /// List and download of the user's runs. Nil disables Garmin import.
+    let garminService: GarminConnectImportService?
+    let garminKeyStore: GarminKeyStore
     let announcementPolicy: AccessibilityAnnouncementPolicy
     let elevationCorrection: ElevationCorrectionModel
     let libraryOrganization: LibraryOrganizationModel
@@ -55,6 +66,8 @@ final class WorkoutImportModel {
         archiveService: StravaArchiveService?,
         fitSessionService: FITSessionImportService?,
         appleHealthArchiveService: AppleHealthArchiveService?,
+        garminService: GarminConnectImportService?,
+        garminKeyStore: GarminKeyStore,
         announcementPolicy: AccessibilityAnnouncementPolicy,
         elevationCorrection: ElevationCorrectionModel,
         libraryOrganization: LibraryOrganizationModel
@@ -64,6 +77,8 @@ final class WorkoutImportModel {
         self.archiveService = archiveService
         self.fitSessionService = fitSessionService
         self.appleHealthArchiveService = appleHealthArchiveService
+        self.garminService = garminService
+        self.garminKeyStore = garminKeyStore
         self.announcementPolicy = announcementPolicy
         self.elevationCorrection = elevationCorrection
         self.libraryOrganization = libraryOrganization
@@ -74,9 +89,9 @@ final class WorkoutImportModel {
         openedFilesTask?.cancel()
     }
 
-    /// True while the import screen is open, a scan included.
+    /// True while the import screen is open, a scan or a setup included.
     var isPresentingImportSession: Bool {
-        batchSession != nil || batchScan != nil
+        batchSession != nil || batchScan != nil || garminSetup != nil
     }
 
     /// The runs the library actually holds.

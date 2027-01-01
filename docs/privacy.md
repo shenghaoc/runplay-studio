@@ -4,9 +4,13 @@
 
 RunPlay Studio processes all workout data locally on your Mac. It sends no
 workout files, analysis results or health data to any server, service or API.
-The one thing that leaves your Mac is location: Apple's map services receive the
-area of a route that you show on a map, and one point of it when you ask for
-Look Around or Open in Maps. See [MapKit / Apple Maps](#mapkit--apple-maps).
+Two things can leave your Mac:
+
+- **Location, for maps.** Apple's map services receive the area of a route that
+  you show on a map, and one point of it when you ask for Look Around or Open in
+  Maps. See [MapKit / Apple Maps](#mapkit--apple-maps).
+- **Requests to Garmin, only if you use that import.** See
+  [Garmin Connect import](#garmin-connect-import).
 
 ## Data Storage
 
@@ -46,9 +50,10 @@ The operating system owns native macOS window frame restoration.
 
 The app uses a SwiftUI MapKit view with flat 2D and realistic-elevation 3D
 presentations on the same map. MapKit loads map tiles and context from Apple
-map services over the network. **Requests to Apple's map services are the one
-network activity in the app**: map loading, and Look Around when you ask for
-it. Apple's MapKit framework handles all of it, and Apple's privacy policies
+map services over the network. **Unless you import from
+[Garmin Connect](#garmin-connect-import), requests to Apple's map services are
+the one network activity in the app**: map loading, and Look Around when you ask
+for it. Apple's MapKit framework handles all of it, and Apple's privacy policies
 apply to it. Map loading requests cover the map region derived from your route
 coordinates, so Apple Maps can see the general area of your route. Map requests
 include no workout file data, metrics, heart rate, or account information.
@@ -227,8 +232,10 @@ transmit any diagnostic data.
 
 ## No Account
 
-There is no sign-up, login, user account, or authentication system. The app
-works without an identity.
+RunPlay Studio has no sign-up, login, user account, or authentication system.
+The app works without an identity. The optional
+[Garmin Connect import](#garmin-connect-import) uses a key of your own Garmin
+account, and nothing else in the app needs it.
 
 ## No AI API
 
@@ -313,6 +320,37 @@ contact Strava, does not require an account, and does not upload the archive.
 Import provenance stores only provider activity IDs and content hashes. It never
 stores absolute archive paths, email addresses, or profile identifiers. The
 importer ignores photos and social data inside the export.
+
+## Garmin Connect import
+
+This import is optional. Nothing is sent to Garmin until you choose **Import
+from Garmin Connect…**, enter an API key that you made on Garmin's website, and
+click **Continue**. It never runs in the background, and it uploads no run.
+
+The app talks to `personal.connectapi.garmin.com` over HTTPS and to no other
+Garmin server. It does not follow a redirect to another server. It sends:
+
+- your API key, to get an access token that is valid for at most 24 hours, and
+  then that token
+- the first day that you chose, and that you want runs
+- the ID of each run that it downloads
+
+As with any connection, Garmin also sees your network address and the app's
+name and version. Garmin's own privacy policy applies to what it records.
+
+**The key** is kept only in the login keychain of your Mac. The access token is
+kept in memory until you quit the app or remove the key. The app writes neither
+to a log, a preference or a file, and no error message holds them. The import screen can replace
+or remove the key. Removing it in the app does not end it at Garmin: delete it
+there too if you no longer want it. After an app update, macOS can ask if the
+new version may read the key, because the app is not signed with an Apple
+developer certificate.
+
+Garmin answers with a list that also holds other values, such as calories and
+your profile name. The app uses only the activity ID, the name, the start, the
+elapsed time and whether the run was typed in by hand. A downloaded run is
+stored like any other import, with its Garmin activity ID, a content hash and
+the name of its file. The app keeps no copy of the download or of the list.
 
 ## Multi-session FIT import
 

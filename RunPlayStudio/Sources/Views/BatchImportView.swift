@@ -1,8 +1,8 @@
 import RunPlayCore
 import SwiftUI
 
-/// The one import screen for a Strava archive, a FIT file with several runs
-/// and an Apple Health export: what the file holds, then progress, then a
+/// The one import screen for a Strava archive, a FIT file with several runs,
+/// an Apple Health export and Garmin Connect: what the source holds, then progress, then a
 /// short report.
 struct BatchImportView: View {
     let session: BatchImportSession
@@ -111,10 +111,14 @@ struct BatchImportView: View {
     /// The runs are in the library only after the commit, so a cancelled or
     /// failed import never says "Imported".
     static func title(of report: WorkoutBatchImportReport) -> String {
-        if report.importedCount > 0 || !(report.commitFailed || report.wasCancelled) {
+        if report.importedCount > 0 || !(hasFailed(report) || report.wasCancelled) {
             return studioLocalized("Imported \(report.importedCount) runs")
         }
-        return report.commitFailed ? studioLocalized("Import Failed") : studioLocalized("Import Cancelled")
+        return report.wasCancelled ? studioLocalized("Import Cancelled") : studioLocalized("Import Failed")
+    }
+
+    private static func hasFailed(_ report: WorkoutBatchImportReport) -> Bool {
+        report.commitFailed || report.stopReason != nil
     }
 
     /// The sentences of the report: what was skipped, what failed and why, and
@@ -123,7 +127,11 @@ struct BatchImportView: View {
         var lines: [String] = []
         let wasSaved = report.importedCount > 0
         if let error = report.errorMessage { lines.append(error) }
-        if !wasSaved, report.commitFailed || report.wasCancelled {
+        if let reason = report.stopReason {
+            lines.append(reason)
+            lines.append(studioLocalized("\(report.untriedCount) runs were not downloaded. Import again to get them."))
+        }
+        if !wasSaved, hasFailed(report) || report.wasCancelled {
             lines.append(studioLocalized("Nothing was saved. Your library was left unchanged."))
         }
         if report.skippedCount > 0 {

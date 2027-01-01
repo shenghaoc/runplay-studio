@@ -1,7 +1,8 @@
 # Import formats
 
-RunPlay Studio imports files that are on the Mac. It uses no account and no
-network, and it never changes the original file. This page says what each format
+RunPlay Studio imports files that are on the Mac. That needs no account and no
+network, and it never changes the original file. The optional
+[Garmin Connect](#garmin-connect) import is the one exception. This page says what each format
 supports, what the limits are and what the app refuses.
 
 | Source | Command | Imports |
@@ -9,6 +10,7 @@ supports, what the limits are and what the app refuses.
 | [GPX](#gpx), [TCX](#tcx), [FIT](#fit), [JSON](#json) file | **Import File…** | One run, or several from a FIT file |
 | [Strava bulk export](#strava-bulk-export) ZIP | **Import Strava Archive…** | All new runs |
 | Apple Health export ZIP | **Import Apple Health Export…** | All new runs; see the [guide](apple-health-import.md) |
+| [Garmin Connect](#garmin-connect), with your own API key | **Import from Garmin Connect…** | All new runs since a day that you choose |
 
 The app does not read HealthKit directly
 ([ruling](rulings.md#apple-health-export-archive-instead-of-direct-healthkit)).
@@ -117,10 +119,57 @@ says so. Walks and hikes in GPX and TCX files are imported.
 
 The archive is not unpacked to disk.
 
+## Garmin Connect
+
+This import is optional. It downloads the original files of your runs with
+Garmin's Personal API.
+
+1. Make a personal API key on
+   [Garmin's website](https://connect.garmin.com/app/settings/personalApiToken).
+   Garmin shows the key only once, and it expires after the time you choose there.
+2. Choose **Import from Garmin Connect…**, paste the key and choose the first day.
+3. Check the number of new runs, and click **Import**.
+
+The key stays in your keychain, so step 1 is needed once per key. See
+[privacy](privacy.md#garmin-connect-import) for what is sent to Garmin.
+
+| In Garmin Connect | Result |
+| --- | --- |
+| Activity of the type running, all kinds of run included | Downloaded and imported |
+| Any other activity, and other health data | Never asked for |
+| Run in the library with the same Garmin activity ID, or at exactly the same time | Already imported; not downloaded |
+| Run that overlaps one in the library, for example from a Strava archive | Possible duplicate; not downloaded |
+| File with the same contents as a run in the library | Skipped after the download |
+| Run typed in by hand | Cannot be read, because it has no file |
+| Run without GPS (treadmill) | Downloaded, then reported as not readable |
+| Run that is one part of a multisport activity | Not in Garmin's list |
+
+- The runs are downloaded one at a time, oldest first, and only when you start
+  an import. There is no sync.
+- A run that cannot be read is reported, and the rest continue. A treadmill run
+  is therefore downloaded again at each import that includes its day.
+- If Garmin asks the app to slow down, does not accept the key, has a server
+  error (HTTP 5xx) or cannot be reached, the import ends early. The runs that are
+  complete are saved, and the next import gets the others. After a request to slow
+  down, the app sends nothing more until the time that Garmin gives.
+- If Garmin lists more than 50,000 runs since the first day, the app imports none
+  and asks for a later day.
+- The download is a ZIP, and the limits of a Strava archive apply to it.
+- The app uses only `personal.connectapi.garmin.com`. Garmin also lists a server
+  for China, `personal.connectapi.garmin.cn`, which is not supported.
+
+**Garmin's terms.** Garmin's
+[FAQ](https://developer.garmin.com/gc-developer-program/personal/personal-faq/)
+says that the Personal API is for your own data and for non-commercial use. Use
+your own key for your own account only.
+
+The endpoints and field names come from Garmin's
+[Swagger page](https://developer.garmin.com/gc-developer-program/personal/swagger-docs/).
+
 ## The import screen
 
-A Strava archive, an [Apple Health export](apple-health-import.md) and a FIT file
-with several sessions use the same screen. It shows the number of new runs, and
+A Strava archive, an [Apple Health export](apple-health-import.md), a FIT file
+with several sessions and [Garmin Connect](#garmin-connect) use the same screen. It shows the number of new runs, and
 how many runs are already imported, are possible duplicates or could not be
 read. Activities that are not runs are in none of these counts. Walks and hikes
 in a [Strava archive](#strava-bulk-export) are counted as runs.
@@ -161,11 +210,11 @@ would be wrong. In a batch, only that run fails. The values are in
 | Route points in one run | 1,000,000 |
 | ZIP archive | 2 * 1024 * 1024 * 1024 bytes |
 | Entries in a ZIP archive | 100,000 |
-| Activities in one archive | 50,000 |
-| Compressed activity in a Strava archive | 50 * 1024 * 1024 bytes |
-| Uncompressed activity in a Strava archive | 100 * 1024 * 1024 bytes |
+| Activities in one archive, and runs in one list from Garmin | 50,000 |
+| Compressed activity in a Strava archive, and a download from Garmin | 50 * 1024 * 1024 bytes |
+| Uncompressed activity in a Strava archive or a download from Garmin | 100 * 1024 * 1024 bytes |
 | All activities in a Strava archive, uncompressed | 5 * 1024 * 1024 * 1024 bytes |
-| Expansion of one entry in a Strava archive | 100 times |
+| Expansion of one entry in a Strava archive or a download from Garmin | 100 times |
 | Strava's `activities.csv` | 50 * 1024 * 1024 bytes and 100,000 rows |
 | Sessions in a FIT file | 256 |
 | Messages in a FIT file | 1,000,000 |

@@ -10,6 +10,7 @@ private nonisolated enum HealthTranslationRows {
         ("Possible duplicates", "疑似重复", "疑似重複"),
         ("Import Cancelled", "导入已取消", "匯入已取消"),
         ("Import Apple Health Export…", "导入 Apple 健康导出文件…", "匯入 Apple 健康匯出檔案…"),
+        ("Import from Garmin Connect…", "从 Garmin Connect 导入…", "從 Garmin Connect 匯入…"),
         ("No GPS route", "无 GPS 路线", "無 GPS 路線"),
     ]
 }

@@ -281,6 +281,8 @@ final class AppState {
         archiveService: StravaArchiveService? = nil,
         fitSessionService: FITSessionImportService? = nil,
         appleHealthArchiveService: AppleHealthArchiveService? = nil,
+        garminService: GarminConnectImportService? = nil,
+        garminKeyStore: GarminKeyStore = .keychain,
         demSettingsStore: FileDEMTileSettingsStore? = nil,
         elevationStore: (any WorkoutElevationCorrecting)? = nil,
         systemActivities: any SystemActivities = NoSystemActivities(),
@@ -328,6 +330,8 @@ final class AppState {
             archiveService: archiveService,
             fitSessionService: fitSessionService,
             appleHealthArchiveService: appleHealthArchiveService,
+            garminService: garminService,
+            garminKeyStore: garminKeyStore,
             announcementPolicy: announcementPolicy,
             elevationCorrection: elevationCorrection,
             libraryOrganization: libraryOrganization
@@ -390,6 +394,7 @@ final class AppState {
             archiveService: archiveService,
             fitSessionService: fitSessionService,
             appleHealthArchiveService: AppleHealthArchiveService(),
+            garminService: GarminConnectImportService(),
             demSettingsStore: FileDEMTileSettingsStore(rootURL: libraryRoot),
             systemActivities: ProcessInfoActivities(),
             accessibilityAnnouncer: accessibilityAnnouncer
