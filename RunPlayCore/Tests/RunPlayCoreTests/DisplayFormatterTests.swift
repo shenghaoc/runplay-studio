@@ -15,6 +15,32 @@ import Testing
         #expect(DisplayFormatter.formatDuration(3725) == "1:02:05")
     }
 
+    /// Seconds round down, minutes run on above an hour in a pace, and only
+    /// `formatDuration` pads the minutes.
+    @Test(arguments: [
+        (0, "00:00", "0:00", "--:--"),
+        (0.99, "00:00", "0:00", "0:00"),
+        (59.999, "00:59", "0:59", "0:59"),
+        (60, "01:00", "1:00", "1:00"),
+        (330.5, "05:30", "5:30", "5:30"),
+        (3_599.999, "59:59", "59:59", "59:59"),
+        (3_600, "1:00:00", "1:00:00", "60:00"),
+        (36_061, "10:01:01", "10:01:01", "601:01"),
+        (3_600_000, "1000:00:00", "1000:00:00", "60000:00"),
+    ] as [(Double, String, String, String)])
+    func testClockText(seconds: Double, duration: String, elapsed: String, pace: String) {
+        #expect(DisplayFormatter.formatDuration(seconds) == duration)
+        #expect(DisplayFormatter.formatElapsed(seconds) == elapsed)
+        #expect(DisplayFormatter.formatPaceShort(seconds) == pace)
+    }
+
+    /// A difference rounds to the nearest second, half away from zero.
+    @Test func testSignedDeltaClockText() {
+        let english = Locale(identifier: "en_US")
+        #expect(DisplayFormatter.formatSignedDurationDelta(59.5, locale: english) == "+1:00 slower")
+        #expect(DisplayFormatter.formatSignedDurationDelta(-3_725.4, locale: english) == "-62:05 faster")
+    }
+
     // MARK: - Elevation
 
     @Test func testFormatElevationDeltaNormal() {

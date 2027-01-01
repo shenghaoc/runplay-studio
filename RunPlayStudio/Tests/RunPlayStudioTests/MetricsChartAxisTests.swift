@@ -41,7 +41,7 @@ import Testing
         #expect(labels(.heartRate, [20, 20.5, 21]) == ["20", "20.5", "21"])
         #expect(labels(.power, [20, 20.5, 21]) == ["20", "20.5", "21"])
         #expect(labels(.speed, [3.0, 3.05, 3.1]) == ["3.0", "3.05", "3.1"])
-        #expect(labels(.pace, [330]) == ["5:30"])
+        #expect(labels(.pace, [0, 65.9, 330, 3_661]) == ["0:00", "1:05", "5:30", "61:01"])
         #expect(AxisTickLabel.number(-0.5, locale: locale) == "-0.5")
         #expect(AxisTickLabel.number(20.123, locale: locale) == "20.12")
     }

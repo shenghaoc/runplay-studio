@@ -29,14 +29,22 @@ public enum DisplayFormatter {
               value >= 0,
               value < Double(Int.max)
         else { return "--:--" }
-        let totalSeconds = Int(value)
-        let hours = totalSeconds / 3600
-        let minutes = (totalSeconds % 3600) / 60
-        let secs = totalSeconds % 60
-        if hours > 0 {
-            return "\(hours):\(minutes.zeroPadded(toWidth: 2)):\(secs.zeroPadded(toWidth: 2))"
-        }
-        return "\(minutes.zeroPadded(toWidth: 2)):\(secs.zeroPadded(toWidth: 2))"
+        let pattern: Duration.TimeFormatStyle.Pattern = value < 3_600
+            ? .minuteSecond(padMinuteToLength: 2, roundFractionalSeconds: .down)
+            : .hourMinuteSecond(padHourToLength: 1, roundFractionalSeconds: .down)
+        return clockText(value, pattern: pattern)
+    }
+
+    /// A time as digits and colons in every language: some locales write
+    /// other digits or "1.05", so the locale is fixed.
+    private static func clockText(_ seconds: Double, pattern: Duration.TimeFormatStyle.Pattern) -> String {
+        Duration.seconds(seconds).formatted(.time(pattern: pattern).locale(Locale(identifier: "en_US_POSIX")))
+    }
+
+    /// Minutes and seconds as M:SS, rounded down. The minutes run on above an
+    /// hour ("65:00"), as in a pace.
+    public static func formatMinutesSeconds(_ seconds: Double) -> String {
+        clockText(seconds, pattern: .minuteSecond(padMinuteToLength: 1, roundFractionalSeconds: .down))
     }
 
     /// Format elapsed seconds as M:SS, or H:MM:SS from one hour. Unlike
@@ -47,11 +55,43 @@ public enum DisplayFormatter {
               value >= 0,
               value < Double(Int.max)
         else { return "--:--" }
-        guard value < 3_600 else { return formatDuration(value) }
-        let totalSeconds = Int(value)
-        let minutes = totalSeconds / 60
-        let secs = totalSeconds % 60
-        return "\(minutes):\(secs.zeroPadded(toWidth: 2))"
+        return value < 3_600 ? formatMinutesSeconds(value) : formatDuration(value)
+    }
+
+    /// Whole minutes, with hours from one hour, rounded down ("12 min",
+    /// "1 hr 12 min", "1小时12分钟").
+    public static func formatHoursMinutes(_ seconds: Double, locale: Locale? = nil) -> String {
+        unitsText(
+            .seconds(seconds), units: seconds < 3_600 ? [.minutes] : [.hours, .minutes],
+            fractionalPart: .hide(rounded: .down), locale: locale
+        )
+    }
+
+    /// Minutes that run on above an hour, with fixed decimals ("90 min", "1.5 min").
+    public static func formatMinutes(_ minutes: Double, fractionDigits: Int = 0, locale: Locale? = nil) -> String {
+        // Rounded before the seconds: 2.05 * 60 is a little less than 123.
+        let scale = pow(10, Double(fractionDigits))
+        let rounded = (minutes * scale).rounded(.toNearestOrAwayFromZero) / scale
+        return unitsText(
+            .seconds(rounded * 60), units: [.minutes],
+            fractionalPart: .show(length: fractionDigits, rounded: .toNearestOrAwayFromZero), locale: locale
+        )
+    }
+
+    /// A zero is shown, so an exact hour reads "1 hr 0 min".
+    private static func unitsText(
+        _ duration: Duration,
+        units: Set<Duration.UnitsFormatStyle.Unit>,
+        fractionalPart: Duration.UnitsFormatStyle.FractionalPartDisplayStrategy,
+        locale: Locale?
+    ) -> String {
+        duration.formatted(
+            .units(
+                allowed: units, width: .condensedAbbreviated,
+                zeroValueUnits: .show(length: 1), fractionalPart: fractionalPart
+            )
+            .locale(locale ?? .autoupdatingCurrent)
+        )
     }
 
     // MARK: - Pace
@@ -69,9 +109,7 @@ public enum DisplayFormatter {
               value > 0,
               value < Double(Int.max)
         else { return "--:--" }
-        let mins = Int(value) / 60
-        let secs = Int(value) % 60
-        return "\(mins):\(secs.zeroPadded(toWidth: 2))"
+        return formatMinutesSeconds(value)
     }
 
     /// The suffix that turns a M:SS value into a pace: "/" plus the locale's
@@ -301,11 +339,8 @@ public enum DisplayFormatter {
             return coreLocalized("\(value) even", locale: locale)
         }
 
-        let rounded = Int(abs(delta).rounded())
-        let minutes = rounded / 60
-        let seconds = rounded % 60
         let sign = delta > 0 ? "+" : "-"
-        let value = "\(sign)\(minutes):\(seconds.zeroPadded(toWidth: 2))\(suffixText)"
+        let value = "\(sign)\(formatMinutesSeconds(abs(delta).rounded()))\(suffixText)"
         let label = delta > 0
             ? positiveLabel ?? coreLocalized("slower", locale: locale)
             : negativeLabel ?? coreLocalized("faster", locale: locale)

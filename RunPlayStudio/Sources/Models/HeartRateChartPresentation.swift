@@ -238,8 +238,8 @@ struct TimeDomainHeartRateChartModel: Equatable {
     static func axisLabel(minutes: Double) -> String {
         guard minutes.isFinite else { return "" }
         let seconds = Int((minutes * 60).rounded())
-        if seconds % 60 == 0 { return studioLocalized("\(seconds / 60) min") }
-        return String(format: "%d:%02d", seconds / 60, seconds % 60)
+        if seconds % 60 == 0 { return DisplayFormatter.formatMinutes(Double(seconds / 60)) }
+        return DisplayFormatter.formatMinutesSeconds(Double(seconds))
     }
 
     /// The header's own formatter, so a spoken reading and the header's never

@@ -102,6 +102,25 @@ import Testing
         #expect(DisplayFormatter.formatSignedDurationDelta(-12, locale: traditional) == "-0:12 更快")
     }
 
+    /// Whole minutes round down; decimals round half away from zero.
+    @Test func testHoursAndMinutesFollowTheLanguage() {
+        let durations = [59, 3_599, 3_600, 4_379]
+        func texts(_ locale: Locale) -> [String] {
+            durations.map { DisplayFormatter.formatHoursMinutes(Double($0), locale: locale) }
+        }
+        #expect(texts(english) == ["0 min", "59 min", "1 hr 0 min", "1 hr 12 min"])
+        #expect(texts(simplified) == ["0分钟", "59分钟", "1小时0分钟", "1小时12分钟"])
+        #expect(texts(traditional) == ["0分鐘", "59分鐘", "1小時0分鐘", "1小時12分鐘"])
+
+        #expect(DisplayFormatter.formatMinutes(90, locale: english) == "90 min")
+        // 2.05 and 16.65 minutes are a little less than 123 and 999 seconds.
+        #expect(
+            [5, 1.25, 2.05, 16.65].map { DisplayFormatter.formatMinutes($0, fractionDigits: 1, locale: english) }
+                == ["5.0 min", "1.3 min", "2.1 min", "16.7 min"]
+        )
+        #expect(DisplayFormatter.formatMinutes(1.25, fractionDigits: 1, locale: simplified) == "1.3分钟")
+    }
+
     @Test func testPerKilometerSuffixFollowsTheLocale() {
         #expect(DisplayFormatter.perKilometerSuffix(locale: english) == "/km")
         #expect(DisplayFormatter.perKilometerSuffix(locale: simplified) == "/公里")

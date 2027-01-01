@@ -587,21 +587,13 @@ private func formatDistance(_ meters: Double) -> String {
 
 private func formatDuration(_ seconds: Double) -> String {
     guard seconds.isFinite, seconds > 0 else { return coreLocalized("unavailable") }
-    let total = Int(seconds)
-    let hours = total / 3_600
-    let minutes = (total % 3_600) / 60
-    if hours > 0 {
-        return coreLocalized("\(hours) h \(minutes) min")
-    }
-    return coreLocalized("\(minutes) min")
+    return DisplayFormatter.formatHoursMinutes(seconds)
 }
 
 private func formatMetric(_ value: Double, unit: String) -> String {
     guard value.isFinite else { return coreLocalized("unavailable") }
     if unit == "s/km" || unit.contains("pace") {
-        let mins = Int(value) / 60
-        let secs = Int(value) % 60
-        let pace = "\(mins):\(secs.zeroPadded(toWidth: 2))"
+        let pace = DisplayFormatter.formatMinutesSeconds(value)
         return coreLocalized("\(pace) per kilometre")
     }
     if unit == "bpm" {

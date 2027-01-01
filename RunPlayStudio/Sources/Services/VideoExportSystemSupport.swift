@@ -52,22 +52,19 @@ struct NoVideoExportSystemSupport: VideoExportSystemSupport {
     func post(_ notice: VideoExportNotice) async {}
 }
 
-/// `ProcessInfo` activities and local notifications of `UserNotifications`.
+/// `ProcessInfoActivities` and local notifications of `UserNotifications`.
 struct SystemVideoExportSupport: VideoExportSystemSupport {
     /// One identifier, so a newer notice replaces the one before it.
     static let notificationIdentifier = "video-export"
 
     func beginExportActivity() -> any NSObjectProtocol {
-        // `.userInitiated` keeps App Nap and sudden termination away and
-        // includes `.idleSystemSleepDisabled`. The display may still sleep.
-        ProcessInfo.processInfo.beginActivity(
-            options: [.userInitiated, .idleSystemSleepDisabled],
+        ProcessInfoActivities().beginActivity(
             reason: "Route replay video export" // l10n-exempt: a diagnostic string for pmset, not shown in the app
         )
     }
 
     func endExportActivity(_ token: any NSObjectProtocol) {
-        ProcessInfo.processInfo.endActivity(token)
+        ProcessInfoActivities().endActivity(token)
     }
 
     func askForNotificationPermissionOnce() {

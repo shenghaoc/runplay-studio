@@ -268,9 +268,7 @@ struct MetricsChartView: View {
                     value, fractionDigits: AxisTickLabel.decimals(for: value), locale: locale
                 )
             case .pace:
-                let mins = Int(value) / 60
-                let secs = Int(value) % 60
-                return "\(mins):\(String(format: "%02d", secs))"
+                return DisplayFormatter.formatMinutesSeconds(value)
             case .heartRate, .power: return AxisTickLabel.number(value, locale: locale)
             // Speed keeps one decimal, as in the readout.
             case .speed: return AxisTickLabel.number(value, minimumDecimals: 1, locale: locale)

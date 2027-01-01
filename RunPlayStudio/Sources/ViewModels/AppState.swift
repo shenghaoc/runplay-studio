@@ -74,7 +74,30 @@ final class AppState {
         personalRecordsLibraryRevision += 1
     }
 
-    var operationState: LibraryOperationState = .idle
+    var operationState: LibraryOperationState = .idle {
+        didSet { keepMacAwakeDuringBatchImport() }
+    }
+    private let systemActivities: any SystemActivities
+    @ObservationIgnored
+    private var batchImportActivity: (any NSObjectProtocol)?
+
+    /// An archive can take minutes to scan and to import. Every import of
+    /// several runs sets `operationState`, however it ends.
+    private func keepMacAwakeDuringBatchImport() {
+        let isBatchImport = switch operationState {
+        case .scanning, .importingBatch: true
+        case .idle, .loadingLibrary, .importing, .deleting: false
+        }
+        if isBatchImport, batchImportActivity == nil {
+            batchImportActivity = systemActivities.beginActivity(
+                reason: "Import of several runs" // l10n-exempt: a diagnostic string for pmset, not shown in the app
+            )
+        } else if !isBatchImport, let activity = batchImportActivity {
+            systemActivities.endActivity(activity)
+            batchImportActivity = nil
+        }
+    }
+
     /// True once `start()` has put a library, or the demos, on screen.
     private(set) var hasStarted = false
     /// The one startup of this process; see `startOnce()`.
@@ -251,6 +274,7 @@ final class AppState {
     ///   - storeActor: The persistence actor. Pass `nil` to skip persistence (tests only).
     ///   - importService: The import service. Pass `nil` to skip import (tests only).
     ///   - elevationStore: Corrects elevation in place of `storeActor` (tests only).
+    ///   - systemActivities: Keeps the Mac awake during an import of several runs.
     init(
         storeActor: WorkoutLibraryStoreActor? = nil,
         importService: WorkoutImportServicing? = nil,
@@ -259,12 +283,14 @@ final class AppState {
         appleHealthArchiveService: AppleHealthArchiveService? = nil,
         demSettingsStore: FileDEMTileSettingsStore? = nil,
         elevationStore: (any WorkoutElevationCorrecting)? = nil,
+        systemActivities: any SystemActivities = NoSystemActivities(),
         accessibilityAnnouncer: any AccessibilityAnnouncing
     ) {
         let announcementPolicy = AccessibilityAnnouncementPolicy(
             announcer: accessibilityAnnouncer
         )
         self.storeActor = storeActor
+        self.systemActivities = systemActivities
         let workoutDetails = WorkoutDetailLoader(store: storeActor)
         self.workoutDetails = workoutDetails
         self.elevationCorrection = ElevationCorrectionModel(
@@ -365,6 +391,7 @@ final class AppState {
             fitSessionService: fitSessionService,
             appleHealthArchiveService: AppleHealthArchiveService(),
             demSettingsStore: FileDEMTileSettingsStore(rootURL: libraryRoot),
+            systemActivities: ProcessInfoActivities(),
             accessibilityAnnouncer: accessibilityAnnouncer
         )
     }
