@@ -89,7 +89,7 @@ struct TimeDomainHeartRateChartDescriptor: AXChartDescriptorRepresentable {
             range: 0...max(model.durationMinutes, 0.001),
             gridlinePositions: []
         ) { value in
-            studioLocalized("\(DisplayFormatter.formatDecimal(value, fractionDigits: 1)) min")
+            DisplayFormatter.formatMinutes(value, fractionDigits: 1)
         }
         let yScale = AXNumericDataAxisDescriptor(
             title: studioLocalized("Heart Rate (bpm)"),
