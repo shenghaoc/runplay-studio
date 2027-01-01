@@ -364,7 +364,8 @@ import UniformTypeIdentifiers
         let encoded = try await finishedVideo(of: vm)
         let shared = try #require(vm.sharedVideo)
 
-        #expect(shared.suggestedFilename == vm.defaultFilename())
+        // The receiver adds ".mp4".
+        #expect(shared.suggestedFilename.map { $0 + ".mp4" } == vm.defaultFilename())
         #expect(shared.exportedContentTypes() == [.mpeg4Movie])
         let received = root.appendingPathComponent("received", isDirectory: true)
         try FileManager.default.createDirectory(at: received, withIntermediateDirectories: true)

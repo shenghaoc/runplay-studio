@@ -181,6 +181,35 @@ import Testing
         #expect(row == "a,\"b,c\",d")
     }
 
+    @Test func testCopiedTextHasTheValuesOfTheCSV() {
+        let split = RunSplit(
+            splitIndex: 1, elapsedSeconds: 300, paceSecondsPerKilometer: 300, startDistanceMeters: 0, endDistanceMeters: 1_000
+        )
+        let table = ExportService().splitsTable([split])
+        #expect(table.tabSeparatedText + "\n" == table.csv.replacing(",", with: "\t"))
+    }
+
+    @Test func testCopiedRunsHavePlainValuesAndOneLineEach() {
+        func entry(_ name: String, start: Date?, meters: Double, pace: Double, seconds: Double, device: String?, tags: [String]) -> WorkoutLibraryEntry {
+            WorkoutLibraryEntry(
+                id: UUID(), libraryIndex: 0, isFavorite: false, displayName: name, metadataName: nil, notes: nil,
+                activityType: "running", deviceName: device, source: .fit, importProvider: nil, originalFilename: nil,
+                startDate: start, totalDistanceMeters: meters, activePaceSecondsPerKilometer: pace,
+                totalElapsedSeconds: seconds, hasHeartRate: false, hasCorrectedElevation: false,
+                hasRecordedLaps: false, nameNotesRevision: "", tagNames: tags
+            )
+        }
+        let table = ExportService().libraryRunsTable([
+            entry("Long\trun\r\nhome", start: Date(timeIntervalSince1970: 0), meters: 10_020, pace: 330, seconds: 3_400, device: "Watch", tags: ["Race", "A\nB"]),
+            entry("=SUM(A1)", start: nil, meters: 0, pace: 0, seconds: 0, device: nil, tags: []),
+        ], timeZone: .gmt)
+        #expect(table.tabSeparatedText.components(separatedBy: "\n") == [
+            "Date\tName\tTags\tDistance_km\tActive_Pace_min_km\tElapsed_Duration_s\tSource\tDevice",
+            "1970-01-01 00:00:00\tLong run home\tRace, A B\t10.02\t5.50\t3400\tFIT\tWatch",
+            "\t'=SUM(A1)\t\t\t\t\tFIT\t",
+        ])
+    }
+
     @Test func testCSVMitigatesFormulaInjection() {
         // Valid numbers: no injection prefix (comma decimal gets standard CSV quoting only)
         #expect(CSVRow.escape("-30") == "-30")

@@ -147,6 +147,8 @@ private struct DistanceSplitsTableView: View {
     /// to Recorded Laps and back, and relaunching. It starts from the saved
     /// choice, so the table is never laid out with the default columns first.
     @State private var columnCustomization = SplitTableColumn.savedCustomization()
+    /// The splits to copy. Selecting one does not move the replay.
+    @State private var selection: Set<RunSplit.ID> = []
     @AppStorage(SplitTableColumn.customizationDefaultsKey)
     private var storedColumnCustomization: Data = Data()
 
@@ -165,7 +167,7 @@ private struct DistanceSplitsTableView: View {
                 currentSplitBanner(split)
             }
 
-            Table(splits, columnCustomization: $columnCustomization) {
+            Table(splits, selection: $selection, columnCustomization: $columnCustomization) {
                 Group {
                     TableColumn("Split") { (split: RunSplit) in
                         HStack(spacing: AppDesign.Spacing.small) {
@@ -270,6 +272,7 @@ private struct DistanceSplitsTableView: View {
                 }
             }
             .playsReplayWithSpace()
+            .copyable(CopiedRows.splits(splits, selection: selection))
             .onChange(of: columnCustomization) { _, updated in
                 storedColumnCustomization =
                     (try? JSONEncoder().encode(updated)) ?? Data()
@@ -410,6 +413,7 @@ private struct RecordedLapsTableView: View {
                 }
             }
             .playsReplayWithSpace()
+            .copyable(CopiedRows.recordedLaps(recordedLaps, selection: selection))
             // Selecting a lap seeks; Return and a double click seek to it again,
             // and the context menu seeks to the lap it was opened on.
             .onChange(of: selection) { _, id in

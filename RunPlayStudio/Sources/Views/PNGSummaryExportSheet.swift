@@ -150,13 +150,13 @@ struct PNGSummaryExportSheet: View {
                     .fill(AppDesign.panelBackground)
 
                 if let image = viewModel.previewImage {
-                    Image(decorative: image, scale: 1)
-                        .resizable()
-                        .interpolation(.high)
-                        .aspectRatio(contentMode: .fit)
-                        .padding(12)
-                        .opacity(viewModel.isGenerating ? 0.55 : 1)
-                        .accessibilityLabel(viewModel.previewAccessibilityLabel())
+                    if viewModel.canExportCurrentPreview {
+                        preview(image)
+                            .draggable(viewModel.sharedCard)
+                            .help("Drag the card to Finder, Mail or Messages")
+                    } else {
+                        preview(image)
+                    }
                 } else if viewModel.isGenerating {
                     ProgressView("Generating preview…")
                 } else {
@@ -179,6 +179,16 @@ struct PNGSummaryExportSheet: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    private func preview(_ image: CGImage) -> some View {
+        Image(decorative: image, scale: 1)
+            .resizable()
+            .interpolation(.high)
+            .aspectRatio(contentMode: .fit)
+            .padding(12)
+            .opacity(viewModel.isGenerating ? 0.55 : 1)
+            .accessibilityLabel(viewModel.previewAccessibilityLabel())
     }
 
     private var footer: some View {

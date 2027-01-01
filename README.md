@@ -41,7 +41,8 @@ position, or show the position in Apple Maps.
 
 **Export and share.** Save a run as a summary card (PNG), a replay video (MP4),
 or data (JSON and CSV). You can also send a card or a video through the macOS
-share menu.
+share menu, or drag it to another app. Copy selected splits, laps or runs to
+paste them into a spreadsheet.
 
 </td>
 <td align="center">

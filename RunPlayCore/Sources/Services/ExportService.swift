@@ -134,37 +134,39 @@ public struct ExportService: Sendable {
     // MARK: - CSV Generation
 
     public func generateSplitsCSV(workout: RunWorkout) -> String {
-        var lines: [String] = []
+        splitsTable(workout.splits).csv
+    }
 
-        lines.append(CSVRow.joined([
-            "Split", "Start_km", "End_km", "Distance_km",
-            "Elapsed_Duration_s", "Active_Duration_s",
-            "Moving_Duration_Estimated_s", "Stopped_Duration_Estimated_s",
-            "Moving_Pace_Estimated_min_km",
-            "Active_Pace_min_km", "Elapsed_Pace_min_km",
-            "Corrected_Elevation_Gain_m", "Avg_HR_bpm", "Avg_Power_W"
-        ]))
-
-        for split in workout.splits {
-            lines.append(CSVRow.joined([
-                "\(split.splitIndex)",
-                formatNumber(split.startDistanceMeters / 1000),
-                formatNumber(split.endDistanceMeters / 1000),
-                formatNumber(split.distanceMeters / 1000),
-                formatNumber(split.elapsedSeconds),
-                formatNumber(split.activeSeconds),
-                formatNumber(split.movingSeconds),
-                formatNumber(split.stoppedSeconds),
-                formatNumber(split.movingPaceSecondsPerKilometer / 60),
-                formatNumber(split.paceSecondsPerKilometer / 60),
-                formatNumber(split.elapsedPaceSecondsPerKilometer / 60),
-                split.elevationGainMeters.map { formatNumber($0) } ?? "",
-                split.averageHeartRateBPM.map { formatNumber($0) } ?? "",
-                split.averagePowerWatts.map { formatNumber($0) } ?? ""
-            ]))
-        }
-
-        return lines.joined(separator: "\n") + "\n"
+    /// Calculated distance splits, one row each.
+    public func splitsTable(_ splits: [RunSplit]) -> ExportTable {
+        ExportTable(
+            header: [
+                "Split", "Start_km", "End_km", "Distance_km",
+                "Elapsed_Duration_s", "Active_Duration_s",
+                "Moving_Duration_Estimated_s", "Stopped_Duration_Estimated_s",
+                "Moving_Pace_Estimated_min_km",
+                "Active_Pace_min_km", "Elapsed_Pace_min_km",
+                "Corrected_Elevation_Gain_m", "Avg_HR_bpm", "Avg_Power_W"
+            ],
+            rows: splits.map { split in
+                [
+                    "\(split.splitIndex)",
+                    formatNumber(split.startDistanceMeters / 1000),
+                    formatNumber(split.endDistanceMeters / 1000),
+                    formatNumber(split.distanceMeters / 1000),
+                    formatNumber(split.elapsedSeconds),
+                    formatNumber(split.activeSeconds),
+                    formatNumber(split.movingSeconds),
+                    formatNumber(split.stoppedSeconds),
+                    formatNumber(split.movingPaceSecondsPerKilometer / 60),
+                    formatNumber(split.paceSecondsPerKilometer / 60),
+                    formatNumber(split.elapsedPaceSecondsPerKilometer / 60),
+                    split.elevationGainMeters.map { formatNumber($0) } ?? "",
+                    split.averageHeartRateBPM.map { formatNumber($0) } ?? "",
+                    split.averagePowerWatts.map { formatNumber($0) } ?? ""
+                ]
+            }
+        )
     }
 
     public func generateSegmentsCSV(segments: [SegmentHighlight]) -> String {
@@ -204,54 +206,56 @@ public struct ExportService: Sendable {
     }
 
     public func generateRecordedLapsCSV(workout: RunWorkout) -> String {
-        var lines: [String] = []
+        recordedLapsTable(workout.recordedLaps).csv
+    }
 
-        lines.append(CSVRow.joined([
-            "Lap", "Trigger",
-            "Start_Elapsed_s", "End_Elapsed_s",
-            "Start_km", "End_km", "Distance_km",
-            "Elapsed_Duration_s", "Active_Duration_s",
-            "Moving_Duration_Estimated_s", "Stopped_Duration_Estimated_s",
-            "Paused_Duration_s",
-            "Moving_Pace_Estimated_min_km",
-            "Active_Pace_min_km", "Elapsed_Pace_min_km",
-            "Corrected_Elevation_Gain_m", "Corrected_Elevation_Loss_m",
-            "Avg_HR_bpm", "Max_HR_bpm", "Avg_Cadence",
-            "Source_Reported_Distance_km",
-            "Source_Reported_Elapsed_s",
-            "Source_Reported_Timer_s"
-        ]))
-
-        for lap in workout.recordedLaps {
-            let reported = lap.reportedMetrics
-            lines.append(CSVRow.joined([
-                "\(lap.lapIndex)",
-                lap.trigger.exportToken,
-                formatNumber(lap.startElapsedSeconds),
-                formatNumber(lap.endElapsedSeconds),
-                formatNumber(lap.startDistanceMeters / 1000),
-                formatNumber(lap.endDistanceMeters / 1000),
-                formatNumber(lap.distanceMeters / 1000),
-                formatNumber(lap.elapsedSeconds),
-                formatNumber(lap.activeSeconds),
-                formatNumber(lap.movingSeconds),
-                formatNumber(lap.stoppedSeconds),
-                formatNumber(lap.pausedSeconds),
-                formatNumber(lap.movingPaceSecondsPerKilometer / 60),
-                formatNumber(lap.activePaceSecondsPerKilometer / 60),
-                formatNumber(lap.elapsedPaceSecondsPerKilometer / 60),
-                lap.elevationGainMeters.map { formatNumber($0) } ?? "",
-                lap.elevationLossMeters.map { formatNumber($0) } ?? "",
-                lap.averageHeartRateBPM.map { formatNumber($0) } ?? "",
-                lap.maximumHeartRateBPM.map { formatNumber($0) } ?? "",
-                lap.averageCadence.map { formatNumber($0) } ?? "",
-                reported?.distanceMeters.map { formatNumber($0 / 1000) } ?? "",
-                reported?.elapsedSeconds.map { formatNumber($0) } ?? "",
-                reported?.timerSeconds.map { formatNumber($0) } ?? ""
-            ]))
-        }
-
-        return lines.joined(separator: "\n") + "\n"
+    /// Source-recorded laps, one row each.
+    public func recordedLapsTable(_ recordedLaps: [RecordedLap]) -> ExportTable {
+        ExportTable(
+            header: [
+                "Lap", "Trigger",
+                "Start_Elapsed_s", "End_Elapsed_s",
+                "Start_km", "End_km", "Distance_km",
+                "Elapsed_Duration_s", "Active_Duration_s",
+                "Moving_Duration_Estimated_s", "Stopped_Duration_Estimated_s",
+                "Paused_Duration_s",
+                "Moving_Pace_Estimated_min_km",
+                "Active_Pace_min_km", "Elapsed_Pace_min_km",
+                "Corrected_Elevation_Gain_m", "Corrected_Elevation_Loss_m",
+                "Avg_HR_bpm", "Max_HR_bpm", "Avg_Cadence",
+                "Source_Reported_Distance_km",
+                "Source_Reported_Elapsed_s",
+                "Source_Reported_Timer_s"
+            ],
+            rows: recordedLaps.map { lap in
+                let reported = lap.reportedMetrics
+                return [
+                    "\(lap.lapIndex)",
+                    lap.trigger.exportToken,
+                    formatNumber(lap.startElapsedSeconds),
+                    formatNumber(lap.endElapsedSeconds),
+                    formatNumber(lap.startDistanceMeters / 1000),
+                    formatNumber(lap.endDistanceMeters / 1000),
+                    formatNumber(lap.distanceMeters / 1000),
+                    formatNumber(lap.elapsedSeconds),
+                    formatNumber(lap.activeSeconds),
+                    formatNumber(lap.movingSeconds),
+                    formatNumber(lap.stoppedSeconds),
+                    formatNumber(lap.pausedSeconds),
+                    formatNumber(lap.movingPaceSecondsPerKilometer / 60),
+                    formatNumber(lap.activePaceSecondsPerKilometer / 60),
+                    formatNumber(lap.elapsedPaceSecondsPerKilometer / 60),
+                    lap.elevationGainMeters.map { formatNumber($0) } ?? "",
+                    lap.elevationLossMeters.map { formatNumber($0) } ?? "",
+                    lap.averageHeartRateBPM.map { formatNumber($0) } ?? "",
+                    lap.maximumHeartRateBPM.map { formatNumber($0) } ?? "",
+                    lap.averageCadence.map { formatNumber($0) } ?? "",
+                    reported?.distanceMeters.map { formatNumber($0 / 1000) } ?? "",
+                    reported?.elapsedSeconds.map { formatNumber($0) } ?? "",
+                    reported?.timerSeconds.map { formatNumber($0) } ?? ""
+                ]
+            }
+        )
     }
 
     public func generateCombinedCSV(workout: RunWorkout, segments: [SegmentHighlight]) -> String {
@@ -324,6 +328,17 @@ public enum CSVRow {
     /// non-whitespace character is `=, +, -, @`. Effective in Excel, Google Sheets, and LibreOffice Calc.
     /// NOTE: The single-quote prefix is not part of RFC 4180; behavior in other applications may vary.
     public static func escape(_ field: String) -> String {
+        let safeField = markedAsText(field)
+        if safeField.contains(",") || safeField.contains("\"") || safeField.contains("\n") || safeField.contains("\r") {
+            let escaped = safeField.replacingOccurrences(of: "\"", with: "\"\"")
+            return "\"\(escaped)\""
+        }
+        return safeField
+    }
+
+    /// The field, with a leading single quote when a spreadsheet would run it
+    /// as a formula.
+    static func markedAsText(_ field: String) -> String {
         var safeField = field
 
         if let first = field.first {
@@ -346,10 +361,6 @@ public enum CSVRow {
             }
         }
 
-        if safeField.contains(",") || safeField.contains("\"") || safeField.contains("\n") || safeField.contains("\r") {
-            let escaped = safeField.replacingOccurrences(of: "\"", with: "\"\"")
-            return "\"\(escaped)\""
-        }
         return safeField
     }
 
