@@ -19,6 +19,14 @@ public struct RouteAlignmentPolicy: Hashable, Sendable {
     public var maximumUnmatchedPrefixSuffixMeters: Double
     /// Fraction of route distance allowed as unmatched prefix/suffix.
     public var maximumUnmatchedPrefixSuffixFraction: Double
+    /// Cost of each sample left unmatched at the end of either route. At the
+    /// default, two routes that end together are matched to their ends unless
+    /// they are more than about 50 m apart there.
+    public var unmatchedEndSampleCost: Double
+    /// Parts of a longer route whose mean cost per sample differs by no more
+    /// than this fit equally well, and the first acceptable one is used. The
+    /// default is about 10 m of separation.
+    public var equalPartCostPerSample: Double
     /// Additive cost for a non-diagonal (warp) transition.
     public var nonDiagonalStepPenalty: Double
     /// Maximum consecutive horizontal or vertical warp steps.
@@ -79,6 +87,8 @@ public struct RouteAlignmentPolicy: Hashable, Sendable {
         bandWidthFraction: Double = 0.15,
         maximumUnmatchedPrefixSuffixMeters: Double = 500,
         maximumUnmatchedPrefixSuffixFraction: Double = 0.10,
+        unmatchedEndSampleCost: Double = 0.5,
+        equalPartCostPerSample: Double = 0.2,
         nonDiagonalStepPenalty: Double = 0.35,
         maximumConsecutiveWarpSteps: Int = 6,
         spatialDistanceCostScaleMeters: Double = 50,
@@ -112,6 +122,8 @@ public struct RouteAlignmentPolicy: Hashable, Sendable {
         self.bandWidthFraction = bandWidthFraction
         self.maximumUnmatchedPrefixSuffixMeters = maximumUnmatchedPrefixSuffixMeters
         self.maximumUnmatchedPrefixSuffixFraction = maximumUnmatchedPrefixSuffixFraction
+        self.unmatchedEndSampleCost = unmatchedEndSampleCost
+        self.equalPartCostPerSample = equalPartCostPerSample
         self.nonDiagonalStepPenalty = nonDiagonalStepPenalty
         self.maximumConsecutiveWarpSteps = maximumConsecutiveWarpSteps
         self.spatialDistanceCostScaleMeters = spatialDistanceCostScaleMeters

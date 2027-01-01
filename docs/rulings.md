@@ -75,7 +75,7 @@ per-sample loops; each calling service makes its call outside every per-sample
 loop.
 
 **Evidence.** [`Package.swift`, `RunPlayCore` target](../Package.swift),
-[`ConstrainedDynamicTimeWarpingAligner.swift`, kernel entry point](../RunPlayCore/Sources/Services/RouteAlignment/ConstrainedDynamicTimeWarpingAligner.swift),
+[`ConstrainedDynamicTimeWarpingAligner.swift`, kernel entry points](../RunPlayCore/Sources/Services/RouteAlignment/ConstrainedDynamicTimeWarpingAligner.swift),
 [`RouteQualityProcessor.swift`, `processGeometry`](../RunPlayCore/Sources/Services/RouteQualityProcessor.swift).
 The C++ code that the kernels come from was removed in
 [#314](https://github.com/shenghaoc/runplay-studio/pull/314).

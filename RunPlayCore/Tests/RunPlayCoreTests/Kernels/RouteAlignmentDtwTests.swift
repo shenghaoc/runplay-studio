@@ -24,7 +24,7 @@ struct RouteAlignmentDtwTests {
     private static var tight: Policy {
         Policy(
             bandWidthFraction: 1, maximumUnmatchedPrefixSuffixMeters: 0, maximumUnmatchedPrefixSuffixFraction: 0,
-            nonDiagonalStepPenalty: 0, maximumConsecutiveWarpSteps: 6, spatialDistanceCostScaleMeters: 1,
+            unmatchedEndSampleCost: 0, nonDiagonalStepPenalty: 0, maximumConsecutiveWarpSteps: 6, spatialDistanceCostScaleMeters: 1,
             maximumSpatialCost: 1e9, headingPenaltyWeight: 0, progressPenaltyWeight: 0, maximumBandCells: 1_000_000
         )
     }

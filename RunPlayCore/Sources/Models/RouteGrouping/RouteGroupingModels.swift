@@ -135,9 +135,12 @@ public struct RouteGroupingPolicy: Hashable, Sendable {
     /// as Route-Aware comparison, with the consecutive-warp cap lifted so
     /// long warp runs stay legal, and the unmatched prefix/suffix budget
     /// set to the measured grouping parameter (`unmatchedBudgetMeters`,
-    /// 100 m). The 4,000,000 band-cell ceiling is preserved.
+    /// 100 m). An unmatched end has no cost of its own: the grouping
+    /// thresholds were measured without one. The 4,000,000 band-cell ceiling
+    /// is preserved.
     public static let groupingAlignment = RouteAlignmentPolicy(
         maximumUnmatchedPrefixSuffixMeters: 100,
+        unmatchedEndSampleCost: 0,
         maximumConsecutiveWarpSteps: 4_000
     )
 }

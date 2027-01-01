@@ -5751,6 +5751,28 @@
         }
       }
     },
+    "Matched %@ to %@ of the longer run" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matched %1$@ to %2$@ of the longer run"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已匹配较长跑步的 %1$@ 至 %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已匹配較長跑步的 %1$@ 至 %2$@"
+          }
+        }
+      }
+    },
     "Matched distance %@." : {
       "localizations" : {
         "zh-Hans" : {

@@ -8,8 +8,13 @@ import Foundation
 /// kernel: one kernel call per alignment attempt, never one per row, cell, or
 /// sample.
 ///
-/// Complexity: O(samples × bandWidth) time and memory for active DP rows /
-/// backpointers. Does not allocate an unrestricted full n×m matrix.
+/// The whole routes are matched first. When that fails, or is only limited, and
+/// one route is clearly longer, the whole shorter route is matched to a part of the longer one. A
+/// pair that stays refused is solved again with one route reversed, so that the
+/// reason can say whether the direction is the cause.
+///
+/// Complexity: O(samples × bandWidth) time and memory for the whole-route match
+/// and O(shorter × longer samples) for a part. `maximumBandCells` limits both.
 ///
 /// Alignment cost uses horizontal separation, optional heading disagreement,
 /// normalized progress difference, and non-diagonal transition penalties.
@@ -56,23 +61,9 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
         if isCancelled() {
             return .unavailable(reason: .cancelled)
         }
-        if direction == .opposite {
-            return .unavailable(
-                reason: .oppositeDirection,
-                diagnostics: RouteAlignmentDiagnostics(
-                    primaryRouteDistanceMeters: samplePair.primaryRouteDistanceMeters,
-                    comparisonRouteDistanceMeters: samplePair.comparisonRouteDistanceMeters,
-                    primarySampleCount: samplePair.primary.count,
-                    comparisonSampleCount: samplePair.comparison.count,
-                    effectiveSampleIntervalMeters: samplePair.effectiveSampleIntervalMeters,
-                    detectedDirection: .opposite,
-                    warnings: [coreLocalized("Opposite direction detected; cumulative-time alignment is unavailable.")]
-                )
-            )
-        }
 
         do {
-            return try runDTW(
+            return try match(
                 samples: samplePair,
                 direction: direction,
                 policy: policy,
@@ -156,7 +147,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
         guard forward.isFinite, reversed.isFinite else { return .unknown }
 
         // Heading agreement on long edges as a secondary signal.
-        let headingAgreement = meanHeadingAgreement(primaryProbe, comparisonProbe)
+        let headingAgreement = meanHeadingAgreement(Array(zip(primaryProbe, comparisonProbe)))
 
         if reversed + 1e-6 < forward * policy.oppositeDirectionCostRatio {
             return .opposite
@@ -202,16 +193,12 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
 
     /// Mean cosine of heading difference in [-1, 1]; positive means same-ish.
     private func meanHeadingAgreement(
-        _ primary: [RouteAlignmentSample],
-        _ comparison: [RouteAlignmentSample]
+        _ pairs: [(primary: RouteAlignmentSample, comparison: RouteAlignmentSample)]
     ) -> Double {
-        let count = min(primary.count, comparison.count)
-        guard count > 0 else { return 0 }
         var sum = 0.0
         var used = 0
-        for index in 0..<count {
-            guard let h1 = primary[index].headingRadians,
-                  let h2 = comparison[index].headingRadians else { continue }
+        for pair in pairs {
+            guard let h1 = pair.primary.headingRadians, let h2 = pair.comparison.headingRadians else { continue }
             var delta = abs(h1 - h2)
             if delta > .pi { delta = 2 * .pi - delta }
             sum += cos(delta)
@@ -223,119 +210,225 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
 
     // MARK: - DTW
 
-    private func runDTW(
+    /// Which part of the two routes an attempt matches.
+    private enum MatchScope {
+        case whole
+        case part(longerIsPrimary: Bool)
+    }
+
+    /// Matches the routes, and gives a refused pair its real reason. The probe's
+    /// `direction` never refuses a pair: on an out-and-back route both orders
+    /// cost about the same, so GPS noise can decide it.
+    private func match(
         samples: RouteAlignmentSamplePair,
         direction: RouteAlignmentDirection,
         policy: RouteAlignmentPolicy,
         isCancelled: @Sendable () -> Bool
     ) throws -> RouteAlignmentSnapshot {
-        let primary = samples.primary
-        let comparison = samples.comparison
-        let n = primary.count
-        let m = comparison.count
-        guard n >= policy.minimumSamplesPerRoute, m >= policy.minimumSamplesPerRoute else {
-            return .unavailable(
-                reason: .insufficientRouteData,
-                diagnostics: diagnostics(
-                    samples: samples,
-                    direction: direction,
-                    policy: policy
-                )
-            )
+        let forward = try attempt(
+            samples: samples, direction: direction == .opposite ? .unknown : direction,
+            policy: policy, isCancelled: isCancelled
+        )
+        let forwardMedian = median(of: forward)
+        if forward.availability.isAvailable, forwardMedian <= policy.excellentMedianSeparationMeters {
+            return forward
         }
 
-        if isCancelled() {
-            return .unavailable(reason: .cancelled)
+        // The two sides of a narrow loop are close enough to pass the
+        // separation limits in the wrong direction, so a clearly better fit
+        // against the reversed route decides.
+        let reversedSamples = samples.reversingComparison()
+        let reversed = try attempt(
+            samples: reversedSamples, direction: .unknown, policy: policy, isCancelled: isCancelled
+        )
+        if reversed.availability.isAvailable,
+           median(of: reversed) + policy.excellentMedianSeparationMeters < forwardMedian {
+            return oppositeDirectionSnapshot(samples: samples)
         }
+        if forward.availability.isAvailable { return forward }
+
+        if try isSameLoopFromAnotherStart(samples, policy: policy, isCancelled: isCancelled) {
+            return .unavailable(reason: .ambiguousGeometry, diagnostics: forward.diagnostics)
+        }
+        if try isSameLoopFromAnotherStart(reversedSamples, policy: policy, isCancelled: isCancelled) {
+            return oppositeDirectionSnapshot(samples: samples)
+        }
+        return forward
+    }
+
+    /// The median separation of a match, or infinity when there is none.
+    private func median(of snapshot: RouteAlignmentSnapshot) -> Double {
+        snapshot.diagnostics.alignedDistanceMeters > 0
+            ? snapshot.diagnostics.medianSpatialSeparationMeters : .infinity
+    }
+
+    private func oppositeDirectionSnapshot(samples: RouteAlignmentSamplePair) -> RouteAlignmentSnapshot {
+        var diagnostics = diagnostics(samples: samples, direction: .opposite)
+        diagnostics.warnings = [
+            coreLocalized("Opposite direction detected; cumulative-time alignment is unavailable.")
+        ]
+        return .unavailable(reason: .oppositeDirection, diagnostics: diagnostics)
+    }
+
+    /// The whole-route match, then the shorter route against a part of the
+    /// longer one when the longer route is longer than an unmatched end may be.
+    /// A limited whole match is not enough there: it can hide a lap in warp
+    /// steps, so a better part replaces it.
+    private func attempt(
+        samples: RouteAlignmentSamplePair,
+        direction: RouteAlignmentDirection,
+        policy: RouteAlignmentPolicy,
+        isCancelled: @Sendable () -> Bool
+    ) throws -> RouteAlignmentSnapshot {
+        let whole = try solve(
+            .whole, samples: samples, direction: direction, policy: policy, isCancelled: isCancelled
+        )
+        let longer = max(samples.primaryRouteDistanceMeters, samples.comparisonRouteDistanceMeters)
+        let shorter = min(samples.primaryRouteDistanceMeters, samples.comparisonRouteDistanceMeters)
+        let wholeQuality = whole.availability.quality
+        guard wholeQuality == nil || wholeQuality == .limited,
+              longer - shorter > policy.maximumUnmatchedDistance(forRouteDistance: longer)
+        else { return whole }
+        let part = try solve(
+            .part(longerIsPrimary: samples.primaryRouteDistanceMeters > samples.comparisonRouteDistanceMeters),
+            samples: samples, direction: .unknown, policy: policy, isCancelled: isCancelled
+        )
+        let partIsBetter = part.availability.isAvailable && part.availability.quality != .limited
+        return wholeQuality == nil || partIsBetter ? part : whole
+    }
+
+    /// Whether both routes are loops and one fits the other when it starts at
+    /// another point: the shorter loop then fits a part of two laps of the
+    /// longer one.
+    private func isSameLoopFromAnotherStart(
+        _ samples: RouteAlignmentSamplePair,
+        policy: RouteAlignmentPolicy,
+        isCancelled: @Sendable () -> Bool
+    ) throws -> Bool {
+        let isLoop = { (route: [RouteAlignmentSample]) in
+            guard let first = route.first, let last = route.last else { return false }
+            return hypot(first.xMeters - last.xMeters, first.zMeters - last.zMeters)
+                <= policy.maximumAcceptedP90SeparationMeters
+        }
+        guard isLoop(samples.primary), isLoop(samples.comparison) else { return false }
+        let primaryIsLonger = samples.primaryRouteDistanceMeters >= samples.comparisonRouteDistanceMeters
+        return try solve(
+            .part(longerIsPrimary: primaryIsLonger), samples: samples.repeatingRoute(primary: primaryIsLonger),
+            direction: .unknown, policy: policy, isCancelled: isCancelled
+        ).availability.isAvailable
+    }
+
+    /// One kernel call, then the first of its paths that is accepted. When none
+    /// is, the first path gives the reason.
+    private func solve(
+        _ scope: MatchScope,
+        samples: RouteAlignmentSamplePair,
+        direction: RouteAlignmentDirection,
+        policy: RouteAlignmentPolicy,
+        isCancelled: @Sendable () -> Bool
+    ) throws -> RouteAlignmentSnapshot {
+        let refused = { (reason: RouteAlignmentUnavailableReason) in
+            RouteAlignmentSnapshot.unavailable(
+                reason: reason, diagnostics: diagnostics(samples: samples, direction: direction)
+            )
+        }
+        guard samples.primary.count >= policy.minimumSamplesPerRoute,
+              samples.comparison.count >= policy.minimumSamplesPerRoute
+        else { return refused(.insufficientRouteData) }
 
         // Band packing, the dynamic-programming sweep, endpoint selection, and
         // path reconstruction happen in one bounded kernel call. There is no
         // kernel call per row, cell, or sample.
-        let path: [RouteAlignmentDtwCell]
+        let paths: [[RouteAlignmentDtwCell]]
         do {
-            path = try RouteAlignmentDtw.solve(
-                primary: primary,
-                comparison: comparison,
+            paths = try solvedPaths(scope, samples: samples, policy: policy, isCancelled: isCancelled)
+        } catch is CancellationError {
+            throw RouteAlignmentCancellation()
+        } catch RouteAlignmentDtwError.resourceLimit {
+            return refused(.resourceLimit)
+        } catch RouteAlignmentDtwError.noPath {
+            return refused(.routesTooFarApart)
+        }
+
+        var firstRefusal: RouteAlignmentSnapshot?
+        for path in paths {
+            let snapshot = snapshot(of: path, scope: scope, samples: samples, direction: direction, policy: policy)
+            if snapshot.availability.isAvailable { return snapshot }
+            firstRefusal = firstRefusal ?? snapshot
+        }
+        return firstRefusal ?? refused(.routesTooFarApart)
+    }
+
+    /// The blocks of one path, and their classification.
+    private func snapshot(
+        of path: [RouteAlignmentDtwCell],
+        scope: MatchScope,
+        samples: RouteAlignmentSamplePair,
+        direction: RouteAlignmentDirection,
+        policy: RouteAlignmentPolicy
+    ) -> RouteAlignmentSnapshot {
+        // Build anchors and blocks; split when either sample crosses a segment gap.
+        let built = buildBlocks(
+            path: path, primary: samples.primary, comparison: samples.comparison, policy: policy
+        )
+        var diagnostics = makeDiagnostics(
+            scope: scope, samples: samples, direction: direction, path: path, built: built
+        )
+        let availability = classify(diagnostics: diagnostics, scope: scope, policy: policy)
+        if case .unavailable(let reason) = availability {
+            return .unavailable(reason: reason, diagnostics: diagnostics)
+        }
+        // The direction of the matched part itself, whatever the probe said.
+        let matchedPairs = path.map { (primary: samples.primary[$0.primaryIndex], comparison: samples.comparison[$0.comparisonIndex]) }
+        if meanHeadingAgreement(matchedPairs) < 0 {
+            return oppositeDirectionSnapshot(samples: samples)
+        }
+        if direction == .ambiguous {
+            diagnostics.warnings.append(
+                coreLocalized("Route geometry is somewhat ambiguous; treat local deltas cautiously.")
+            )
+        } else {
+            diagnostics.detectedDirection = .same
+        }
+        return RouteAlignmentSnapshot(blocks: built.blocks, diagnostics: diagnostics, availability: availability)
+    }
+
+    /// The matched path in primary and comparison indices, or each part that
+    /// fits about equally well, in route order. The open start of a
+    /// whole-route path moves along one route only. Those steps are an
+    /// unmatched start, not a warp, so the path begins after them.
+    private func solvedPaths(
+        _ scope: MatchScope,
+        samples: RouteAlignmentSamplePair,
+        policy: RouteAlignmentPolicy,
+        isCancelled: @Sendable () -> Bool
+    ) throws -> [[RouteAlignmentDtwCell]] {
+        switch scope {
+        case .whole:
+            let cells = try RouteAlignmentDtw.solve(
+                primary: samples.primary,
+                comparison: samples.comparison,
                 primaryRouteDistanceMeters: samples.primaryRouteDistanceMeters,
                 comparisonRouteDistanceMeters: samples.comparisonRouteDistanceMeters,
                 effectiveSampleIntervalMeters: samples.effectiveSampleIntervalMeters,
                 policy: policy,
                 isCancelled: isCancelled
             ).cells
-        } catch is CancellationError {
-            throw RouteAlignmentCancellation()
-        } catch RouteAlignmentDtwError.resourceLimit {
-            return .unavailable(
-                reason: .resourceLimit,
-                diagnostics: diagnostics(samples: samples, direction: direction, policy: policy)
-            )
-        } catch RouteAlignmentDtwError.noPath {
-            return .unavailable(
-                reason: .routesTooFarApart,
-                diagnostics: diagnostics(samples: samples, direction: direction, policy: policy)
-            )
-        }
-
-        if isCancelled() {
-            return .unavailable(reason: .cancelled)
-        }
-
-        // Drop free prefix/suffix warp-only edges that do not contribute geometry.
-        // Build anchors and blocks; split when either sample crosses a segment gap.
-        let built = buildBlocks(
-            path: path,
-            primary: primary,
-            comparison: comparison,
-            policy: policy
-        )
-
-        let finishDiagnostics: () -> (
-            diagnostics: RouteAlignmentDiagnostics,
-            availability: RouteAlignmentAvailability
-        ) = {
-            var diagnostics = self.makeDiagnostics(
-                samples: samples,
-                direction: direction,
+            guard cells.count > 1, cells[1].step != .diagonal else { return [cells] }
+            let openStart = cells.dropFirst().prefix { $0.step == cells[1].step }
+            let start = openStart[openStart.endIndex - 1]
+            return [[RouteAlignmentDtwCell(
+                primaryIndex: start.primaryIndex, comparisonIndex: start.comparisonIndex, step: .diagonal
+            )] + cells[openStart.endIndex...]]
+        case .part(let longerIsPrimary):
+            let parts = try RouteAlignmentDtw.solvePart(
+                shorter: longerIsPrimary ? samples.comparison : samples.primary,
+                longer: longerIsPrimary ? samples.primary : samples.comparison,
                 policy: policy,
-                path: path,
-                blocks: built.blocks,
-                primaryMatchedDistance: built.primaryMatchedDistance,
-                comparisonMatchedDistance: built.comparisonMatchedDistance,
-                primaryUnmatchedPrefix: primary[path.first?.primaryIndex ?? 0].distanceFromStartMeters,
-                comparisonUnmatchedPrefix: comparison[path.first?.comparisonIndex ?? 0].distanceFromStartMeters,
-                primaryUnmatchedSuffix: samples.primaryRouteDistanceMeters - primary[path.last?.primaryIndex ?? (n - 1)].distanceFromStartMeters,
-                comparisonUnmatchedSuffix: samples.comparisonRouteDistanceMeters - comparison[path.last?.comparisonIndex ?? (m - 1)].distanceFromStartMeters
+                isCancelled: isCancelled
             )
-            let availability = self.classify(
-                diagnostics: diagnostics,
-                policy: policy,
-                direction: direction
-            )
-            if case .unavailable = availability {
-                return (diagnostics, availability)
-            }
-            if direction == .ambiguous {
-                diagnostics.warnings.append(
-                    coreLocalized("Route geometry is somewhat ambiguous; treat local deltas cautiously.")
-                )
-            }
-            return (diagnostics, availability)
+            return longerIsPrimary ? parts.map { $0.map(\.swappingRoutes) } : parts
         }
-
-        let (diagnostics, availability) = finishDiagnostics()
-
-        if case .unavailable(let reason) = availability {
-            return .unavailable(
-                reason: reason,
-                diagnostics: diagnostics
-            )
-        }
-
-        return RouteAlignmentSnapshot(
-            blocks: built.blocks,
-            diagnostics: diagnostics,
-            availability: availability
-        )
     }
 
     // MARK: - Blocks
@@ -544,16 +637,37 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
 
     // MARK: - Quality
 
+    /// Coverage and unmatched ends count for both routes of a whole match, and
+    /// for the shorter route alone when it is matched to a part.
     private func classify(
         diagnostics: RouteAlignmentDiagnostics,
-        policy: RouteAlignmentPolicy,
-        direction: RouteAlignmentDirection
+        scope: MatchScope,
+        policy: RouteAlignmentPolicy
     ) -> RouteAlignmentAvailability {
+        let primary = RouteEnds(
+            coverage: diagnostics.primaryCoverageFraction,
+            longestUnmatchedEndMeters: max(
+                diagnostics.primaryUnmatchedPrefixMeters, diagnostics.primaryUnmatchedSuffixMeters
+            ),
+            routeDistanceMeters: diagnostics.primaryRouteDistanceMeters
+        )
+        let comparison = RouteEnds(
+            coverage: diagnostics.comparisonCoverageFraction,
+            longestUnmatchedEndMeters: max(
+                diagnostics.comparisonUnmatchedPrefixMeters, diagnostics.comparisonUnmatchedSuffixMeters
+            ),
+            routeDistanceMeters: diagnostics.comparisonRouteDistanceMeters
+        )
+        let judged = switch scope {
+        case .whole: [primary, comparison]
+        case .part(let longerIsPrimary): [longerIsPrimary ? comparison : primary]
+        }
+        let coverage = judged.map(\.coverage).min() ?? 0
+
         if diagnostics.alignedDistanceMeters < policy.minimumAlignedDistanceMeters {
             return .unavailable(.insufficientMatchedDistance)
         }
-        if diagnostics.primaryCoverageFraction < policy.minimumCoverageFraction
-            || diagnostics.comparisonCoverageFraction < policy.minimumCoverageFraction {
+        if coverage < policy.minimumCoverageFraction {
             return .unavailable(.insufficientCoverage)
         }
         if diagnostics.medianSpatialSeparationMeters > policy.acceptableMedianSeparationMeters
@@ -561,60 +675,45 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
             return .unavailable(.routesTooFarApart)
         }
 
-        let totalSteps = max(
-            1,
-            diagnostics.diagonalStepCount
-                + diagnostics.primaryOnlyWarpStepCount
-                + diagnostics.comparisonOnlyWarpStepCount
-        )
-        let warpFraction = Double(
-            diagnostics.primaryOnlyWarpStepCount + diagnostics.comparisonOnlyWarpStepCount
-        ) / Double(totalSteps)
-        if warpFraction > policy.maximumAcceptedWarpFraction
-            || diagnostics.maximumConsecutiveWarpRun > policy.maximumConsecutiveWarpSteps {
+        // The kernel itself keeps each warp run within the policy's limit.
+        let warpSteps = diagnostics.primaryOnlyWarpStepCount + diagnostics.comparisonOnlyWarpStepCount
+        let warpFraction = Double(warpSteps) / Double(max(1, diagnostics.diagonalStepCount + warpSteps))
+        if warpFraction > policy.maximumAcceptedWarpFraction {
             return .unavailable(.excessiveWarping)
         }
 
-        if hasUnmatchedEndBeyondLimit(diagnostics: diagnostics, policy: policy) {
-            // Large start rotation on loops often lands here.
-            if direction == .ambiguous {
-                return .unavailable(.ambiguousGeometry)
-            }
-            return .unavailable(.insufficientCoverage)
+        // One sample interval of quantisation slack.
+        let slack = max(diagnostics.effectiveSampleIntervalMeters, 1)
+        let endsAreWithinLimit = judged.allSatisfy {
+            $0.longestUnmatchedEndMeters
+                <= policy.maximumUnmatchedDistance(forRouteDistance: $0.routeDistanceMeters) + slack
         }
+        guard endsAreWithinLimit else { return .unavailable(.insufficientCoverage) }
 
-        return .available(quality(diagnostics: diagnostics, warpFraction: warpFraction, policy: policy))
+        return .available(quality(
+            diagnostics: diagnostics, coverage: coverage, warpFraction: warpFraction, policy: policy
+        ))
     }
 
-    /// Whether an unmatched prefix or suffix of either route exceeds the
-    /// policy's unmatched distance for that route, with one sample interval
-    /// of quantisation slack.
-    private func hasUnmatchedEndBeyondLimit(
-        diagnostics: RouteAlignmentDiagnostics, policy: RouteAlignmentPolicy
-    ) -> Bool {
-        let maxUnmatchedPrimary = policy.maximumUnmatchedDistance(forRouteDistance: diagnostics.primaryRouteDistanceMeters)
-        let maxUnmatchedComparison = policy.maximumUnmatchedDistance(forRouteDistance: diagnostics.comparisonRouteDistanceMeters)
-        let slack = max(diagnostics.effectiveSampleIntervalMeters, 1)
-        return diagnostics.primaryUnmatchedPrefixMeters > maxUnmatchedPrimary + slack
-            || diagnostics.primaryUnmatchedSuffixMeters > maxUnmatchedPrimary + slack
-            || diagnostics.comparisonUnmatchedPrefixMeters > maxUnmatchedComparison + slack
-            || diagnostics.comparisonUnmatchedSuffixMeters > maxUnmatchedComparison + slack
+    private struct RouteEnds {
+        let coverage: Double
+        let longestUnmatchedEndMeters: Double
+        let routeDistanceMeters: Double
     }
 
     /// The quality tier of an alignment that passed every availability
     /// check: excellent or good when coverage, separation and warping all meet
     /// that tier, limited otherwise.
     private func quality(
-        diagnostics: RouteAlignmentDiagnostics, warpFraction: Double, policy: RouteAlignmentPolicy
+        diagnostics: RouteAlignmentDiagnostics, coverage: Double, warpFraction: Double, policy: RouteAlignmentPolicy
     ) -> RouteAlignmentQuality {
-        let minCoverage = min(diagnostics.primaryCoverageFraction, diagnostics.comparisonCoverageFraction)
-        if minCoverage >= policy.excellentCoverageFraction
+        if coverage >= policy.excellentCoverageFraction
             && diagnostics.medianSpatialSeparationMeters <= policy.excellentMedianSeparationMeters
             && diagnostics.p90SpatialSeparationMeters <= policy.excellentP90SeparationMeters
             && warpFraction <= policy.excellentMaximumWarpFraction {
             return .excellent
         }
-        if minCoverage >= policy.goodCoverageFraction
+        if coverage >= policy.goodCoverageFraction
             && diagnostics.medianSpatialSeparationMeters <= policy.goodMedianSeparationMeters
             && diagnostics.p90SpatialSeparationMeters <= policy.goodP90SeparationMeters
             && warpFraction <= policy.goodMaximumWarpFraction {
@@ -627,8 +726,7 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
 
     private func diagnostics(
         samples: RouteAlignmentSamplePair,
-        direction: RouteAlignmentDirection,
-        policy: RouteAlignmentPolicy
+        direction: RouteAlignmentDirection
     ) -> RouteAlignmentDiagnostics {
         RouteAlignmentDiagnostics(
             primaryRouteDistanceMeters: samples.primaryRouteDistanceMeters,
@@ -641,18 +739,25 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
     }
 
     private func makeDiagnostics(
+        scope: MatchScope,
         samples: RouteAlignmentSamplePair,
         direction: RouteAlignmentDirection,
-        policy: RouteAlignmentPolicy,
         path: [RouteAlignmentDtwCell],
-        blocks: [RouteAlignmentBlock],
-        primaryMatchedDistance: Double,
-        comparisonMatchedDistance: Double,
-        primaryUnmatchedPrefix: Double,
-        comparisonUnmatchedPrefix: Double,
-        primaryUnmatchedSuffix: Double,
-        comparisonUnmatchedSuffix: Double
+        built: BuiltBlocks
     ) -> RouteAlignmentDiagnostics {
+        let blocks = built.blocks
+        let matchedRange = { (route: [RouteAlignmentSample], index: KeyPath<RouteAlignmentDtwCell, Int>) in
+            guard let first = path.first, let last = path.last else { return 0.0...0.0 }
+            let start = route[first[keyPath: index]].distanceFromStartMeters
+            return start...max(start, route[last[keyPath: index]].distanceFromStartMeters)
+        }
+        let primaryRange = matchedRange(samples.primary, \.primaryIndex)
+        let comparisonRange = matchedRange(samples.comparison, \.comparisonIndex)
+        let longerRunMatchedRange: ClosedRange<Double>? = switch scope {
+        case .whole: nil
+        case .part(let longerIsPrimary): longerIsPrimary ? primaryRange : comparisonRange
+        }
+
         var diagonal = 0
         var primaryWarp = 0
         var comparisonWarp = 0
@@ -702,9 +807,9 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
         let p90 = DistanceWeightedStatistics.weightedQuantile(weighted, quantile: 0.9) ?? maxSep
         let aligned = blocks.last?.alignedEndMeters ?? 0
         let primaryCoverage = samples.primaryRouteDistanceMeters > 0
-            ? min(1, primaryMatchedDistance / samples.primaryRouteDistanceMeters) : 0
+            ? min(1, built.primaryMatchedDistance / samples.primaryRouteDistanceMeters) : 0
         let comparisonCoverage = samples.comparisonRouteDistanceMeters > 0
-            ? min(1, comparisonMatchedDistance / samples.comparisonRouteDistanceMeters) : 0
+            ? min(1, built.comparisonMatchedDistance / samples.comparisonRouteDistanceMeters) : 0
 
         return RouteAlignmentDiagnostics(
             primaryRouteDistanceMeters: samples.primaryRouteDistanceMeters,
@@ -721,22 +826,82 @@ public struct ConstrainedDynamicTimeWarpingAligner: RouteComparisonAligning, Sen
             primaryOnlyWarpStepCount: primaryWarp,
             comparisonOnlyWarpStepCount: comparisonWarp,
             maximumConsecutiveWarpRun: maxWarpRun,
-            primaryUnmatchedPrefixMeters: max(0, primaryUnmatchedPrefix),
-            primaryUnmatchedSuffixMeters: max(0, primaryUnmatchedSuffix),
-            comparisonUnmatchedPrefixMeters: max(0, comparisonUnmatchedPrefix),
-            comparisonUnmatchedSuffixMeters: max(0, comparisonUnmatchedSuffix),
+            primaryUnmatchedPrefixMeters: primaryRange.lowerBound,
+            primaryUnmatchedSuffixMeters: max(0, samples.primaryRouteDistanceMeters - primaryRange.upperBound),
+            comparisonUnmatchedPrefixMeters: comparisonRange.lowerBound,
+            comparisonUnmatchedSuffixMeters: max(
+                0, samples.comparisonRouteDistanceMeters - comparisonRange.upperBound
+            ),
+            longerRunMatchedRangeMeters: longerRunMatchedRange,
             detectedDirection: direction,
             warnings: []
         )
     }
 }
 
-// MARK: - Kernel entry point
+extension RouteAlignmentSamplePair {
+    /// The pair with the comparison travelled in the opposite direction.
+    fileprivate func reversingComparison() -> RouteAlignmentSamplePair {
+        replacing(
+            comparison: RouteGroupingMatcher.reversedSamples(
+                comparison, totalDistanceMeters: comparisonRouteDistanceMeters
+            )
+        )
+    }
+
+    /// The pair with two laps of one route.
+    fileprivate func repeatingRoute(primary repeatsPrimary: Bool) -> RouteAlignmentSamplePair {
+        let route = repeatsPrimary ? primary : comparison
+        let distance = repeatsPrimary ? primaryRouteDistanceMeters : comparisonRouteDistanceMeters
+        let secondLap = route.map {
+            RouteAlignmentSample(
+                xMeters: $0.xMeters, zMeters: $0.zMeters,
+                distanceFromStartMeters: $0.distanceFromStartMeters + distance,
+                routeSegmentIndex: $0.routeSegmentIndex, elapsedSeconds: nil,
+                headingRadians: $0.headingRadians, normalizedProgress: $0.normalizedProgress
+            )
+        }
+        return repeatsPrimary
+            ? replacing(primary: route + secondLap, primaryDistance: distance * 2)
+            : replacing(comparison: route + secondLap, comparisonDistance: distance * 2)
+    }
+
+    private func replacing(
+        primary newPrimary: [RouteAlignmentSample]? = nil,
+        comparison newComparison: [RouteAlignmentSample]? = nil,
+        primaryDistance: Double? = nil,
+        comparisonDistance: Double? = nil
+    ) -> RouteAlignmentSamplePair {
+        RouteAlignmentSamplePair(
+            primary: newPrimary ?? primary,
+            comparison: newComparison ?? comparison,
+            primaryRouteDistanceMeters: primaryDistance ?? primaryRouteDistanceMeters,
+            comparisonRouteDistanceMeters: comparisonDistance ?? comparisonRouteDistanceMeters,
+            effectiveSampleIntervalMeters: effectiveSampleIntervalMeters,
+            centerLatitude: centerLatitude,
+            centerLongitude: centerLongitude
+        )
+    }
+}
+
+extension RouteAlignmentDtwCell {
+    /// The same step with the two routes exchanged.
+    fileprivate var swappingRoutes: RouteAlignmentDtwCell {
+        let swappedStep: RouteAlignmentDtwStep = switch step {
+        case .diagonal: .diagonal
+        case .primaryOnly: .comparisonOnly
+        case .comparisonOnly: .primaryOnly
+        }
+        return RouteAlignmentDtwCell(
+            primaryIndex: comparisonIndex, comparisonIndex: primaryIndex, step: swappedStep
+        )
+    }
+}
+
+// MARK: - Kernel entry points
 
 extension RouteAlignmentDtw {
-    /// Solves one alignment attempt in one kernel call; none is made per row,
-    /// cell or sample. Cancellation is checked before and after the solve,
-    /// never inside it, and takes precedence over every kernel outcome.
+    /// Solves one whole-route attempt in one kernel call.
     ///
     /// - Throws: `CancellationError`, or the kernel's `RouteAlignmentDtwError`.
     static func solve(
@@ -748,10 +913,8 @@ extension RouteAlignmentDtw {
         policy: RouteAlignmentPolicy,
         isCancelled: @Sendable () -> Bool
     ) throws -> RouteAlignmentDtwPath {
-        if isCancelled() { throw CancellationError() }
-        let solved: RouteAlignmentDtwPath
-        do {
-            solved = try solve(
+        try checkingCancellation(isCancelled) {
+            try solve(
                 primary: primary.span,
                 comparison: comparison.span,
                 primaryRouteDistanceMeters: primaryRouteDistanceMeters,
@@ -759,11 +922,31 @@ extension RouteAlignmentDtw {
                 effectiveSampleIntervalMeters: effectiveSampleIntervalMeters,
                 policy: policy
             )
-        } catch {
-            if isCancelled() { throw CancellationError() }
-            throw error
         }
+    }
+
+    /// Solves one attempt on a part of the longer route in one kernel call.
+    ///
+    /// - Throws: `CancellationError`, or the kernel's `RouteAlignmentDtwError`.
+    static func solvePart(
+        shorter: [RouteAlignmentSample],
+        longer: [RouteAlignmentSample],
+        policy: RouteAlignmentPolicy,
+        isCancelled: @Sendable () -> Bool
+    ) throws -> [[RouteAlignmentDtwCell]] {
+        try checkingCancellation(isCancelled) {
+            try solvePart(shorter: shorter.span, longer: longer.span, policy: policy)
+        }
+    }
+
+    /// Cancellation is checked before and after a solve, never inside it, and
+    /// takes precedence over every kernel outcome.
+    private static func checkingCancellation<Solution>(
+        _ isCancelled: @Sendable () -> Bool, solve: () throws -> Solution
+    ) throws -> Solution {
         if isCancelled() { throw CancellationError() }
-        return solved
+        let solution = Result(catching: solve)
+        if isCancelled() { throw CancellationError() }
+        return try solution.get()
     }
 }

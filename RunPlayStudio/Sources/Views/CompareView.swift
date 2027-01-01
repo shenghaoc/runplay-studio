@@ -180,20 +180,28 @@ struct CompareView: View {
         case .ready:
             if let snapshot = vm.routeAlignmentSnapshot,
                case .available(let quality) = snapshot.availability {
+                let status = snapshot.diagnostics.compactStatusLabel
+                let matchedPart = snapshot.diagnostics.matchedPartLabel
                 HStack(spacing: AppDesign.Spacing.medium) {
-                    Label(
-                        "\(quality.displayName) · \(snapshot.diagnostics.compactStatusLabel)",
-                        systemImage: "point.topleft.down.to.point.bottomright.curvepath"
-                    )
+                    Label {
+                        VStack(alignment: .leading, spacing: AppDesign.Spacing.xxSmall) {
+                            Text("\(quality.displayName) · \(status)")
+                                .lineLimit(2)
+                            if let matchedPart {
+                                Text(matchedPart)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    } icon: {
+                        Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+                    }
                     .font(AppDesign.Typography.compactMetric)
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
                     Spacer(minLength: 0)
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(
-                    "Route alignment \(quality.displayName). \(snapshot.diagnostics.compactStatusLabel)"
-                )
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Route alignment \(quality.displayName). \(status)")
+                .accessibilityValue(matchedPart ?? "")
             }
         case .unavailable(let reason):
             HStack(alignment: .top, spacing: AppDesign.Spacing.medium) {

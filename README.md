@@ -135,7 +135,8 @@ Maps** gives it to the Apple Maps app. See [the privacy policy](docs/privacy.md)
 
 - Maps and Look Around need a network connection.
 - Route matching compares GPS shapes, not roads. It is not available for two
-  runs in opposite directions.
+  runs in opposite directions. When one run is clearly longer, the whole shorter
+  run is compared with one part of it; of several laps, the first.
 - Moving and stopped times are estimates from GPS.
 - The app does not read Apple Health directly. Use a Health export.
 
