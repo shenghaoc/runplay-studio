@@ -246,10 +246,7 @@ struct CompareView: View {
 
     private var wideComparisonSelector: some View {
         HStack(spacing: AppDesign.Spacing.xxLarge) {
-            workoutLabel(
-                studioLocalized("Primary Run"),
-                name: appState.selectedWorkout?.displayName ?? studioLocalized("None")
-            )
+            primaryRunLabel
 
             Spacer(minLength: AppDesign.Spacing.large)
 
@@ -271,10 +268,7 @@ struct CompareView: View {
     private var compactComparisonSelector: some View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.medium) {
             HStack {
-                workoutLabel(
-                    studioLocalized("Primary Run"),
-                    name: appState.selectedWorkout?.displayName ?? studioLocalized("None")
-                )
+                primaryRunLabel
                 Spacer()
                 comparisonActions
             }
@@ -299,16 +293,22 @@ struct CompareView: View {
         clearButton
     }
 
-    private func workoutLabel(_ role: String, name: String) -> some View {
+    private var primaryRunLabel: some View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.xxSmall) {
-            Text(role)
+            Text("Primary Run")
                 .font(AppDesign.Typography.compactLabel)
                 .foregroundStyle(.tertiary)
-            Text(name)
+            Text(appState.selectedWorkout?.displayName ?? studioLocalized("None"))
                 .font(.subheadline)
                 .fontWeight(.semibold)
                 .lineLimit(1)
                 .help("The run that the comparison run is measured against")
+            if let date = appState.selectedWorkout.flatMap(WorkoutLibraryEntry.canonicalStartDate(for:)) {
+                Text(RunDateText.dateAndTime(date))
+                    .font(AppDesign.Typography.compactLabel)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         }
     }
 
@@ -334,18 +334,7 @@ struct CompareView: View {
                         .foregroundStyle(.tertiary)
                 }
             } else {
-                Picker("Compare With", selection: Binding(
-                    get: { comparison.openingWorkoutID ?? comparison.comparisonWorkout?.id },
-                    set: { comparison.openComparison(id: $0) }
-                )) {
-                    Text("Select workout").tag(nil as UUID?)
-                    ForEach(comparison.availableForComparison) { workout in
-                        Text(workout.displayName).tag(workout.id as UUID?)
-                    }
-                }
-                .labelsHidden()
-                .frame(minWidth: 160, idealWidth: 220, maxWidth: 280)
-                .help("Choose another run to compare")
+                comparisonMenu
             }
 
             if let message = comparison.comparisonSelectionMessage {
@@ -354,6 +343,45 @@ struct CompareView: View {
                     .foregroundStyle(AppDesign.comparisonOrange)
             }
         }
+    }
+
+    /// A menu, not a picker: the open run keeps its place in the list but
+    /// cannot be chosen.
+    private var comparisonMenu: some View {
+        let runs = comparison.comparisonMenuRuns
+        let selectedID = comparison.openingWorkoutID ?? comparison.comparisonWorkout?.id
+        let selected = (runs.favorites + runs.others).first { $0.id == selectedID }
+        let title = selected.map { RunDateText.menuTitle(for: $0) } ?? studioLocalized("Select workout")
+        return Menu {
+            Toggle("Select workout", isOn: choice(nil, selectedID: selectedID))
+            Divider()
+            menuItems(runs.favorites, selectedID: selectedID)
+            if !runs.favorites.isEmpty {
+                Divider()
+            }
+            menuItems(runs.others, selectedID: selectedID)
+        } label: {
+            Text(title)
+                .lineLimit(1)
+        }
+        .frame(minWidth: 160, idealWidth: 380, maxWidth: 420, alignment: .leading)
+        .help("Choose another run to compare")
+        .accessibilityLabel("Compare With")
+        .accessibilityValue(title)
+    }
+
+    private func menuItems(_ runs: [WorkoutSummary], selectedID: UUID?) -> some View {
+        ForEach(runs) { run in
+            let isOpen = run.id == appState.selectedWorkout?.id
+            Toggle(RunDateText.menuTitle(for: run, isOpen: isOpen), isOn: choice(run.id, selectedID: selectedID))
+                .disabled(isOpen)
+        }
+    }
+
+    /// On for the chosen run. Choosing an item opens its run, also when the
+    /// item is already on.
+    private func choice(_ id: UUID?, selectedID: UUID?) -> Binding<Bool> {
+        Binding(get: { id == selectedID }, set: { _ in comparison.openComparison(id: id) })
     }
 
     private var clearButton: some View {

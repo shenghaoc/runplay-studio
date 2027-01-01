@@ -74,10 +74,19 @@ extension ComparisonViewModel {
         return selectedWorkout.id != workoutID
     }
 
-    /// Other workouts available for comparison (excluding current selection).
+    /// The runs of the "Compare With" menu, in the order of the sidebar. The
+    /// open run is among them, in its place.
+    var comparisonMenuRuns: (favorites: [WorkoutSummary], others: [WorkoutSummary]) {
+        guard let host else { return ([], []) }
+        return WorkoutLibrarySidebarPolicy.sidebarOrder(
+            workouts: host.workouts,
+            favoriteIDs: host.libraryOrganization.favoriteWorkoutIDs
+        )
+    }
+
+    /// The runs of the menu that the open run can be compared with.
     var availableForComparison: [WorkoutSummary] {
-        guard let host else { return [] }
-        guard let selected = host.selectedWorkout else { return host.workouts }
-        return host.workouts.filter { $0.id != selected.id }
+        let runs = comparisonMenuRuns
+        return (runs.favorites + runs.others).filter { $0.id != host?.selectedWorkout?.id }
     }
 }
