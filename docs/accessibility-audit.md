@@ -166,7 +166,9 @@ Timer ticks never announce.
 - End Comparison / Compare runs toolbar controls use clear spoken names.
 - The comparison alignment picker announces Distance vs Route-Aware.
   Route-Aware summaries include quality, coverage, matched progress, mapped
-  distances, and spatial separation. They do not expose individual DTW anchors.
+  distances, and spatial separation. When the shorter run is matched to a part
+  of the longer one, the status also says which part. They do not expose
+  individual DTW anchors.
 
 ## Import / export
 

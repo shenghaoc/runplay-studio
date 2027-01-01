@@ -31,8 +31,8 @@ struct ComparisonMapView: View {
             let snapshot = comparison.routeAlignmentSnapshot
             let metrics = alignedMetrics
             return ComparisonAccessibilitySummary(
-                primaryName: primaryWorkout.displayName,
-                comparisonName: comparisonWorkout.displayName,
+                primaryName: Self.spokenName(of: primaryWorkout),
+                comparisonName: Self.spokenName(of: comparisonWorkout),
                 commonDistanceMeters: commonDistance,
                 selectedDistanceMeters: comparison.clampedComparisonDistanceMeters,
                 primaryTimeLabel: metrics.primaryElapsedFormatted,
@@ -52,8 +52,8 @@ struct ComparisonMapView: View {
         }
         let metrics = comparison.comparisonDistanceMetrics
         return ComparisonAccessibilitySummary(
-            primaryName: primaryWorkout.displayName,
-            comparisonName: comparisonWorkout.displayName,
+            primaryName: Self.spokenName(of: primaryWorkout),
+            comparisonName: Self.spokenName(of: comparisonWorkout),
             commonDistanceMeters: commonDistance,
             selectedDistanceMeters: comparison.clampedComparisonDistanceMeters,
             primaryTimeLabel: metrics.primaryElapsedFormatted,
@@ -204,12 +204,14 @@ struct ComparisonMapView: View {
             legendRow(
                 color: AppDesign.primaryBlue,
                 symbol: RouteMapMarkerStyle.primaryCurrent.glyph,
-                label: studioLocalized("Primary: \(primaryWorkout.displayName)")
+                label: studioLocalized("Primary: \(primaryWorkout.displayName)"),
+                run: primaryWorkout
             )
             legendRow(
                 color: AppDesign.comparisonOrange,
                 symbol: RouteMapMarkerStyle.comparisonCurrent.glyph,
-                label: studioLocalized("Comparison: \(comparisonWorkout.displayName)")
+                label: studioLocalized("Comparison: \(comparisonWorkout.displayName)"),
+                run: comparisonWorkout
             )
 
             Divider()
@@ -232,8 +234,18 @@ struct ComparisonMapView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func legendRow(color: Color, symbol: String, label: String) -> some View {
-        HStack(spacing: AppDesign.Spacing.small) {
+    private static func dateAndTime(of run: RunWorkout) -> String? {
+        WorkoutLibraryEntry.canonicalStartDate(for: run).map { RunDateText.dateAndTime($0) }
+    }
+
+    /// The run's name and date: two runs often have the same name.
+    private static func spokenName(of run: RunWorkout) -> String {
+        [run.displayName, dateAndTime(of: run)].compactMap(\.self).joined(separator: ", ")
+    }
+
+    private func legendRow(color: Color, symbol: String, label: String, run: RunWorkout) -> some View {
+        let date = Self.dateAndTime(of: run)
+        return HStack(spacing: AppDesign.Spacing.small) {
             if differentiateWithoutColor {
                 Text(symbol)
                     .font(AppDesign.Typography.compactLabel.weight(.bold))
@@ -246,12 +258,18 @@ struct ComparisonMapView: View {
                     .frame(width: 16, height: 3)
                     .accessibilityHidden(true)
             }
-            Text(label)
-                .font(AppDesign.Typography.compactLabel)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(label)
+                if let date {
+                    Text(date)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .font(AppDesign.Typography.compactLabel)
+            .lineLimit(1)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(label)
+        .accessibilityLabel([label, date].compactMap(\.self).joined(separator: ", "))
     }
 
     private var comparisonWarnings: some View {

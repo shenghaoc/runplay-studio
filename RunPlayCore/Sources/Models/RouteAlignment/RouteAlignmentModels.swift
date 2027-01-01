@@ -155,7 +155,10 @@ public struct RouteAlignmentDiagnostics: Hashable, Sendable {
     public let primaryUnmatchedSuffixMeters: Double
     public let comparisonUnmatchedPrefixMeters: Double
     public let comparisonUnmatchedSuffixMeters: Double
-    public let detectedDirection: RouteAlignmentDirection
+    /// The part of the longer run, in metres from its start, that the whole
+    /// shorter run was matched to. `nil` when the whole runs were matched.
+    public let longerRunMatchedRangeMeters: ClosedRange<Double>?
+    public internal(set) var detectedDirection: RouteAlignmentDirection
     public internal(set) var warnings: [String]
 
     public init(
@@ -177,6 +180,7 @@ public struct RouteAlignmentDiagnostics: Hashable, Sendable {
         primaryUnmatchedSuffixMeters: Double = 0,
         comparisonUnmatchedPrefixMeters: Double = 0,
         comparisonUnmatchedSuffixMeters: Double = 0,
+        longerRunMatchedRangeMeters: ClosedRange<Double>? = nil,
         detectedDirection: RouteAlignmentDirection = .unknown,
         warnings: [String] = []
     ) {
@@ -198,6 +202,7 @@ public struct RouteAlignmentDiagnostics: Hashable, Sendable {
         self.primaryUnmatchedSuffixMeters = Self.nonNegativeFinite(primaryUnmatchedSuffixMeters)
         self.comparisonUnmatchedPrefixMeters = Self.nonNegativeFinite(comparisonUnmatchedPrefixMeters)
         self.comparisonUnmatchedSuffixMeters = Self.nonNegativeFinite(comparisonUnmatchedSuffixMeters)
+        self.longerRunMatchedRangeMeters = longerRunMatchedRangeMeters
         self.detectedDirection = detectedDirection
         self.warnings = warnings
     }
@@ -212,6 +217,15 @@ public struct RouteAlignmentDiagnostics: Hashable, Sendable {
         return coreLocalized(
             "\(matched) matched · \(primaryCoverage) / \(comparisonCoverage) coverage · \(medianSeparation) median separation"
         )
+    }
+
+    /// Says which part of the longer run is compared, or `nil` when the whole
+    /// runs were matched.
+    public var matchedPartLabel: String? {
+        guard let range = longerRunMatchedRangeMeters else { return nil }
+        let start = DisplayFormatter.formatDecimal(range.lowerBound / 1_000, fractionDigits: 2)
+        let end = DisplayFormatter.formatKilometers(range.upperBound, fractionDigits: 2)
+        return coreLocalized("Matched \(start) to \(end) of the longer run")
     }
 
     private static func nonNegativeFinite(_ value: Double) -> Double {

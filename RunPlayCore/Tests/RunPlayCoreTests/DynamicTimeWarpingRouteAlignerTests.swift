@@ -71,13 +71,13 @@ import Testing
         #expect(noisy.availability.isAvailable)
         assertPinnedSnapshot(
             "alternating-noise", noisy,
-            quality: .excellent, anchorsPerBlock: [136], totalAlignedDistanceMeters: 2_700
+            quality: .excellent, anchorsPerBlock: [151], totalAlignedDistanceMeters: 3_000
         )
 
         // More noise lowers the quality but keeps one block over the route.
         let seeded: [(seed: UInt64, amplitude: Double, quality: RouteAlignmentQuality,
                       anchors: [Int], total: Double)] = [
-            (3, 45, .good, [137], 2_720),
+            (3, 45, .good, [152], 3_020),
         ]
         for fixture in seeded {
             let name = "seeded-noise-\(fixture.seed)"
@@ -337,11 +337,9 @@ import Testing
 
     /// The boundary value 0 of `maximumConsecutiveWarpSteps`. The comparison
     /// starts 12 m further along the line, so the path opens with one
-    /// primary-only step. The kernel does not apply the consecutive-warp limit
-    /// to the open prefix, so the run of 1 is above the limit of 0 while the
-    /// warp fraction stays far below `maximumAcceptedWarpFraction`: only the
-    /// second operand of the warp rule in `classify` rejects this pair.
-    @Test func testZeroConsecutiveWarpLimitRejectsAnOpenPrefixStep() throws {
+    /// primary-only step. That step is an unmatched start, not a warp, so the
+    /// limit does not refuse the pair.
+    @Test func testZeroConsecutiveWarpLimitAcceptsAnOpenPrefixStep() throws {
         let base = makeLinearWorkout(distanceMeters: 3_000, stepMeters: 20)
         let shifted = makeLinearWorkout(distanceMeters: 3_000, stepMeters: 25, startOffsetMeters: 12)
         let snapshot = try alignSnapshot(
@@ -350,8 +348,9 @@ import Testing
             comparison: shifted,
             policy: RouteAlignmentPolicy(maximumConsecutiveWarpSteps: 0)
         )
-        #expect(snapshot.availability == .unavailable(.excessiveWarping))
-        #expect(snapshot.diagnostics.maximumConsecutiveWarpRun > 0)
+        #expect(snapshot.availability == .available(.excellent))
+        #expect(snapshot.diagnostics.maximumConsecutiveWarpRun == 0)
+        #expect(snapshot.diagnostics.primaryUnmatchedPrefixMeters == 20)
     }
 
     // MARK: - Alignment helper

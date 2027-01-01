@@ -4,6 +4,22 @@
     "" : {
       "shouldTranslate" : false
     },
+    "%@ (open run)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@（已打开的跑步）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@（已開啟的跑步）"
+          }
+        }
+      }
+    },
     "10 km runs under 50 minutes this year" : {
       "localizations" : {
         "zh-Hans" : {

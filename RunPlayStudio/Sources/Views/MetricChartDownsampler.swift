@@ -14,14 +14,14 @@ import RunPlayCore
 /// computed from the whole series.
 enum MetricChartDownsampler {
     /// The column count used until the chart's width is known.
-    static let defaultColumns = 1_000
+    nonisolated static let defaultColumns = 1_000
 
     /// Widths are rounded up to this step, so resizing the window does not
     /// thin the series again at every pixel.
-    private static let columnStep = 100
+    nonisolated private static let columnStep = 100
 
     /// The number of columns for a chart `width` points wide.
-    static func columns(forWidth width: CGFloat) -> Int {
+    nonisolated static func columns(forWidth width: CGFloat) -> Int {
         guard width.isFinite, width > 0 else { return defaultColumns }
         return Int((width / CGFloat(columnStep)).rounded(.up)) * columnStep
     }

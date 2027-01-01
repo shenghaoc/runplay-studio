@@ -13,6 +13,8 @@ extension RouteAlignmentPolicy {
         bandWidthFraction.isFinite
             && maximumUnmatchedPrefixSuffixMeters.isFinite
             && maximumUnmatchedPrefixSuffixFraction.isFinite
+            && unmatchedEndSampleCost.isFinite
+            && equalPartCostPerSample.isFinite
             && nonDiagonalStepPenalty.isFinite
             && spatialDistanceCostScaleMeters.isFinite
             && maximumSpatialCost.isFinite
@@ -195,7 +197,6 @@ enum RouteAlignmentDtw {
         var warpRuns = [UInt8](repeating: 0, count: total)
         let spatialScale = max(policy.spatialDistanceCostScaleMeters, 1)
         let quarterPenalty = policy.nonDiagonalStepPenalty * 0.25
-        let maximumWarpRun = max(0, policy.maximumConsecutiveWarpSteps)
 
         let first = rows[0]
         // Only the origin and the open prefix seed row zero. Later cells keep
@@ -225,10 +226,63 @@ enum RouteAlignmentDtw {
             warpRuns[row.offset] = UInt8(clamping: Int(warpRuns[previous]) + 1)
         }
 
+        sweep(
+            rows: rows, primary: primary, comparison: comparison, policy: policy,
+            costs: &costs, steps: &steps, warpRuns: &warpRuns
+        )
+
+        var endPrimary = n - 1
+        var endComparison = m - 1
+        var endCost = unreachable
+        var lowestEndTotal = unreachable
+        let primaryFrom = max(0, saturatingSubtract(n - 1, openSamples))
+        let comparisonFrom = max(0, saturatingSubtract(m - 1, openSamples))
+        for i in primaryFrom..<n {
+            let row = rows[i]
+            let start = max(comparisonFrom, row.start)
+            guard start <= row.end else { continue }
+            // Only the columns inside the row's band can end the path. The
+            // samples left behind on both routes have a cost; without it, an
+            // early end is always the cheapest. The first of equal costs wins.
+            for j in start...row.end {
+                let candidate = costs[row.offset + (j - row.start)]
+                let samplesLeft = Double((n - 1 - i) + (m - 1 - j))
+                let endTotal = candidate + samplesLeft * policy.unmatchedEndSampleCost
+                if endTotal < lowestEndTotal {
+                    lowestEndTotal = endTotal
+                    endCost = candidate
+                    endPrimary = i
+                    endComparison = j
+                }
+            }
+        }
+
+        guard endCost < unreachable, rows[endPrimary].index(endComparison) >= 0 else { throw .noPath }
+        let path = try reconstruct(
+            rows: rows, steps: steps, primary: endPrimary, comparison: endComparison, pathBound: pathBound
+        )
+        return RouteAlignmentDtwPath(cells: path, bandRadius: bandRadius, bandCellCount: total, bestEndCost: endCost)
+    }
+
+    /// Fills every cell after the seeded first row and column.
+    // swiftlint:disable:next cyclomatic_complexity - one inner loop over the three transitions
+    private static func sweep(
+        rows: [Row],
+        primary: borrowing Span<RouteAlignmentSample>,
+        comparison: borrowing Span<RouteAlignmentSample>,
+        policy: RouteAlignmentPolicy,
+        costs: inout [Double],
+        steps: inout [UInt8],
+        warpRuns: inout [UInt8]
+    ) {
+        guard rows.count > 1 else { return }
+        let spatialScale = max(policy.spatialDistanceCostScaleMeters, 1)
+        let maximumWarpRun = max(0, policy.maximumConsecutiveWarpSteps)
+
         // Rows and columns are visited in ascending order, and a transition
         // replaces the best one only when it costs strictly less. Row offsets
         // are loaded once per row.
-        for i in 1..<n {
+        for i in 1..<rows.count {
             let row = rows[i]
             let above = rows[i - 1]
             let start = max(1, row.start)
@@ -281,37 +335,70 @@ enum RouteAlignmentDtw {
                 warpRuns[cell] = bestWarp
             }
         }
+    }
 
-        var endPrimary = n - 1
-        var endComparison = m - 1
-        var endCost = unreachable
-        let primaryFrom = max(0, saturatingSubtract(n - 1, openSamples))
-        let comparisonFrom = max(0, saturatingSubtract(m - 1, openSamples))
-        for i in primaryFrom..<n {
-            let row = rows[i]
-            let start = max(comparisonFrom, row.start)
-            guard start <= row.end else { continue }
-            // Only the columns inside the row's band can end the path. The
-            // first of equal costs wins.
-            for j in start...row.end {
-                let candidate = costs[row.offset + (j - row.start)]
-                if candidate < endCost {
-                    endCost = candidate
-                    endPrimary = i
-                    endComparison = j
-                }
-            }
+    /// Matches the whole shorter route to a continuous part of the longer one.
+    /// The start and the end on the longer route are free, and there is no
+    /// band and no progress term. When several parts fit about equally well,
+    /// such as laps, each one is returned, in route order. In the cells,
+    /// `primaryIndex` is an index of the shorter route.
+    static func solvePart(
+        shorter: borrowing Span<RouteAlignmentSample>,
+        longer: borrowing Span<RouteAlignmentSample>,
+        policy: RouteAlignmentPolicy
+    ) throws(RouteAlignmentDtwError) -> [[RouteAlignmentDtwCell]] {
+        let n = shorter.count
+        let m = longer.count
+        guard n > 0, m > 0 else { throw .invalidInputContract }
+        guard policy.hasFiniteSolverValues else { throw .invalidPolicy }
+        let (total, overflow) = n.multipliedReportingOverflow(by: m)
+        guard !overflow, total <= max(0, policy.maximumBandCells) else { throw .resourceLimit }
+
+        var policy = policy
+        policy.progressPenaltyWeight = 0
+        let spatialScale = max(policy.spatialDistanceCostScaleMeters, 1)
+        let rows = (0..<n).map { Row(start: 0, end: m - 1, offset: $0 * m) }
+        var costs = [Double](repeating: unreachable, count: total)
+        var steps = [UInt8](repeating: unset, count: total)
+        var warpRuns = [UInt8](repeating: 0, count: total)
+        for j in 0..<m {
+            costs[j] = pointCost(shorter[0], longer[j], policy, spatialScale: spatialScale)
+            steps[j] = RouteAlignmentDtwStep.diagonal.rawValue
         }
-
-        guard endCost < unreachable, rows[endPrimary].index(endComparison) >= 0 else { throw .noPath }
-        let path = try reconstruct(
-            rows: rows, steps: steps, primary: endPrimary, comparison: endComparison, pathBound: pathBound
+        for i in 1..<n where i <= policy.maximumConsecutiveWarpSteps {
+            let partial = costs[(i - 1) * m] + pointCost(shorter[i], longer[0], policy, spatialScale: spatialScale)
+            costs[i * m] = partial + policy.nonDiagonalStepPenalty
+            steps[i * m] = RouteAlignmentDtwStep.primaryOnly.rawValue
+            warpRuns[i * m] = UInt8(clamping: i)
+        }
+        sweep(
+            rows: rows, primary: shorter, comparison: longer, policy: policy,
+            costs: &costs, steps: &steps, warpRuns: &warpRuns
         )
-        return RouteAlignmentDtwPath(cells: path, bandRadius: bandRadius, bandCellCount: total, bestEndCost: endCost)
+
+        let tolerance = Double(n) * policy.equalPartCostPerSample
+        let ends = goodEnds(costs[((n - 1) * m)...], tolerance: tolerance)
+        guard !ends.isEmpty else { throw .noPath }
+        var parts: [[RouteAlignmentDtwCell]] = []
+        for end in ends {
+            parts.append(try reconstruct(
+                rows: rows, steps: steps, primary: n - 1, comparison: end, pathBound: n + m + 1, hasFreeStart: true
+            ))
+        }
+        return parts
+    }
+
+    /// The cheapest column of each group of neighbouring columns whose costs
+    /// are all within `tolerance` of the lowest cost.
+    private static func goodEnds(_ lastRow: ArraySlice<Double>, tolerance: Double) -> [Int] {
+        guard let lowest = lastRow.min(), lowest < unreachable else { return [] }
+        return lastRow.indices.split { lastRow[$0] > lowest + tolerance }.compactMap { group in
+            group.min { lastRow[$0] < lastRow[$1] }.map { $0 - lastRow.startIndex }
+        }
     }
 
     private static func reconstruct(
-        rows: [Row], steps: [UInt8], primary: Int, comparison: Int, pathBound: Int
+        rows: [Row], steps: [UInt8], primary: Int, comparison: Int, pathBound: Int, hasFreeStart: Bool = false
     ) throws(RouteAlignmentDtwError) -> [RouteAlignmentDtwCell] {
         var i = primary
         var j = comparison
@@ -329,7 +416,7 @@ enum RouteAlignmentDtw {
                 break
             }
             result.append(RouteAlignmentDtwCell(primaryIndex: i, comparisonIndex: j, step: step))
-            if i == 0 && j == 0 { break }
+            if i == 0 && (hasFreeStart || j == 0) { break }
 
             switch step {
             case .diagonal:

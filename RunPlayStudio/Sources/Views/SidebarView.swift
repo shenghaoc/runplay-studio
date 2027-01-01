@@ -217,11 +217,23 @@ struct WorkoutRow: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: AppDesign.Spacing.xSmall) {
-                Text(workout.displayName)
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                HStack(alignment: .firstTextBaseline, spacing: AppDesign.Spacing.small) {
+                    Text(workout.displayName)
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if let date = WorkoutLibraryEntry.canonicalStartDate(for: workout) {
+                        Spacer(minLength: 0)
+                        // At its full width, so the name is cut first.
+                        Text(RunDateText.short(date))
+                            .font(AppDesign.Typography.compactLabel)
+                            .foregroundStyle(.secondary)
+                            .fixedSize()
+                            .help(RunDateText.dateAndTime(date))
+                            .accessibilityLabel(RunDateText.dateAndTime(date))
+                    }
+                }
 
                 // A long run's values do not fit a narrow sidebar beside their
                 // icons, and a cut value is worth less than its icon.

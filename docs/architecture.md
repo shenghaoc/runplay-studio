@@ -196,6 +196,12 @@ pauses and gaps leave.
 
 - `RouteMapCanvas` is the only map view. On a comparison, blue is the primary run
   and orange is the other one, so route colours apply only to a single run.
+- Route-Aware comparison matches the whole routes first. When that fails or is
+  only limited, and one run is clearly longer, it matches the whole shorter run to
+  the first part of the longer one that fits. Times and deltas count from the start
+  of the matched part, and start again after a recording gap. The direction is
+  judged on the match, never from the route's two ends. Route grouping uses the
+  same kernel but only whole routes ([ruling](rulings.md#route-grouping-thresholds)).
 - Exports draw their own card and frames. They never capture the window.
 - The import screen owns its progress. Do not block the main window for it.
 

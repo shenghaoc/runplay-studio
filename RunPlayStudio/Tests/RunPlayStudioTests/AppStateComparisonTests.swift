@@ -29,6 +29,30 @@ import Testing
         #expect(appState.comparisonViewModel.availableForComparison.map(\.id) == [comparison.id])
     }
 
+    /// The menu has the order of the sidebar, and keeps the open run in its
+    /// place. Before, it had the library order without the open run.
+    @Test func testComparisonMenuHasTheSidebarOrderWithTheOpenRun() {
+        let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
+        let runs = [3, 1, 4, 2].map { day in
+            RunWorkout(metadata: WorkoutMetadata(
+                name: "Same Name", startDate: Date(timeIntervalSince1970: Double(day) * 86_400)
+            ))
+        }
+        appState.showLibrary(runs)
+        appState.libraryOrganization.favoriteWorkoutIDs = [runs[1].id]
+        appState.selectWorkout(runs[0])
+
+        let menu = appState.comparisonViewModel.comparisonMenuRuns
+        let sidebar = WorkoutLibrarySidebarPolicy.sidebarSections(
+            workouts: appState.workouts, favoriteIDs: [runs[1].id], selectedWorkoutID: runs[0].id
+        )
+        #expect(menu.favorites.map(\.id) == [runs[1].id])
+        #expect(menu.others.map(\.id) == [runs[2].id, runs[0].id, runs[3].id])
+        #expect(menu.favorites == sidebar.favorites)
+        #expect(menu.others == sidebar.recent)
+        #expect(appState.comparisonViewModel.availableForComparison.map(\.id) == [runs[1].id, runs[2].id, runs[3].id])
+    }
+
     @Test func testComparisonPairRejectsSameWorkoutEvenIfStateIsMutatedDirectly() {
         let appState = AppState(storeActor: nil, importService: nil, accessibilityAnnouncer: RecordingAccessibilityAnnouncer())
         let workout = makeWorkout(name: "Primary")

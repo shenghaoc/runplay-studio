@@ -557,15 +557,25 @@ private struct WorkoutHeaderView: View {
     private static let titleMinimumWidth: CGFloat = 96
 
     private func title(maxWidth: CGFloat) -> some View {
-        Text(workout.displayName)
-            .font(AppDesign.Typography.heading2)
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .frame(maxWidth: maxWidth, alignment: .leading)
-            // The name takes its width before the metrics shrink toward their
-            // minimum, so it truncates last.
-            .layoutPriority(1)
-            .help(workout.displayName)
+        VStack(alignment: .leading, spacing: AppDesign.Spacing.xxSmall) {
+            Text(workout.displayName)
+                .font(AppDesign.Typography.heading2)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .help(workout.displayName)
+            if let date = WorkoutLibraryEntry.canonicalStartDate(for: workout) {
+                // Wraps where the name is cut: a cut date tells nothing apart.
+                Text(RunDateText.dateAndTime(date))
+                    .font(AppDesign.Typography.compactLabel)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: maxWidth, alignment: .leading)
+        // The name takes its width before the metrics shrink toward their
+        // minimum, so it truncates last.
+        .layoutPriority(1)
     }
 
     private func metrics(labelsWrap: Bool) -> some View {

@@ -382,11 +382,30 @@ public enum WorkoutLibrarySidebarPolicy: Sendable {
         recent: [WorkoutSummary],
         selectedOverflow: WorkoutSummary?
     ) {
-        let favoriteOrder = workouts.filter { favoriteIDs.contains($0.id) }
-        let favorites = Array(favoriteOrder.prefix(favoriteCap))
+        let ordered = sidebarOrder(workouts: workouts, favoriteIDs: favoriteIDs)
+        let favorites = Array(ordered.favorites.prefix(favoriteCap))
         let favoriteShown = Set(favorites.map(\.id))
+        let recent = Array(ordered.others.prefix(recentCap))
+        let recentShown = Set(recent.map(\.id))
 
-        let recentCandidates = workouts
+        var selectedOverflow: WorkoutSummary?
+        if let selectedWorkoutID,
+           let selected = workouts.first(where: { $0.id == selectedWorkoutID }),
+           !favoriteShown.contains(selectedWorkoutID),
+           !recentShown.contains(selectedWorkoutID) {
+            selectedOverflow = selected
+        }
+
+        return (favorites, recent, selectedOverflow)
+    }
+
+    /// Every workout in the order of the sidebar, without its limits:
+    /// favourites in library order, then the others with the newest first.
+    public static func sidebarOrder(
+        workouts: [WorkoutSummary],
+        favoriteIDs: Set<UUID>
+    ) -> (favorites: [WorkoutSummary], others: [WorkoutSummary]) {
+        let others = workouts
             .filter { !favoriteIDs.contains($0.id) }
             .sorted { lhs, rhs in
                 let ld = WorkoutLibraryEntry.canonicalStartDate(for: lhs)
@@ -403,18 +422,7 @@ public enum WorkoutLibrarySidebarPolicy: Sendable {
                     return lhs.id.uuidString < rhs.id.uuidString
                 }
             }
-        let recent = Array(recentCandidates.prefix(recentCap))
-        let recentShown = Set(recent.map(\.id))
-
-        var selectedOverflow: WorkoutSummary?
-        if let selectedWorkoutID,
-           let selected = workouts.first(where: { $0.id == selectedWorkoutID }),
-           !favoriteShown.contains(selectedWorkoutID),
-           !recentShown.contains(selectedWorkoutID) {
-            selectedOverflow = selected
-        }
-
-        return (favorites, recent, selectedOverflow)
+        return (workouts.filter { favoriteIDs.contains($0.id) }, others)
     }
 
     public static func hasMoreFavorites(favoriteCount: Int) -> Bool {
