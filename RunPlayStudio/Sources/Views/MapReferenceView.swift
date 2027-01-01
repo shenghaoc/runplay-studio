@@ -385,11 +385,15 @@ struct MapReferenceView: View {
         )) {
             Label(studioLocalized("Follow Runner"), systemImage: Self.followRunnerSymbolName)
                 .font(AppDesign.Typography.compactMetric)
+                // The borderless style's own colors are hard to read over
+                // satellite imagery.
+                .foregroundStyle(isFollowingRunner ? Color(nsColor: .windowBackgroundColor) : Color.primary)
         }
         .toggleStyle(.button)
         .buttonStyle(.borderless)
         .padding(.horizontal, AppDesign.Spacing.medium)
         .padding(.vertical, AppDesign.Spacing.small)
+        .background(isFollowingRunner ? Color.primary : Color.clear)
         .background(.regularMaterial)
         .clipShape(Capsule())
         .help(studioLocalized("Keeps the map on the runner during replay. In 3D the map turns with the direction of travel. Moving the map turns this off."))

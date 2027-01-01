@@ -137,6 +137,7 @@ All surfaces are flat at rest. No component has a shadow. This keeps the interfa
 ### Buttons
 - **Primary:** `.borderedProminent` style, which follows the system accent color. Large control size for the CTA (empty state import).
 - **Toolbar:** System toolbar buttons with SF Symbols. Icon + label in compact form.
+- **Follow Runner, on the map:** Off: primary text on `.regularMaterial`. On: the capsule fills with the primary text color, and the text takes the window background color.
 - **Destructive:** System red role for delete actions. A dialog confirms each deletion.
 - **Shape:** Rounded rect, 8pt radius (system default for `.borderedProminent`).
 
