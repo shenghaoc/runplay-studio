@@ -51,13 +51,8 @@ struct WorkoutVideoExportSheet: View {
 
     private var header: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Export Route Replay")
-                    .font(.title2.weight(.semibold))
-                Text(viewModel.outputSummaryText)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
+            Text("Export Route Replay")
+                .font(.title2.weight(.semibold))
             Spacer()
         }
         .padding(20)
@@ -193,10 +188,6 @@ struct WorkoutVideoExportSheet: View {
                 RoundedRectangle(cornerRadius: 8)
                     .stroke(Color.secondary.opacity(0.25), lineWidth: 1)
             )
-
-            Text("Final output: \(viewModel.outputResolutionText) H.264 MP4 · source elapsed timeline compressed to \(viewModel.configuration.duration.displayName)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
         }
     }
 

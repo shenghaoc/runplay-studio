@@ -136,10 +136,6 @@ final class WorkoutVideoExportViewModel: Identifiable {
         studioLocalized("\(policy.framesPerSecond) fps")
     }
 
-    var outputSummaryText: String {
-        studioLocalized("Offline H.264 MP4 · \(policy.width)×\(policy.height) · \(policy.framesPerSecond) fps · no audio")
-    }
-
     init(
         workout: RunWorkout,
         initialConfiguration: WorkoutVideoExportConfiguration,
