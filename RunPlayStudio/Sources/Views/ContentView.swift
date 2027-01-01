@@ -228,6 +228,8 @@ struct ContentView: View {
         ) { result in
             handleFileImporterResult(result)
         }
+        // Each window keeps its own last folder, size and view.
+        .fileDialogCustomizationID("import-file")
         .fileImporter(
             isPresented: $appState.showArchiveImporter,
             allowedContentTypes: UTType.stravaArchiveTypes,
@@ -235,6 +237,7 @@ struct ContentView: View {
         ) { result in
             handleArchiveImporterResult(result, as: .strava)
         }
+        .fileDialogCustomizationID("import-strava")
         .fileImporter(
             isPresented: $appState.showAppleHealthImporter,
             allowedContentTypes: UTType.appleHealthExportTypes,
@@ -242,6 +245,7 @@ struct ContentView: View {
         ) { result in
             handleArchiveImporterResult(result, as: .appleHealth)
         }
+        .fileDialogCustomizationID("import-apple-health")
         .sheet(isPresented: batchImportPresented) {
             if let setup = imports.garminSetup {
                 GarminImportSetupView(

@@ -47,6 +47,7 @@ struct WorkoutVideoExportSheet: View {
             contentType: .mpeg4Movie,
             defaultFilename: videoFilename
         ) { viewModel.finishSaving($0) }
+        .fileDialogCustomizationID("export-video")
     }
 
     private var header: some View {

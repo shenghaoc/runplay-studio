@@ -52,6 +52,7 @@ struct PNGSummaryExportSheet: View {
                 )
             }
         }
+        .fileDialogCustomizationID("export-card")
     }
 
     private var header: some View {

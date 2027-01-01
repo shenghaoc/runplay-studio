@@ -32,6 +32,7 @@ struct ElevationSettingsView: View {
                 folderMessage = error.localizedDescription
             }
         }
+        .fileDialogCustomizationID("elevation-folder")
     }
 
     // MARK: - Folder
