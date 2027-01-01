@@ -30,7 +30,8 @@ extension MetricChartDataPoint {
 /// highlight, never with a replay tick, so a tick does not run this body and
 /// Swift Charts keeps the series it has laid out. The series is thinned to the
 /// chart's width here for the same reason. The position is drawn over the
-/// chart by `MetricChartCursor`.
+/// chart by `MetricChartCursor`. The zoom's visible part is set around this
+/// view, so scrolling does not run this body either.
 struct MetricSeriesChart: View, Equatable {
     /// The whole series.
     let points: [MetricChartDataPoint]
@@ -40,10 +41,12 @@ struct MetricSeriesChart: View, Equatable {
     let xDomain: ClosedRange<Double>
     /// Cumulative-distance window emphasized as a translucent band.
     let highlightedRangeMeters: ClosedRange<Double>?
+    /// How many times finer than the whole run the series is thinned.
+    var detail = 1
 
     var body: some View {
         MetricChartColumnsReader { columns in
-            chart(MetricChartDownsampler.downsample(points, xDomain: xDomain, columns: columns))
+            chart(MetricChartDownsampler.downsample(points, xDomain: xDomain, columns: columns * detail))
         }
     }
 
@@ -207,8 +210,14 @@ struct MetricChartCursor: View {
         GeometryReader { geometry in
             if distanceMeters > 0,
                let anchor = proxy.plotFrame,
-               let ruleX = proxy.position(forX: distanceMeters / 1_000) {
-                cursor(plot: geometry[anchor], ruleX: ruleX)
+               let container = proxy.plotContainerFrame.map({ geometry[$0] }),
+               let position = proxy.position(forX: distanceMeters / 1_000) {
+                // The plot is wider than its container when the chart is
+                // zoomed, and it moves when the chart scrolls.
+                let ruleX = geometry[anchor].minX + position - container.minX
+                if (0...container.width).contains(ruleX) {
+                    cursor(plot: container, ruleX: ruleX)
+                }
             }
         }
         .allowsHitTesting(false)

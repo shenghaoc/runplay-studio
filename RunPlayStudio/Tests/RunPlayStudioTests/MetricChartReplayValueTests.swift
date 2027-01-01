@@ -1,5 +1,7 @@
+import AppKit
 import Foundation
 import RunPlayCore
+import SwiftUI
 import Testing
 @testable import RunPlayStudio
 
@@ -128,5 +130,37 @@ import Testing
         )
         #expect(chart.currentValue(of: .power) == nil)
         #expect(chart.currentValueText(of: .power) == "No power data")
+    }
+
+    /// The value appears when the replay starts, and its width changes.
+    @Test(arguments: [700.0, 1_200.0])
+    func theValueDoesNotMoveTheZoomButtons(width: Double) throws {
+        let workout = Fixtures.workout(routePoints: routePoints(withHeartRate: false))
+        let context = WorkoutAnalysisContext(workout: workout)
+        func controlFrames(at metrics: SelectedMetrics) -> [CGRect] {
+            let view = NSHostingView(rootView: MetricsChartView(
+                routePoints: workout.routePoints, smoothedSpeed: context.smoothedSpeed,
+                summary: workout.summary, currentMetrics: metrics
+            ))
+            // The chart gets its data when it appears, which needs a window.
+            let window = NSWindow(
+                contentRect: CGRect(x: 0, y: 0, width: width, height: 400),
+                styleMask: .borderless, backing: .buffered, defer: false
+            )
+            window.isReleasedWhenClosed = false
+            window.contentView = view
+            view.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: .now + 0.1)
+            view.layoutSubtreeIfNeeded()
+            func controls(in parent: NSView) -> [NSView] {
+                parent.subviews.flatMap { ($0 is NSSegmentedControl ? [$0] : []) + controls(in: $0) }
+            }
+            return controls(in: view).map { $0.convert($0.bounds, to: view) }
+        }
+        let atStart = controlFrames(at: SelectedMetrics())
+        try #require(atStart.count == 2, "the metric picker and the zoom buttons")
+        for altitude in [5, 1_234.5, nil] {
+            #expect(controlFrames(at: SelectedMetrics(distanceMeters: 50, altitudeMeters: altitude)) == atStart)
+        }
     }
 }
