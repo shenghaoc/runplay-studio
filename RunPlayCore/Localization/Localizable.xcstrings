@@ -1235,6 +1235,60 @@
         }
       }
     },
+    "Active pace %@ or faster" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运动配速 %@ 或更快"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "運動配速 %@ 或更快"
+          }
+        }
+      }
+    },
+    "Active pace %@ or slower" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运动配速 %@ 或更慢"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "運動配速 %@ 或更慢"
+          }
+        }
+      }
+    },
+    "Active pace %@ to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active pace %1$@ to %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运动配速 %1$@ 至 %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "運動配速 %1$@ 至 %2$@"
+          }
+        }
+      }
+    },
     "activities.csv compressed size exceeds limit." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2873,6 +2927,28 @@
         }
       }
     },
+    "Date %@ to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date %1$@ to %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期 %1$@ 至 %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期 %1$@ 至 %2$@"
+          }
+        }
+      }
+    },
     "Date filter %@." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2885,6 +2961,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "日期篩選：%@。"
+          }
+        }
+      }
+    },
+    "Date from %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期自 %@ 起"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期自 %@ 起"
           }
         }
       }
@@ -3225,6 +3317,28 @@
         }
       }
     },
+    "Distance %@ to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance %1$@ to %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距离 %1$@ 至 %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距離 %1$@ 至 %2$@"
+          }
+        }
+      }
+    },
     "Distance %@." : {
       "localizations" : {
         "zh-Hans" : {
@@ -3237,6 +3351,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "距離 %@。"
+          }
+        }
+      }
+    },
+    "Distance at least %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距离至少 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距離至少 %@"
+          }
+        }
+      }
+    },
+    "Distance at most %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距离至多 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "距離至多 %@"
           }
         }
       }
@@ -3381,6 +3527,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "總用時 — 由短到長"
+          }
+        }
+      }
+    },
+    "Elapsed time %@ to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elapsed time %1$@ to %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "总用时 %1$@ 至 %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "總用時 %1$@ 至 %2$@"
+          }
+        }
+      }
+    },
+    "Elapsed time at least %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "总用时至少 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "總用時至少 %@"
+          }
+        }
+      }
+    },
+    "Elapsed time at most %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "总用时至多 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "總用時至多 %@"
           }
         }
       }

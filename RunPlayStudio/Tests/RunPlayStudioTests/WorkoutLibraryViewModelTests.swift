@@ -430,6 +430,30 @@ import Testing
         #expect(vm.resultIDs == [favorite.id])
     }
 
+    /// The limits count as filters, are saved in a collection, come back with
+    /// the manual query, and are cleared with the other filters.
+    @Test func testLimitsFollowTheOtherFilters() async throws {
+        let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
+        vm.replaceLibrary(workouts: [makeWorkout(name: "A")].summaries, favoriteIDs: [])
+        vm.limits.distanceMeters = WorkoutLibraryLimit(minimum: 5_001)
+        await vm.queryTask?.value
+        #expect(vm.loadState == .emptyFilters)
+        #expect(vm.activeFilterCount == 1)
+
+        let limited = vm.currentSavedQuery()
+        let collection = WorkoutSmartCollection(name: "All", query: WorkoutLibrarySavedQuery())
+        vm.applySmartCollectionChange([collection])
+        vm.openSmartCollection(id: collection.id)
+        #expect(vm.limits == .none)
+        vm.returnToManualQuery(clearSnapshot: true)
+        #expect(vm.currentSavedQuery() == limited)
+
+        vm.clearFilters()
+        #expect(!vm.hasActiveSearchOrFilters)
+        await vm.queryTask?.value
+        #expect(vm.loadState == .ready)
+    }
+
     @Test func testMetadataRenameInvalidatesSearchDocument() async {
         let vm = WorkoutLibraryViewModel(announcementPolicy: .silent())
         let a = makeWorkout(name: "Original")

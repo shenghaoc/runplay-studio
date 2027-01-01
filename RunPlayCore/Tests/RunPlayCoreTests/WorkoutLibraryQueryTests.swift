@@ -220,6 +220,35 @@ import Testing
         #expect(result.matchingIDs == [c.id])
     }
 
+    /// Limits are inclusive, and a run without a valid value matches none.
+    @Test(arguments: [
+        (WorkoutLibraryLimits(distanceMeters: .init(minimum: 5_000)), [1, 2]),
+        (WorkoutLibraryLimits(distanceMeters: .init(maximum: 5_000)), [0, 1]),
+        (WorkoutLibraryLimits(elapsedSeconds: .init(minimum: 1_501, maximum: 3_000)), [1, 2]),
+        (WorkoutLibraryLimits(activePaceSecondsPerKilometer: .init(maximum: 300)), [1, 2]),
+        (WorkoutLibraryLimits(activePaceSecondsPerKilometer: .init(minimum: 300)), [0, 1]),
+        (WorkoutLibraryLimits(distanceMeters: .init()), [0, 1, 2, 3, 4]),
+    ])
+    func testLimits(limits: WorkoutLibraryLimits, expected: [Int]) async throws {
+        let entries = [
+            makeEntry(index: 0, distance: 4_999, pace: 301, elapsed: 1_500),
+            makeEntry(index: 1, distance: 5_000, pace: 300, elapsed: 1_501),
+            makeEntry(index: 2, distance: 10_000, pace: 299, elapsed: 3_000),
+            makeEntry(index: 3, distance: .nan, pace: 0, elapsed: .nan),
+            makeEntry(index: 4, distance: .nan, pace: .infinity, elapsed: .nan),
+        ]
+        let result = try await run(entries, query: query(filter: WorkoutLibraryFilter(limits: limits)))
+        #expect(result.matchingIDs == expected.map { entries[$0].id })
+    }
+
+    /// A smart collection saved by v0.1.0 has no limits.
+    @Test func testSavedQueryWithoutLimitsStillDecodes() throws {
+        let saved = WorkoutLibrarySavedQuery(searchText: "park", filter: WorkoutLibraryFilter(source: .fit))
+        let data = try JSONEncoder().encode(saved)
+        #expect(!String(decoding: data, as: UTF8.self).contains("limits"))
+        #expect(try JSONDecoder().decode(WorkoutLibrarySavedQuery.self, from: data) == saved)
+    }
+
     @Test func testLast30DaysFilterUsesInjectedNow() async throws {
         let recent = makeEntry(start: now.addingTimeInterval(-10 * 86_400))
         let old = makeEntry(start: now.addingTimeInterval(-60 * 86_400))

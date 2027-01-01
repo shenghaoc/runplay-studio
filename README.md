@@ -67,7 +67,8 @@ routes, with the differences on charts and a shared map.
 - **Judge the effort.** See the time in each heart-rate zone and an estimated
   grade-adjusted pace. The zones use the maximum heart rate that you enter.
 - **Organise your library.** Search, filter, tag, rename and favourite runs, and
-  save a search as a smart collection.
+  save a search as a smart collection. On a Mac with Apple Intelligence, you can
+  also search in plain words, such as "10 km runs under 50 minutes this year".
 - **Follow your progress.** See personal records, trends by week, month or year,
   a heatmap of where you run, and your repeated routes.
 - **Correct the elevation.** Use terrain tiles that you download yourself. See
@@ -117,7 +118,9 @@ See [import formats](docs/import-formats.md) and the
 ## Privacy
 
 Your runs stay on your Mac, and the app never changes the files you import.
-There is no RunPlay Studio account, tracking, cloud service or AI service.
+There is no RunPlay Studio account, tracking, cloud service or cloud AI. Search
+in Plain Words uses Apple's on-device model, and what you type stays on your
+Mac. There are no AI summaries and no training advice.
 
 The app uses the network for Apple's maps and, only if you set it up, for
 **Import from Garmin Connect**. That import sends Garmin your API key, the day

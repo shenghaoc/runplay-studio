@@ -629,3 +629,26 @@ the nightly, not on the pull request.
 [`nightly.yml`, job `release`](../.github/workflows/nightly.yml),
 [`RunPlayStudio.xctestplan`](../RunPlayStudio.xctestplan),
 [#373](https://github.com/shenghaoc/runplay-studio/pull/373).
+
+## On-device model for plain-word search
+
+**Rule.** Plain-word search in All Runs is the only AI feature. It uses only
+Apple's on-device model (`SystemLanguageModel.default`), never Private Cloud
+Compute or another provider. The app reads the fixed words and the user's tag
+names. The model reads only the dates, numbers and names that are left. The app
+does the unit and date arithmetic, and the normal query finds the runs. The
+model gets no run data, picks no runs, and writes no text for the screen. The
+search starts only on a user action, and the app shows the applied filters in
+words, with an Undo button. There is no cloud AI, no AI summary and no training advice.
+
+**Scope.** `RunPlayStudio`, and every use of the FoundationModels framework.
+
+**Reason.** Owner decision, 2026-12-27. A sentence is faster to write than a set
+of filters, and the on-device model keeps it on the Mac. The model can read a
+sentence wrongly, so its result must be visible and easy to clear.
+
+**Evidence.** [`PlainWordLexicon.swift`](../RunPlayStudio/Sources/Services/PlainWordLexicon.swift),
+[`PlainWordReader.swift`](../RunPlayStudio/Sources/Services/PlainWordReader.swift),
+[`PlainWordQuery.swift`](../RunPlayStudio/Sources/Services/PlainWordQuery.swift),
+[`PlainWordSearch.swift`](../RunPlayStudio/Sources/ViewModels/PlainWordSearch.swift),
+[`PlainWordModelTests.swift`](../RunPlayStudio/Tests/RunPlayStudioTests/PlainWordModelTests.swift).

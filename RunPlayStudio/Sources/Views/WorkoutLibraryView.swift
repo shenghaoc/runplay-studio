@@ -98,6 +98,8 @@ struct WorkoutLibraryView: View {
             header
             Divider()
             controls
+                // A long line wraps before the results get their space.
+                .layoutPriority(1)
             Divider()
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -119,6 +121,7 @@ struct WorkoutLibraryView: View {
             Text(tag.name)
         }
         .searchFocused($searchFocused)
+        .onSubmit(of: .search) { viewModel.plainWordSearch.start(in: viewModel) }
         .inspector(isPresented: $showsInspector) {
             inspector
                 .inspectorColumnWidth(min: 220, ideal: 260, max: 400)
@@ -139,7 +142,10 @@ struct WorkoutLibraryView: View {
         .onChange(of: showsInspector, initial: true) { _, isShown in
             detailsEditor.isShown = isShown
         }
-        .onDisappear { detailsEditor.isShown = false }
+        .onDisappear {
+            detailsEditor.isShown = false
+            viewModel.plainWordSearch.cancel()
+        }
         .alert("Delete Run", item: $workoutToDelete) { workout in
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
@@ -422,6 +428,21 @@ struct WorkoutLibraryView: View {
                 customDateRangeRow(customDateRange)
             }
 
+            if viewModel.limits.isActive {
+                limitsRow
+            }
+
+            if let summary = viewModel.plainWordSummary {
+                HStack(alignment: .firstTextBaseline, spacing: AppDesign.Spacing.small) {
+                    // No fixed vertical size: the inspector measures the page at
+                    // its narrowest, and a long line would then make the page
+                    // taller than the window.
+                    Text("Searched for: \(summary)")
+                    Button("Undo") { viewModel.plainWordSearch.undo(in: viewModel) }
+                        .help("Go back to your words and filters")
+                }
+            }
+
             if persistedSelection.count > 1 {
                 HStack {
                     bulkTagButton
@@ -553,6 +574,37 @@ struct WorkoutLibraryView: View {
                 .disabled(range.end == nil)
             }
             Spacer()
+        }
+    }
+
+    /// The active distance, elapsed time and pace limits, each with a button
+    /// that removes it.
+    private var limitsRow: some View {
+        HStack(spacing: AppDesign.Spacing.large) {
+            if let summary = viewModel.limits.distanceSummary {
+                limitItem(summary) { viewModel.limits.distanceMeters = nil }
+            }
+            if let summary = viewModel.limits.elapsedSummary {
+                limitItem(summary) { viewModel.limits.elapsedSeconds = nil }
+            }
+            if let summary = viewModel.limits.activePaceSummary {
+                limitItem(summary) { viewModel.limits.activePaceSecondsPerKilometer = nil }
+            }
+            Spacer()
+        }
+    }
+
+    private func limitItem(_ summary: String, remove: @escaping () -> Void) -> some View {
+        HStack(spacing: AppDesign.Spacing.small) {
+            Text(summary)
+                .monospacedDigit()
+            Button(action: remove) {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            .help("Remove this limit")
+            .accessibilityLabel("Remove limit: \(summary)")
         }
     }
 
@@ -724,10 +776,39 @@ struct WorkoutLibraryView: View {
     private func emptySearchState(query: String) -> some View {
         ContentUnavailableView {
             Text("No runs match “\(query)”")
+        } description: {
+            switch viewModel.plainWordSearch.phase {
+            case .notUnderstood: plainWordExamples
+            case .failed: Text(AccessibilityAnnouncementEvent.plainWordSearchFailed.message)
+            case .idle, .reading, .applied: EmptyView()
+            }
         } actions: {
-            Button("Clear Search") { viewModel.clearSearch() }
-                .help("Clear search query")
-                .accessibilityLabel("Clear search query")
+            VStack {
+                if viewModel.plainWordSearch.phase == .reading {
+                    ProgressView("Turning your words into filters…")
+                        .controlSize(.small)
+                } else if viewModel.plainWordSearch.isOffered(in: viewModel) {
+                    Button("Search in Plain Words") { viewModel.plainWordSearch.start(in: viewModel) }
+                        .help("Turn these words into filters with Apple’s on-device model")
+                    Text("Uses Apple Intelligence, which can misunderstand. Check the filters.")
+                        .font(AppDesign.Typography.compactLabel)
+                        .foregroundStyle(.secondary)
+                }
+                Button("Clear Search") { viewModel.clearSearch() }
+                    .help("Clear search query")
+                    .accessibilityLabel("Clear search query")
+            }
+        }
+    }
+
+    /// Sentences that ``PlainWordModelTests`` tries with the real model.
+    private var plainWordExamples: some View {
+        VStack(spacing: AppDesign.Spacing.small) {
+            Text(AccessibilityAnnouncementEvent.plainWordSearchNotUnderstood.message)
+            Text("You can say, for example:")
+            Text("10 km runs under 50 minutes this year")
+            Text("runs over 15 km since March")
+            Text("fastest 5 km runs near Marina Bay")
         }
     }
 

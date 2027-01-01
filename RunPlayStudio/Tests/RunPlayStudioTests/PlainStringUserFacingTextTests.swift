@@ -52,7 +52,12 @@ import Testing
     ]
 
     /// Whole files whose strings are never shown in the app's UI.
-    private static let exemptFiles: [String: String] = [:]
+    private static let exemptFiles: [String: String] = [
+        "RunPlayStudio/Sources/Services/PlainWordExamples.swift": "instructions for the on-device model",
+        "RunPlayStudio/Sources/Services/PlainWordLexicon.swift": "words that a search sentence can hold",
+        "RunPlayStudio/Sources/Services/PlainWordReader.swift": "instructions for the on-device model",
+        "RunPlayStudio/Sources/Services/PlainWordReading.swift": "instructions for the on-device model",
+    ]
 
     @Test func testStudioAndPlatformHoldNoPlainStringUserFacingText() throws {
         // Resolve symlinks on both sides: a checkout under /tmp is enumerated

@@ -32,6 +32,7 @@ private struct ManualQuerySnapshot: Equatable {
     var dataFilters: WorkoutLibraryDataFilters
     var tagFilter: WorkoutLibraryTagFilter
     var routeFilter: WorkoutLibraryRouteFilter
+    var limits: WorkoutLibraryLimits
 }
 
 /// Dedicated view model for All Runs search, filter, sort, and result state.
@@ -81,6 +82,9 @@ final class WorkoutLibraryViewModel {
     var routeFilter: WorkoutLibraryRouteFilter = .anyRoute {
         didSet { handleQueryMutation() }
     }
+    var limits: WorkoutLibraryLimits = .none {
+        didSet { handleQueryMutation() }
+    }
 
     /// Multi-select table selection (Command/Shift-click).
     var tableSelection: Set<UUID> = []
@@ -101,7 +105,8 @@ final class WorkoutLibraryViewModel {
     private var unmodifiedQuery: WorkoutLibrarySavedQuery?
     private var manualQuerySnapshot: ManualQuerySnapshot?
     private let queryService: any WorkoutLibraryQuerying
-    private let calendar: Calendar
+    let calendar: Calendar
+    let plainWordSearch: PlainWordSearch
     private let announcementPolicy: AccessibilityAnnouncementPolicy
     /// Injected clock for relative filters (tests).
     var nowProvider: () -> Date = { Date() }
@@ -111,10 +116,12 @@ final class WorkoutLibraryViewModel {
     init(
         queryService: any WorkoutLibraryQuerying = WorkoutLibraryQueryService(),
         calendar: Calendar = .current,
+        plainWordReader: PlainWordReader = .onDevice,
         announcementPolicy: AccessibilityAnnouncementPolicy
     ) {
         self.queryService = queryService
         self.calendar = calendar
+        plainWordSearch = PlainWordSearch(reader: plainWordReader)
         self.announcementPolicy = announcementPolicy
     }
 
@@ -387,6 +394,7 @@ final class WorkoutLibraryViewModel {
             dataFilters = .none
             tagFilter = .anyTags
             routeFilter = .anyRoute
+            limits = .none
         }
     }
 
@@ -399,6 +407,7 @@ final class WorkoutLibraryViewModel {
             dataFilters = .none
             tagFilter = .anyTags
             routeFilter = .anyRoute
+            limits = .none
         }
     }
 
@@ -416,7 +425,28 @@ final class WorkoutLibraryViewModel {
             dataFilters = .none
             tagFilter = .anyTags
             routeFilter = .anyRoute
+            limits = .none
         }
+    }
+
+    /// Replace the search, filters and sort order in one update.
+    func replaceQuery(searchText: String, filter: WorkoutLibraryFilter, sort: WorkoutLibrarySort) {
+        updateQueryState {
+            self.searchText = searchText
+            self.sort = sort
+            favoriteFilter = filter.favorite
+            sourceFilter = filter.source
+            dataFilters = filter.data
+            tagFilter = filter.tags
+            routeFilter = filter.route
+            limits = filter.limits ?? .none
+            (customDateStart, customDateEnd) = rememberedCustomDates(for: filter.date)
+            dateFilter = filter.date
+        }
+    }
+
+    func announce(_ event: AccessibilityAnnouncementEvent) {
+        announcementPolicy.handle(event)
     }
 
     func retryQuery() {
@@ -608,7 +638,8 @@ final class WorkoutLibraryViewModel {
             source: sourceFilter,
             data: dataFilters,
             tags: tagFilter,
-            route: routeFilter
+            route: routeFilter,
+            limits: limits.isActive ? limits : nil
         )
     }
 
@@ -623,7 +654,8 @@ final class WorkoutLibraryViewModel {
             customDateEnd: customDateEnd,
             dataFilters: dataFilters,
             tagFilter: tagFilter,
-            routeFilter: routeFilter
+            routeFilter: routeFilter,
+            limits: limits
         )
     }
 
@@ -637,6 +669,7 @@ final class WorkoutLibraryViewModel {
             customDateStart = snapshot.customDateStart
             customDateEnd = snapshot.customDateEnd
             dataFilters = snapshot.dataFilters
+            limits = snapshot.limits
             tagFilter = Self.droppingDeletedTags(from: snapshot.tagFilter, known: tags)
             routeFilter = Self.redirectingMergedGroup(
                 from: snapshot.routeFilter,
@@ -702,6 +735,7 @@ final class WorkoutLibraryViewModel {
         sourceFilter = query.filter.source
         dataFilters = query.filter.data
         tagFilter = query.filter.tags
+        limits = query.filter.limits ?? .none
         // A collection can still name a group since merged or removed; a
         // merged-away group resolves to its target.
         routeFilter = Self.redirectingMergedGroup(
@@ -796,6 +830,7 @@ final class WorkoutLibraryViewModel {
     private func scheduleQuery(force: Bool = false) {
         guard !isBatchingQueryChanges else { return }
 
+        plainWordSearch.libraryWillQuery(currentSavedQuery(), collectionID: activeCollectionID)
         queryTask?.cancel()
         queryGeneration &+= 1
         let generation = queryGeneration
