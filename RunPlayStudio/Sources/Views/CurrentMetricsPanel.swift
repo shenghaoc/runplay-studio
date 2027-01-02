@@ -10,22 +10,24 @@ struct CurrentMetricsPanel: View {
 
     var body: some View {
         HStack(spacing: AppDesign.Spacing.large) {
-            MetricDisplay(label: studioLocalized("Elapsed"), value: metrics.formattedElapsed, icon: "clock", color: AppDesign.MetricColor.duration)
-                .help("Elapsed time follows the replay clock and includes recording gaps.")
+            // The end of the row is out of sight in a narrow window.
+            MetricDisplay(label: studioLocalized("Distance"), value: metrics.formattedDistance, icon: "ruler", color: AppDesign.MetricColor.distance)
             MetricDisplay(label: studioLocalized("Active"), value: metrics.formattedActive, icon: "timer", color: AppDesign.MetricColor.duration)
                 .help("Active time remains fixed during recording gaps.")
-            MetricDisplay(label: studioLocalized("Moving (est.)"), value: metrics.formattedMoving, icon: "figure.run", color: AppDesign.MetricColor.duration)
-                .help("Moving time is estimated from route movement. Uncertain active time counts as moving.")
-            MetricDisplay(label: studioLocalized("Stopped (est.)"), value: metrics.formattedStopped, icon: "figure.stand", color: .secondary)
-                .help("Stopped time is an estimate of stationary active recording time.")
-            MetricDisplay(label: studioLocalized("Distance"), value: metrics.formattedDistance, icon: "ruler", color: AppDesign.MetricColor.distance)
             MetricDisplay(label: studioLocalized("Pace"), value: metrics.formattedPace, icon: "speedometer", color: AppDesign.MetricColor.pace)
                 .help("Pace uses active time.")
-            MetricDisplay(label: studioLocalized("Elev"), value: metrics.formattedElevation, icon: "mountain.2", color: AppDesign.MetricColor.elevation)
 
             if hasHeartRate {
                 MetricDisplay(label: studioLocalized("HR"), value: metrics.formattedHeartRate, icon: "heart.fill", color: AppDesign.MetricColor.heartRate)
             }
+
+            MetricDisplay(label: studioLocalized("Elev"), value: metrics.formattedElevation, icon: "mountain.2", color: AppDesign.MetricColor.elevation)
+            MetricDisplay(label: studioLocalized("Elapsed"), value: metrics.formattedElapsed, icon: "clock", color: AppDesign.MetricColor.duration)
+                .help("Elapsed time follows the replay clock and includes recording gaps.")
+            MetricDisplay(label: studioLocalized("Moving (est.)"), value: metrics.formattedMoving, icon: "figure.run", color: AppDesign.MetricColor.duration)
+                .help("Moving time is estimated from route movement. Uncertain active time counts as moving.")
+            MetricDisplay(label: studioLocalized("Stopped (est.)"), value: metrics.formattedStopped, icon: "figure.stand", color: .secondary)
+                .help("Stopped time is an estimate of stationary active recording time.")
 
             if hasCadence {
                 MetricDisplay(label: studioLocalized("Cad"), value: metrics.formattedCadence, icon: "shoeprints.fill", color: AppDesign.MetricColor.cadence)
