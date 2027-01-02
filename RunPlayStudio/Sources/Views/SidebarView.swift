@@ -290,6 +290,8 @@ struct WorkoutRow: View {
     }
 
     private var accentColor: Color {
+        // Red and blue cannot be seen on the selection's blue.
+        if isSelected { return .primary }
         if AverageHeartRateDisplay.value(for: workout.summary) != nil {
             return AppDesign.MetricColor.heartRate.opacity(0.6)
         }
