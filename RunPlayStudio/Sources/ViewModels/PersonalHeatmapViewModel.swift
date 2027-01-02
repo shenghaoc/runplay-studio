@@ -190,6 +190,25 @@ final class PersonalHeatmapViewModel {
         )
     }
 
+    /// The route filter, and the merges it follows.
+    struct RouteFilterState {
+        let filter: WorkoutLibraryRouteFilter
+        let mergedTargets: [UUID: UUID]
+    }
+
+    var routeFilterState: RouteFilterState {
+        RouteFilterState(filter: routeFilter, mergedTargets: mergedRouteGroupTargets)
+    }
+
+    /// Forgets the merges recorded since `earlier`, and brings its filter back
+    /// unless the user has changed the filter since `later`.
+    func restoreRouteFilter(_ earlier: RouteFilterState, ifStill later: RouteFilterState) {
+        mergedRouteGroupTargets = earlier.mergedTargets
+        if routeFilter == later.filter, routeFilter != earlier.filter {
+            routeFilter = earlier.filter
+        }
+    }
+
     /// Cache route-group membership for the route filter. Called with every
     /// organization update; a stale group selection resets to Any Route, or
     /// follows its merge target.

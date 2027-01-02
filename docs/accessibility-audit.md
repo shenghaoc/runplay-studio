@@ -46,8 +46,8 @@ for when scene focus is cleared after the main window reopens.
   persisted workout from the table context. In a field of the All Runs
   inspector it deletes text.
 - **⌘Z / ⇧⌘Z**: the system Undo and Redo items. They take back and repeat a
-  change to a run's name, notes, tags or favourite mark. A deletion is not
-  undone. While a text field or the search field has focus, they act on its
+  change to a run's name, notes, tags or favourite mark, a merge of two routes,
+  and the removal of a run from its route. A deletion is not undone. While a text field or the search field has focus, they act on its
   text, as in every Mac app. The fields of the All Runs inspector have an undo
   history of their own, so there they never reach a change to a run.
 - **⌃⌘I**: Show or Hide Inspector in the View menu, from SwiftUI's

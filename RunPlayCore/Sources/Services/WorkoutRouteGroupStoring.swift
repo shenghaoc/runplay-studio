@@ -13,8 +13,10 @@ public protocol WorkoutRouteGroupStoring: Sendable {
         policy: RouteGroupingPolicy
     ) async throws -> WorkoutLibraryStoreActor.RouteGroupAssignmentPassResult
     func renameRouteGroup(id: UUID, name: String?) async throws
-    func mergeRouteGroups(sourceID: UUID, into targetID: UUID) async throws
-    func removeWorkoutFromRouteGroup(workoutID: UUID) async throws
+    func mergeRouteGroups(sourceID: UUID, into targetID: UUID) async throws -> RouteGroupMerge
+    func undoRouteGroupMerge(_ merge: RouteGroupMerge) async throws
+    func removeWorkoutFromRouteGroup(workoutID: UUID) async throws -> RouteGroupRemoval?
+    func undoRouteGroupRemoval(_ removal: RouteGroupRemoval) async throws
     func organizationSnapshot() async -> WorkoutLibraryOrganizationSnapshot?
 }
 

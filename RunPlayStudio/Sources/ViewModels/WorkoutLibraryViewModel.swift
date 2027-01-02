@@ -293,10 +293,55 @@ final class WorkoutLibraryViewModel {
             mergedTargets: targets
         )
         if redirected != routeFilter {
+            // The open collection follows the merge too, so it is not edited.
+            if unmodifiedQuery?.filter.route == routeFilter { unmodifiedQuery?.filter.route = redirected }
             isBatchingQueryChanges = true
             routeFilter = redirected
             isBatchingQueryChanges = false
         }
+    }
+
+    /// The route filter, and the merges it follows.
+    struct RouteFilterState {
+        let filter: WorkoutLibraryRouteFilter
+        /// Whether the filter is that of All Runs, not of an open collection.
+        let isManual: Bool
+        let mergedTargets: [UUID: UUID]
+    }
+
+    var routeFilterState: RouteFilterState {
+        RouteFilterState(
+            filter: routeFilter,
+            isManual: queryContext == .manual,
+            mergedTargets: mergedRouteGroupTargets
+        )
+    }
+
+    /// Forgets the merges recorded since `earlier`, and brings its filter back
+    /// unless the user has changed the filter since `later`.
+    func restoreRouteFilter(_ earlier: RouteFilterState, ifStill later: RouteFilterState) {
+        mergedRouteGroupTargets = earlier.mergedTargets
+        // A collection opened since has put the filter of All Runs aside. One
+        // that was open before holds a filter that the edit did not change.
+        if earlier.isManual, earlier.filter != later.filter, manualQuerySnapshot?.routeFilter == later.filter {
+            manualQuerySnapshot?.routeFilter = earlier.filter
+        }
+        var restored = routeFilter == later.filter ? earlier.filter : routeFilter
+        // An open collection shows what it holds now, whenever it was opened.
+        if case .smartCollection(let id, false) = queryContext,
+           let collection = smartCollections.first(where: { $0.id == id }) {
+            restored = Self.redirectingMergedGroup(
+                from: collection.query.filter.route,
+                known: routeGroups,
+                mergedTargets: mergedRouteGroupTargets
+            )
+            unmodifiedQuery?.filter.route = restored
+        }
+        guard restored != routeFilter else { return }
+        isBatchingQueryChanges = true
+        routeFilter = restored
+        isBatchingQueryChanges = false
+        scheduleQuery(force: true)
     }
 
     /// Re-apply current route-group membership onto existing entries after an

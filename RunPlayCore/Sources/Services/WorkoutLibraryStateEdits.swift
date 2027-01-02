@@ -266,11 +266,13 @@ enum WorkoutLibraryStateEdits {
         state.routeGroups[index].name = trimmed.isEmpty ? nil : String(trimmed.prefix(120))
     }
 
+    /// Returns what the merge changed, for `undoRouteGroupMerge`.
+    @discardableResult
     static func mergeRouteGroups(
         sourceID: UUID,
         into targetID: UUID,
         in state: inout WorkoutLibraryState
-    ) throws {
+    ) throws -> RouteGroupMerge {
         guard sourceID != targetID else {
             throw WorkoutLibraryStoreError.invalidRouteGroup(coreLocalized("Cannot merge a route into itself."))
         }
@@ -281,8 +283,12 @@ enum WorkoutLibraryStateEdits {
             throw WorkoutLibraryStoreError.routeGroupNotFound(targetID)
         }
 
+        let source = state.routeGroups[sourceIndex]
+        let targetSummaryBefore = state.routeGroups[targetIndex].representativeSummary
+        var movedWorkoutIDs: Set<UUID> = []
         for index in state.routeGroupAssignments.indices {
             if state.routeGroupAssignments[index].groupID == sourceID {
+                movedWorkoutIDs.insert(state.routeGroupAssignments[index].workoutID)
                 state.routeGroupAssignments[index] = WorkoutRouteGroupAssignment(
                     workoutID: state.routeGroupAssignments[index].workoutID,
                     groupID: targetID,
@@ -292,37 +298,49 @@ enum WorkoutLibraryStateEdits {
         }
         // Saved collections on the merged-away group follow its members into
         // the surviving group instead of falling back to Any Route on open.
+        var redirectedCollectionIDs: Set<UUID> = []
         for index in state.smartCollections.indices {
             if state.smartCollections[index].query.filter.route == .group(sourceID) {
+                redirectedCollectionIDs.insert(state.smartCollections[index].id)
                 state.smartCollections[index].query.filter.route = .group(targetID)
             }
         }
-        let sourceSummary = state.routeGroups[sourceIndex].representativeSummary
-        if let sourceSummary,
-           let targetSummary = state.routeGroups[targetIndex].representativeSummary,
+        if let sourceSummary = source.representativeSummary,
+           let targetSummary = targetSummaryBefore,
            sourceSummary.ranksAbove(targetSummary) {
             state.routeGroups[targetIndex].representativeSummary = sourceSummary
         }
+        let targetSummaryAfter = state.routeGroups[targetIndex].representativeSummary
         state.routeGroups.remove(at: sourceIndex)
         state.sortRouteGroupAssignmentsDeterministically()
+        return RouteGroupMerge(
+            source: source,
+            sourceIndex: sourceIndex,
+            targetID: targetID,
+            movedWorkoutIDs: movedWorkoutIDs,
+            redirectedCollectionIDs: redirectedCollectionIDs,
+            targetSummaryBefore: targetSummaryBefore,
+            targetSummaryAfter: targetSummaryAfter
+        )
     }
 
     /// Removes one workout from its route group, keeping an evaluated-`nil`
-    /// record. Returns whether anything changed: `false` when the workout is
-    /// in no group. `bestSummary` loads the remaining members' snapshots when
+    /// record. Returns what changed, for `undoRouteGroupRemoval`: `nil` when
+    /// the workout is in no group. `bestSummary` loads the remaining members' snapshots when
     /// the group needs a new representative.
     static func removeWorkoutFromRouteGroup(
         workoutID: UUID,
         in state: inout WorkoutLibraryState,
         bestSummary: (_ workoutIDs: [UUID], _ state: WorkoutLibraryState) -> WorkoutRouteGroupSummary?
-    ) -> Bool {
+    ) -> RouteGroupRemoval? {
         guard let assignment = state.routeGroupAssignment(forWorkoutID: workoutID),
               let groupID = assignment.groupID,
               let groupIndex = state.routeGroups.firstIndex(where: { $0.id == groupID })
         else {
-            return false
+            return nil
         }
 
+        let group = state.routeGroups[groupIndex]
         state.setRouteGroupAssignment(WorkoutRouteGroupAssignment(
             workoutID: workoutID,
             groupID: nil,
@@ -333,6 +351,7 @@ enum WorkoutLibraryStateEdits {
         // was it, by rescanning the remaining members' snapshots. Bounded by
         // one group's membership; a manual action can afford it.
         let remainingMemberIDs = state.routeGroupMemberIDs(groupID: groupID)
+        var summaryAfter: WorkoutRouteGroupSummary?
         if remainingMemberIDs.isEmpty {
             state.routeGroups.remove(at: groupIndex)
         } else {
@@ -344,8 +363,14 @@ enum WorkoutLibraryStateEdits {
                 // group does not keep facts of a run that left it.
                 state.routeGroups[groupIndex].representativeSummary = bestSummary(remainingMemberIDs, state)
             }
+            summaryAfter = state.routeGroups[groupIndex].representativeSummary
         }
-        return true
+        return RouteGroupRemoval(
+            assignment: assignment,
+            group: group,
+            groupIndex: groupIndex,
+            summaryAfter: summaryAfter
+        )
     }
 
     /// Drops a deleted workout's route-group record and repairs the group it

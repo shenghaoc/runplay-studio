@@ -9006,6 +9006,22 @@
         }
       }
     },
+    "The route has changed since then." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此后路线已发生变化。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此後路線已有變更。"
+          }
+        }
+      }
+    },
     "The routes are too far apart for route-aware comparison." : {
       "localizations" : {
         "zh-Hans" : {

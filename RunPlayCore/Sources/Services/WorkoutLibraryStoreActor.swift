@@ -845,28 +845,53 @@ public actor WorkoutLibraryStoreActor {
 
     /// Merges one route group into another. Members move to the target
     /// group; the target keeps its own name, and its representative only
-    /// changes when the source's outranks it.
-    public func mergeRouteGroups(sourceID: UUID, into targetID: UUID) throws {
+    /// changes when the source's outranks it. Returns what
+    /// `undoRouteGroupMerge` needs.
+    @discardableResult
+    public func mergeRouteGroups(sourceID: UUID, into targetID: UUID) throws -> RouteGroupMerge {
         var state = try loadOrCreateState()
-        try WorkoutLibraryStateEdits.mergeRouteGroups(sourceID: sourceID, into: targetID, in: &state)
+        let merge = try WorkoutLibraryStateEdits.mergeRouteGroups(sourceID: sourceID, into: targetID, in: &state)
         try store.save(state)
         if inFlightRouteGroupAssignmentPassCount > 0 {
             routeGroupMergeJournal[sourceID] = targetID
         }
+        return merge
+    }
+
+    /// Takes a merge back: the merged-away group returns with its members and
+    /// its collections, and the best of the target's own members represents it.
+    public func undoRouteGroupMerge(_ merge: RouteGroupMerge) throws {
+        var state = try loadOrCreateState()
+        try WorkoutLibraryStateEdits.undoRouteGroupMerge(merge, in: &state) { workoutIDs, _ in
+            bestSummary(amongWorkoutIDs: workoutIDs)
+        }
+        try store.save(state)
+        routeGroupMergeJournal[merge.source.id] = nil
     }
 
     /// Removes one workout from its route group. The workout's record keeps
     /// a `nil` group ID — evaluated and deliberately ungrouped — so no later
-    /// pass re-adds it. An emptied group is removed.
-    public func removeWorkoutFromRouteGroup(workoutID: UUID) throws {
+    /// pass re-adds it. An emptied group is removed. Returns what
+    /// `undoRouteGroupRemoval` needs, `nil` when the workout is in no group.
+    @discardableResult
+    public func removeWorkoutFromRouteGroup(workoutID: UUID) throws -> RouteGroupRemoval? {
         var state = try loadOrCreateState()
-        let changed = WorkoutLibraryStateEdits.removeWorkoutFromRouteGroup(
+        let removal = WorkoutLibraryStateEdits.removeWorkoutFromRouteGroup(
             workoutID: workoutID,
             in: &state
         ) { workoutIDs, _ in
             bestSummary(amongWorkoutIDs: workoutIDs)
         }
-        guard changed else { return }
+        guard let removal else { return nil }
+        try store.save(state)
+        return removal
+    }
+
+    /// Puts a removed workout back on its route, and brings back a route that
+    /// the removal emptied.
+    public func undoRouteGroupRemoval(_ removal: RouteGroupRemoval) throws {
+        var state = try loadOrCreateState()
+        try WorkoutLibraryStateEdits.undoRouteGroupRemoval(removal, in: &state)
         try store.save(state)
     }
 
