@@ -396,6 +396,7 @@ struct ContentView: View {
         case .workout:
             if let workout = appState.selectedWorkout {
                 WorkoutDetailView(workout: workout, appState: appState)
+                    .navigationTitle(workout.displayName)
                     .focusedSceneValue(\.exportActions, exportCommandRelay.actions(for: workout))
                     .toolbar {
                         ToolbarItemGroup(placement: .primaryAction) {
