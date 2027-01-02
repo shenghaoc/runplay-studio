@@ -102,33 +102,34 @@ struct SegmentRow: View {
     let segment: SegmentHighlight
 
     var body: some View {
-        VStack(alignment: .leading, spacing: AppDesign.Spacing.xxSmall) {
-            HStack(spacing: AppDesign.Spacing.xxSmall) {
-                Image(systemName: segment.type.icon)
-                    .font(AppDesign.Typography.compactLabel)
-                    .foregroundStyle(segmentColor)
+        // The list gives every label's icon the same width.
+        Label {
+            VStack(alignment: .leading, spacing: AppDesign.Spacing.xxSmall) {
                 Text(segment.displayTitle())
                     .font(AppDesign.Typography.compactMetric)
-                    .foregroundStyle(.primary)
                     .lineLimit(1)
-            }
 
-            Text(segment.displaySubtitle())
+                Text(segment.displaySubtitle())
+                    .font(AppDesign.Typography.compactLabel)
+                    .foregroundStyle(.secondary)
+
+                HStack(spacing: AppDesign.Spacing.large) {
+                    Label(segment.formattedDistance, systemImage: "ruler")
+                    Label(segment.durationLabel, systemImage: "timer")
+                    if !segment.formattedElevation.isEmpty {
+                        Label(segment.formattedElevation, systemImage: "mountain.2")
+                    }
+                    if let power = segment.averagePowerWatts {
+                        Label(DisplayFormatter.formatPower(power), systemImage: "bolt.fill")
+                    }
+                }
+                .labelStyle(.titleAndIcon)
                 .font(AppDesign.Typography.compactLabel)
                 .foregroundStyle(.secondary)
-
-            HStack(spacing: AppDesign.Spacing.small) {
-                Label(segment.formattedDistance, systemImage: "ruler")
-                Label(segment.durationLabel, systemImage: "timer")
-                if !segment.formattedElevation.isEmpty {
-                    Label(segment.formattedElevation, systemImage: "mountain.2")
-                }
-                if let power = segment.averagePowerWatts {
-                    Label(DisplayFormatter.formatPower(power), systemImage: "bolt.fill")
-                }
             }
-            .font(AppDesign.Typography.compactLabel)
-            .foregroundStyle(.secondary)
+        } icon: {
+            Image(systemName: segment.type.icon)
+                .foregroundStyle(segmentColor)
         }
         .padding(.vertical, AppDesign.Spacing.xxSmall)
     }
