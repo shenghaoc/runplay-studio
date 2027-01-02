@@ -498,7 +498,7 @@ struct MetricsChartView: View {
         return HStack(spacing: AppDesign.Spacing.small) {
             Text("Jump to")
                 .font(AppDesign.Typography.compactMetric)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
 
             TextField("km", text: $seekDistance.text)
                 .font(AppDesign.Typography.monoCaption)

@@ -291,7 +291,7 @@ struct ComparisonMapView: View {
                 if commonDistance > 0 {
                     Text(verbatim: "/ \(end)")
                         .font(AppDesign.Typography.compactLabel)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                 }
             },
             detail: { EmptyView() },
@@ -393,7 +393,7 @@ struct ComparisonMapView: View {
             HStack {
                 title
                     .font(AppDesign.Typography.compactLabel)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                 Spacer()
                 readout()
             }
@@ -453,7 +453,7 @@ struct ComparisonMapView: View {
                 Text("Delta")
             }
             .font(AppDesign.Typography.compactLabel)
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(.secondary)
 
             ForEach(rows, id: \.label) { row in
                 GridRow {
@@ -470,7 +470,7 @@ struct ComparisonMapView: View {
     private func metricLabel(_ label: String) -> some View {
         Text(label)
             .font(AppDesign.Typography.compactLabel)
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 

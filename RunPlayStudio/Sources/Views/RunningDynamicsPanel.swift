@@ -28,13 +28,13 @@ struct RunningDynamicsPanel: View {
                 if let provenance = RunningDynamicsPanel.provenanceText(for: workout) {
                     Text(provenance)
                         .font(AppDesign.Typography.compactLabel)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                 }
 
                 ForEach(workout.developerFieldSummary?.notes ?? [], id: \.self) { note in
                     Text(note)
                         .font(AppDesign.Typography.compactLabel)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                 }
             }
             .padding(.top, AppDesign.Spacing.small)

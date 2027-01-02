@@ -127,7 +127,7 @@ struct CompareView: View {
             HStack(spacing: AppDesign.Spacing.large) {
                 Text("Alignment")
                     .font(AppDesign.Typography.compactLabel)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
 
                 Picker("Alignment", selection: Binding(
                     get: { vm.alignmentMode },
@@ -288,7 +288,7 @@ struct CompareView: View {
                     .foregroundStyle(AppDesign.comparisonOrange)
                 Text("vs.")
                     .font(AppDesign.Typography.compactLabel)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
             }
 
             comparisonPickerSection
@@ -306,7 +306,7 @@ struct CompareView: View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.xxSmall) {
             Text("Primary Run")
                 .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
             Text(appState.selectedWorkout?.displayName ?? studioLocalized("None"))
                 .font(.subheadline)
                 .fontWeight(.semibold)
@@ -325,7 +325,7 @@ struct CompareView: View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.xxSmall) {
             Text("Compare With")
                 .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
 
             if comparison.availableForComparison.isEmpty {
                 if appState.workouts.count < 2 {
@@ -340,7 +340,7 @@ struct CompareView: View {
                 } else {
                     Text("No other workouts")
                         .font(.subheadline)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                 }
             } else {
                 comparisonMenu
@@ -536,7 +536,7 @@ struct DeltaCard: View {
         VStack(spacing: AppDesign.Spacing.xxSmall) {
             Text(label)
                 .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
             Text(value)
                 .font(AppDesign.Typography.metricValue.monospacedDigit())
                 .multilineTextAlignment(.center)

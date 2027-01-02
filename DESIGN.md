@@ -113,7 +113,7 @@ The palette is vibrant and semantic. Each color tells something about the data i
 - **Section Headline** (.headline, semibold): Panel titles, section headers. Secondary color.
 - **Metric Value** (.callout, semibold, monospaced): Data values in badges and cards. Primary color.
 - **Table Value** (.body, monospaced): All columns of a main table, such as All Runs, Records and the splits. Primary color.
-- **Metric Label** (.caption, medium): Labels beside or beneath metric values. Tertiary color.
+- **Metric Label** (.caption, medium): Labels beside or beneath metric values. Secondary color.
 - **Compact Metric** (`caption`, medium): Tight-space values in comparison badges and sidebar rows.
 - **Compact Label** (`caption2`, medium): The smallest text tier — sidebar metadata, pill labels, chart axis labels.
 
@@ -140,7 +140,7 @@ All surfaces are flat at rest. No component has a shadow. This keeps the interfa
 The core data atom: label + value + optional icon. Only the icon has the semantic color.
 - A vertical stack, icon above value above label, in compact contexts such as the live metrics panel.
 - Value text always uses `.monospacedDigit()` for precise comparison.
-- Labels always use tertiary foreground style, in the case of the text: no `.textCase(.uppercase)`.
+- Labels use the secondary foreground style, in the case of the text: no `.textCase(.uppercase)`. Text never uses the tertiary or quaternary style, because it is too faint to read at these sizes. A decorative icon or separator may.
 - No small heading above a title that repeats where the user is ("WORKOUT", "COMPARE").
 - The window title names the page; the page does not repeat it. A count of runs or routes is the window subtitle. A page of one run keeps the app name, because its header names the run.
 - A page has at most one sentence of explanation, above its filters. Filters start at the leading edge.

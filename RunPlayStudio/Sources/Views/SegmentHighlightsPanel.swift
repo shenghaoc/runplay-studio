@@ -31,7 +31,7 @@ struct SegmentHighlightsPanel: View {
             if segments.isEmpty {
                 Text("No segments detected")
                     .font(AppDesign.Typography.secondary)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .padding(.vertical, AppDesign.Spacing.xSmall)
             } else {
                 List(selection: selection) {

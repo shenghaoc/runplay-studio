@@ -245,7 +245,7 @@ struct TrendsView: View {
             if let caption {
                 Text(caption)
                     .font(AppDesign.Typography.compactLabel)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
             }
         }
     }
@@ -402,7 +402,7 @@ struct TrendsView: View {
     private var notes: some View {
         Text("A run counts in the period it starts in, and ascent uses corrected elevation when available.")
             .font(AppDesign.Typography.compactLabel)
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
