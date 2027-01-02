@@ -24,6 +24,7 @@ struct PersonalRecordsView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(AppDesign.panelBackground)
+        .navigationTitle("Records")
         .onAppear { viewModel.refreshPersonalRecords() }
         .onChange(of: appState.workouts.count) {
             viewModel.refreshPersonalRecords()
@@ -35,14 +36,10 @@ struct PersonalRecordsView: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: AppDesign.Spacing.xSmall) {
-                Text("Records")
-                    .font(AppDesign.Typography.heading2)
-                Text("Your best results in the selected runs, with paused time counted, like a race clock.")
-                    .font(AppDesign.Typography.compactLabel)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            Text("Your best results in the selected runs, with paused time counted, like a race clock.")
+                .font(AppDesign.Typography.compactLabel)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer()
             if viewModel.isComputing {
                 ProgressView()
@@ -50,7 +47,7 @@ struct PersonalRecordsView: View {
                     .accessibilityLabel("Updating records")
             }
         }
-        .padding(AppDesign.Spacing.xLarge)
+        .padding([.horizontal, .top], AppDesign.Spacing.xLarge)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(viewModel.accessibilitySummary()?.spokenSummary ?? studioLocalized("Personal records"))
     }
@@ -79,7 +76,7 @@ struct PersonalRecordsView: View {
             }
         }
         .pickerStyle(.menu)
-        .frame(maxWidth: 240)
+        .frame(maxWidth: 240, alignment: .leading)
         .help("Limit records to the whole library, the current All Runs query, or one smart collection")
     }
 
@@ -182,37 +179,32 @@ struct PersonalRecordsView: View {
         Table(viewModel.snapshot?.rows ?? [], selection: $selectedCategory) {
             TableColumn("Record") { row in
                 Text(row.category.displayName)
-                    .font(AppDesign.Typography.sectionHeadline)
             }
-            .width(min: 140, ideal: 180)
+            .width(min: 170, ideal: 170)
 
             TableColumn("Time / Value") { row in
                 Text(row.best?.valueText(for: row.category) ?? "—")
-                    .font(AppDesign.Typography.metricValue)
                     .monospacedDigit()
                     .foregroundStyle(row.best == nil ? .secondary : .primary)
             }
-            .width(min: 90, ideal: 110)
+            .width(min: 80, ideal: 80)
 
             TableColumn("Heart Rate") { row in
                 Text(heartRateText(for: row))
-                    .font(AppDesign.Typography.metricValue)
                     .monospacedDigit()
                     .foregroundStyle(row.best?.averageHeartRateBPM == nil ? .secondary : .primary)
             }
-            .width(min: 70, ideal: 80)
+            .width(min: 70, ideal: 70)
 
             TableColumn("Date") { row in
                 Text(row.best.map { Self.dateText($0.date) } ?? "—")
-                    .font(AppDesign.Typography.compactLabel)
                     .monospacedDigit()
                     .foregroundStyle(row.best == nil ? .secondary : .primary)
             }
-            .width(min: 100, ideal: 110)
+            .width(min: 110, ideal: 110)
 
             TableColumn("Workout") { row in
                 Text(row.best?.workoutName ?? studioLocalized("Not attempted"))
-                    .font(AppDesign.Typography.compactLabel)
                     .foregroundStyle(row.best == nil ? .secondary : .primary)
                     .lineLimit(1)
                     .truncationMode(.middle)

@@ -31,6 +31,7 @@ struct CompareView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppDesign.workspaceBackground)
+        .navigationTitle("Compare")
     }
 
     // MARK: - Content

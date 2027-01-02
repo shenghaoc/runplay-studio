@@ -84,7 +84,7 @@ struct PNGSummaryExportSheet: View {
                 }
             }
 
-            Section("Appearance") {
+            Section {
                 Picker("Appearance", selection: $viewModel.configuration.appearance) {
                     ForEach(PNGSummaryExportAppearance.allCases, id: \.self) { appearance in
                         Text(appearance.displayName).tag(appearance)
@@ -94,7 +94,7 @@ struct PNGSummaryExportSheet: View {
                 .accessibilityLabel("Export appearance")
             }
 
-            Section("Route Color") {
+            Section {
                 Picker("Route Color", selection: $viewModel.configuration.routeColorMode) {
                     ForEach(WorkoutRouteColorMode.allCases, id: \.self) { mode in
                         Text(mode.displayName)

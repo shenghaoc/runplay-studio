@@ -465,7 +465,7 @@ private struct StandingRecordsBadgesRow: View {
         }
         return VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
             ForEach(rows.indices, id: \.self) { index in
-                HStack(spacing: AppDesign.Spacing.medium) {
+                HStack(spacing: AppDesign.Spacing.xLarge) {
                     chips(rows[index])
                     Spacer(minLength: 0)
                 }
@@ -487,10 +487,6 @@ private struct StandingRecordsBadgesRow: View {
                     .font(AppDesign.Typography.compactLabel.weight(.semibold).monospacedDigit())
             }
             .fixedSize()
-            .padding(.horizontal, AppDesign.Spacing.medium)
-            .padding(.vertical, AppDesign.Spacing.xxSmall)
-            .background(AppDesign.panelBackground)
-            .clipShape(Capsule())
             .help("This run currently holds the whole-library \(badge.category.displayName.lowercased()) record. Runs whose records were later beaten show no badge; their history is in the Records workspace.")
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(badge.category.displayName) record")
@@ -688,18 +684,6 @@ private struct TabBarView: View {
             .labelsHidden()
 
             Spacer()
-        }
-        // The window subtitle describes the selected tab; beside the tabs the
-        // grey text would read as a disabled button.
-        .navigationSubtitle(tabContext)
-    }
-
-    private var tabContext: String {
-        switch selectedTab {
-        case .overview: return studioLocalized("Route replay")
-        case .charts: return studioLocalized("Use Jump to distance or chart accessibility actions to seek")
-        case .splits: return studioLocalized("Kilometer breakdown")
-        case .segments: return studioLocalized("Detected highlights")
         }
     }
 }

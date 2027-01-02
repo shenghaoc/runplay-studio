@@ -147,7 +147,8 @@ The core data atom: label + value + optional icon. Only the icon has the semanti
 - Value text always uses `.monospacedDigit()` for precise comparison.
 - Labels always use tertiary foreground style, in the case of the text: no `.textCase(.uppercase)`.
 - No small heading above a title that repeats where the user is ("WORKOUT", "COMPARE").
-- A page has at most one sentence of explanation under its title.
+- The window title names the page; the page does not repeat it. A count of runs or routes is the window subtitle. A page of one run keeps the app name, because its header names the run.
+- A page has at most one sentence of explanation, above its filters. Filters start at the leading edge.
 
 ### Cards / Panels
 - **Corner Style:** 12pt radius for panels, 8pt for cards, 6pt for badges and tags.

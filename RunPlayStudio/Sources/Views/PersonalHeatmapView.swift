@@ -20,7 +20,6 @@ struct PersonalHeatmapView: View {
         // map absorbs the difference instead.
         VStack(spacing: 0) {
             header
-            Divider()
             filterBar
             Divider()
             statisticsRow
@@ -33,6 +32,7 @@ struct PersonalHeatmapView: View {
             legend
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .navigationTitle("Personal Heatmap")
         .onAppear {
             viewModel.refresh(workouts: appState.workouts)
         }
@@ -85,14 +85,10 @@ struct PersonalHeatmapView: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: AppDesign.Spacing.xSmall) {
-                Text("Personal Heatmap")
-                    .font(AppDesign.Typography.heading2)
-                Text("Local coverage across your workout library. Intensity is distinct runs per cell, not GPS sample density.")
-                    .font(AppDesign.Typography.compactLabel)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            Text("Local coverage across your workout library. Intensity is distinct runs per cell, not GPS sample density.")
+                .font(AppDesign.Typography.compactLabel)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer()
             if viewModel.isComputing {
                 ProgressView()
@@ -100,7 +96,7 @@ struct PersonalHeatmapView: View {
                     .accessibilityLabel("Updating heatmap")
             }
         }
-        .padding(AppDesign.Spacing.xLarge)
+        .padding([.horizontal, .top], AppDesign.Spacing.xLarge)
         .accessibilityElement(children: .combine)
     }
 
@@ -118,6 +114,7 @@ struct PersonalHeatmapView: View {
                 customRangeRow
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, AppDesign.Spacing.xLarge)
         .padding(.vertical, AppDesign.Spacing.medium)
     }
@@ -281,7 +278,6 @@ struct PersonalHeatmapView: View {
             // until the button's other accessibility changes.
             .accessibilityLabel("Route filter")
         }
-        .menuStyle(.borderlessButton)
         .routeMenuSizing(truncating: truncating)
         .help("Restrict the heatmap to one route")
         .accessibilityLabel("Route filter")
@@ -536,13 +532,8 @@ struct PersonalHeatmapView: View {
                         .monospacedDigit()
                 }
             }
-
-            Spacer()
-
-            Text("Distinct workouts per cell · local only")
-                .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(.tertiary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, AppDesign.Spacing.xLarge)
         .padding(.vertical, AppDesign.Spacing.medium)
         .accessibilityElement(children: .combine)

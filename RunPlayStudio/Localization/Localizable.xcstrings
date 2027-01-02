@@ -2600,22 +2600,6 @@
         }
       }
     },
-    "Analyzing routes" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在分析路线"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在分析路線"
-          }
-        }
-      }
-    },
     "Analyzing routes…" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5330,22 +5314,6 @@
         }
       }
     },
-    "Detected highlights" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "检测到的关键路段"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "偵測到的關鍵路段"
-          }
-        }
-      }
-    },
     "Device" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5582,22 +5550,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "距離分段由 RunPlay Studio 計算。記錄圈來自來源檔案。"
-          }
-        }
-      }
-    },
-    "Distinct workouts per cell · local only" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每个网格的不重复运动数 · 仅限本地"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每個網格的不重複運動數 · 僅限本機"
           }
         }
       }
@@ -9236,22 +9188,6 @@
         }
       }
     },
-    "Kilometer breakdown" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每公里明细"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每公里明細"
-          }
-        }
-      }
-    },
     "Kilometer split table (⌘3)" : {
       "localizations" : {
         "zh-Hans" : {
@@ -10978,6 +10914,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尚無路線"
+          }
+        }
+      }
+    },
+    "No Route Selected" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未选择路线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未選擇路線"
           }
         }
       }
@@ -13754,22 +13706,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "路線名稱"
-          }
-        }
-      }
-    },
-    "Route replay" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "路线回放"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "路線回放"
           }
         }
       }
@@ -17073,22 +17009,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用距離對齊"
-          }
-        }
-      }
-    },
-    "Use Jump to distance or chart accessibility actions to seek" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用“跳转到指定距离”或图表辅助功能操作进行定位"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用「跳至指定距離」或圖表輔助使用動作進行定位"
           }
         }
       }
