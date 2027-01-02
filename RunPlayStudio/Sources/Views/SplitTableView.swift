@@ -34,8 +34,6 @@ struct SplitTableView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
-            header
-
             if showsModeSelector {
                 Picker("Interval type", selection: $mode) {
                     ForEach(IntervalMode.allCases) { option in
@@ -96,12 +94,6 @@ struct SplitTableView: View {
         if recordedLaps.isEmpty { return .distanceSplits }
         return mode
     }
-
-    private var header: some View {
-        Text(effectiveMode == .recordedLaps ? "Recorded Laps" : "Splits")
-            .font(AppDesign.Typography.sectionHeadline)
-            .foregroundStyle(.secondary)
-    }
 }
 
 // MARK: - Distance splits
@@ -111,17 +103,13 @@ private struct GradeAdjustedPaceSummary: View {
     let paceSecondsPerKilometer: Double
 
     var body: some View {
-        VStack(alignment: .leading, spacing: AppDesign.Spacing.xxSmall) {
-            HStack(spacing: AppDesign.Spacing.medium) {
-                Text("Grade-adjusted pace (estimate)")
-                Text(DisplayFormatter.formatPace(paceSecondsPerKilometer))
-                    .monospacedDigit()
-            }
-            .font(AppDesign.Typography.metricValue)
-            Text("The flat-ground pace that would take about the same effort in a race, from the corrected elevation.")
-                .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(.secondary)
+        HStack(spacing: AppDesign.Spacing.medium) {
+            Text("Grade-adjusted pace (estimate)")
+            Text(DisplayFormatter.formatPace(paceSecondsPerKilometer))
+                .monospacedDigit()
         }
+        .font(AppDesign.Typography.metricValue)
+        .help("The flat-ground pace that would take about the same effort in a race, from the corrected elevation.")
         .accessibilityElement(children: .combine)
     }
 }
@@ -445,8 +433,7 @@ private struct RecordedLapsTableView: View {
 
     private func metric(_ text: String) -> some View {
         Text(text)
-            .font(AppDesign.Typography.compactMetric.monospacedDigit())
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            .monospacedDigit()
     }
 
     private func isCurrentLap(_ lap: RecordedLap) -> Bool {
