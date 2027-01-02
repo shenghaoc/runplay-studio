@@ -11302,22 +11302,6 @@
         }
       }
     },
-    "Not a favourite" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未收藏"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未收藏"
-          }
-        }
-      }
-    },
     "Not a GPX, TCX, FIT, JSON or ZIP file: %@." : {
       "localizations" : {
         "zh-Hans" : {
