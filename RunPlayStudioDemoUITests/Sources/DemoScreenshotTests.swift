@@ -28,7 +28,7 @@ nonisolated final class DemoScreenshotTests: XCTestCase {
     /// The comparison of the two bundled runs at one distance.
     @MainActor func testCaptureComparisonWindow() throws {
         // The comparison is taller than the screen. At this size, its end
-        // starts with the alignment controls, so scrolling there cuts nothing.
+        // starts with the legend, so scrolling there cuts nothing.
         let app = try launch(windowFrame: "40 40 1400 850")
         let compare = app.toolbars.buttons["Compare"].firstMatch
         XCTAssertTrue(compare.waitForExistence(timeout: 30), "a run should be open")
@@ -40,13 +40,6 @@ nonisolated final class DemoScreenshotTests: XCTestCase {
             .withOffset(CGVector(dx: -6, dy: 0))
             .scroll(byDeltaX: 0, deltaY: -1000)
 
-        // The fitted routes pass under the legend, so move the map.
-        let map = try waitForMap("Comparison route map", in: app)
-        let grab = map.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.9))
-        grab.click(
-            forDuration: 0.2, thenDragTo: grab.withOffset(CGVector(dx: 45, dy: 24)),
-            withVelocity: .slow, thenHoldForDuration: 0.5
-        )
         // The scroll bar stays while the pointer is on it.
         app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.09, dy: 0.8)).hover()
         _ = try waitForMap("Comparison route map", in: app)

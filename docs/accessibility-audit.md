@@ -161,7 +161,9 @@ Timer ticks never announce.
 
 ## Comparison accessibility
 
-- Legend, distance slider, and metrics row expose selected distance and deltas.
+- The distance slider and metrics row expose selected distance and deltas.
+- The legend is above the map. It speaks the whole name, date and start time of
+  each run, also when a long name is cut on screen.
 - Warnings retain symbol + text.
 - End Comparison / Compare runs toolbar controls use clear spoken names.
 - The comparison alignment picker announces Distance vs Route-Aware.
