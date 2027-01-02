@@ -3386,22 +3386,6 @@
         }
       }
     },
-    "Chart summary" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "图表摘要"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "圖表摘要"
-          }
-        }
-      }
-    },
     "Charts" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6332,22 +6316,6 @@
         }
       }
     },
-    "Export All (CSV)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全部导出（CSV）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全部匯出（CSV）"
-          }
-        }
-      }
-    },
     "Export appearance" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6408,22 +6376,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將偵測到的路段匯出為 CSV"
-          }
-        }
-      }
-    },
-    "Export Distance Splits (CSV)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导出距离分段（CSV）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯出距離分段（CSV）"
           }
         }
       }
@@ -6524,18 +6476,18 @@
         }
       }
     },
-    "Export PNG" : {
+    "Export PNG…" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "导出 PNG"
+            "value" : "导出 PNG…"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "匯出 PNG"
+            "value" : "匯出 PNG…"
           }
         }
       }
@@ -6556,22 +6508,6 @@
         }
       }
     },
-    "Export Recorded Laps (CSV)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导出记录圈（CSV）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯出記錄圈（CSV）"
-          }
-        }
-      }
-    },
     "Export Route Replay" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6588,22 +6524,6 @@
         }
       }
     },
-    "Export Route Replay (MP4)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导出路线回放（MP4）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯出路線回放（MP4）"
-          }
-        }
-      }
-    },
     "Export route replay as MP4 video" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6616,22 +6536,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將路線回放匯出為 MP4 影片"
-          }
-        }
-      }
-    },
-    "Export Segments (CSV)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导出路段（CSV）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯出路段（CSV）"
           }
         }
       }
@@ -6684,22 +6588,6 @@
         }
       }
     },
-    "Export Summary (JSON)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导出摘要（JSON）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯出摘要（JSON）"
-          }
-        }
-      }
-    },
     "Export Summary Card" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6712,22 +6600,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匯出摘要卡片"
-          }
-        }
-      }
-    },
-    "Export Summary Card (PNG)" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导出摘要卡片（PNG）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "匯出摘要卡片（PNG）"
           }
         }
       }
@@ -9558,18 +9430,18 @@
         }
       }
     },
-    "Local coverage across your workout library. Intensity is distinct runs per cell, not GPS sample density." : {
+    "The stronger the color, the more of your runs passed here." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "根据你的整个运动资料库在本地生成的覆盖范围。强度表示每个网格内不同跑步的数量，而非 GPS 采样密度。"
+            "value" : "颜色越浓，表示经过此处的跑步越多。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "根據你的整個運動資料庫在本機產生的覆蓋範圍。強度表示每個網格內不同跑步的數量，而非 GPS 取樣密度。"
+            "value" : "顏色越濃，表示經過此處的跑步越多。"
           }
         }
       }
@@ -11298,22 +11170,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的所有運動都沒有開始日期，因此無法放到時間軸上。"
-          }
-        }
-      }
-    },
-    "Not a favourite" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未收藏"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未收藏"
           }
         }
       }

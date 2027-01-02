@@ -132,11 +132,13 @@ struct WorkoutVideoExportSheet: View {
                     }
                 }
             }
-            ExportStatusLine(
-                isBusy: viewModel.isBusy,
-                text: statusText,
-                accessibilityLabel: statusAccessibilityLabel
-            )
+            if viewModel.hasExportStatus {
+                ExportStatusLine(
+                    isBusy: viewModel.isBusy,
+                    text: statusText,
+                    accessibilityLabel: statusAccessibilityLabel
+                )
+            }
             VideoExportProgressBar(model: viewModel)
         }
     }
@@ -181,6 +183,7 @@ struct WorkoutVideoExportSheet: View {
                 if viewModel.isPreparingPoster, viewModel.posterImage != nil {
                     ProgressView()
                         .controlSize(.regular)
+                        .accessibilityLabel("Preparing map and preview…")
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

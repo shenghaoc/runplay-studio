@@ -38,36 +38,36 @@ struct ExportView: View {
     var body: some View {
         Menu {
             Button(action: { exportJSON() }) {
-                Label("Export Summary (JSON)", systemImage: "doc.text")
+                Label("Summary (JSON)…", systemImage: "doc.text")
             }
             .accessibilityLabel("Export workout summary as JSON")
 
             Button(action: { exportSplitsCSV() }) {
-                Label("Export Distance Splits (CSV)", systemImage: "tablecells")
+                Label("Distance Splits (CSV)…", systemImage: "tablecells")
             }
             .accessibilityLabel("Export calculated kilometer splits as CSV")
 
             if !workout.recordedLaps.isEmpty {
                 Button(action: { exportRecordedLapsCSV() }) {
-                    Label("Export Recorded Laps (CSV)", systemImage: "flag.checkered")
+                    Label("Recorded Laps (CSV)…", systemImage: "flag.checkered")
                 }
                 .accessibilityLabel("Export source-recorded laps as CSV")
             }
 
             Button(action: { exportSegmentsCSV() }) {
-                Label("Export Segments (CSV)", systemImage: "chart.xyaxis.line")
+                Label("Segments (CSV)…", systemImage: "chart.xyaxis.line")
             }
             .accessibilityLabel("Export detected segments as CSV")
 
             Divider()
 
             Button(action: { openPNGSheet() }) {
-                Label("Export Summary Card (PNG)", systemImage: "photo")
+                Label("Summary Card (PNG)…", systemImage: "photo")
             }
             .accessibilityLabel("Export summary card as PNG image")
 
             Button(action: { openVideoSheet() }) {
-                Label("Export Route Replay (MP4)", systemImage: "square.stack.3d.down.right")
+                Label("Route Replay (MP4)…", systemImage: "square.stack.3d.down.right")
             }
             .disabled(!canExportVideo)
             .help(videoExportHelp)
@@ -79,7 +79,7 @@ struct ExportView: View {
             Divider()
 
             Button(action: { exportCombinedCSV() }) {
-                Label("Export All (CSV)", systemImage: "doc.plaintext")
+                Label("All (CSV)…", systemImage: "doc.plaintext")
             }
             .accessibilityLabel("Export distance splits, recorded laps, and segments as combined CSV")
         } label: {

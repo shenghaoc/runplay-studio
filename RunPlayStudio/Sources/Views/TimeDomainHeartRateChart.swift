@@ -64,16 +64,6 @@ struct TimeDomainHeartRateChart: View {
             .accessibilityValue(model.spokenSummary)
             .frame(height: 180)
             .padding(.horizontal)
-
-            // Always-visible summary for VoiceOver and sighted keyboard users,
-            // as on the distance charts.
-            Text(model.spokenSummary)
-                .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal)
-                .accessibilityLabel("Chart summary")
-                .accessibilityValue(model.spokenSummary)
         }
     }
 }

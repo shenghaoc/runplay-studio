@@ -116,6 +116,12 @@ final class WorkoutVideoExportViewModel: Identifiable {
         encodedVideo.map(SharedReplayVideo.init(video:))
     }
 
+    /// Whether the sheet has a status to show. Before an export, the preview
+    /// shows its own progress and nothing waits for a destination yet.
+    var hasExportStatus: Bool {
+        isExporting || sharedVideo != nil || phase == .cancelled || phase == .failed
+    }
+
     var isBusy: Bool {
         isExporting || isPreparingPoster
     }

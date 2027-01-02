@@ -575,18 +575,14 @@ private struct WorkoutHeaderView: View {
     }
 
     private func metrics(labelsWrap: Bool) -> some View {
+        // The values that most people look for come first, because the end of
+        // the row is out of sight in a narrow window.
         // A label that wraps must not lift its value out of the row.
-        HStack(alignment: .top, spacing: AppDesign.Spacing.xxxLarge) {
+        HStack(alignment: .top, spacing: labelsWrap ? AppDesign.Spacing.xxxLarge : AppDesign.Spacing.large) {
             headerMetric(
                 studioLocalized("Distance"),
                 workout.summary.formattedDistance,
                 help: DistanceProvenancePresentation.distanceHelp(for: workout),
-                labelsWrap: labelsWrap
-            )
-            headerMetric(
-                studioLocalized("Elapsed"),
-                workout.summary.formattedElapsed,
-                help: studioLocalized("Elapsed time includes pauses and recording gaps."),
                 labelsWrap: labelsWrap
             )
             headerMetric(
@@ -596,23 +592,19 @@ private struct WorkoutHeaderView: View {
                 labelsWrap: labelsWrap
             )
             headerMetric(
-                studioLocalized("Moving (est.)"),
-                workout.summary.formattedMoving,
-                help: studioLocalized("Estimated moving time. Uncertain active intervals count as moving."),
-                labelsWrap: labelsWrap
-            )
-            headerMetric(
-                studioLocalized("Moving Pace (est.)"),
-                workout.summary.formattedMovingPace,
-                help: studioLocalized("Estimated pace while moving. The canonical Pace remains active-time based."),
-                labelsWrap: labelsWrap
-            )
-            headerMetric(
                 studioLocalized("Pace"),
                 workout.summary.formattedPace,
                 help: studioLocalized("Pace uses active time and excludes recording gaps."),
                 labelsWrap: labelsWrap
             )
+            if let heartRate = AverageHeartRateDisplay.value(for: workout.summary) {
+                headerMetric(
+                    studioLocalized("Avg HR"),
+                    DisplayFormatter.formatHeartRate(heartRate),
+                    help: studioLocalized("Average recorded heart rate."),
+                    labelsWrap: labelsWrap
+                )
+            }
             headerMetric(
                 String(
                     localized: "workout.header.elevation_gain",
@@ -628,14 +620,24 @@ private struct WorkoutHeaderView: View {
                     : studioLocalized("Elevation analysis is unavailable for this workout."),
                 labelsWrap: labelsWrap
             )
-            if let heartRate = AverageHeartRateDisplay.value(for: workout.summary) {
-                headerMetric(
-                    studioLocalized("Avg HR"),
-                    DisplayFormatter.formatHeartRate(heartRate),
-                    help: studioLocalized("Average recorded heart rate."),
-                    labelsWrap: labelsWrap
-                )
-            }
+            headerMetric(
+                studioLocalized("Moving (est.)"),
+                workout.summary.formattedMoving,
+                help: studioLocalized("Estimated moving time. Uncertain active intervals count as moving."),
+                labelsWrap: labelsWrap
+            )
+            headerMetric(
+                studioLocalized("Moving Pace (est.)"),
+                workout.summary.formattedMovingPace,
+                help: studioLocalized("Estimated pace while moving. The canonical Pace remains active-time based."),
+                labelsWrap: labelsWrap
+            )
+            headerMetric(
+                studioLocalized("Elapsed"),
+                workout.summary.formattedElapsed,
+                help: studioLocalized("Elapsed time includes pauses and recording gaps."),
+                labelsWrap: labelsWrap
+            )
         }
     }
 

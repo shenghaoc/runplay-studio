@@ -863,12 +863,25 @@ struct WorkoutLibraryView: View {
         }
     }
 
+    private func favoriteButton(for entry: WorkoutLibraryEntry) -> some View {
+        let canChange = organization.canFavorite(entry)
+        let action = entry.isFavorite ? Text("Remove from Favourites") : Text("Add to Favourites")
+        return Button {
+            Task { await organization.setFavorite(!entry.isFavorite, workoutID: entry.id) }
+        } label: {
+            Image(systemName: entry.isFavorite ? "star.fill" : "star")
+                .foregroundStyle(entry.isFavorite ? Color.yellow : Color.secondary)
+        }
+        .buttonStyle(.borderless)
+        .disabled(!canChange)
+        .help(canChange ? action : Text("Favourites apply to imported library workouts, not bundled demos."))
+        .accessibilityLabel(action)
+    }
+
     private var libraryTable: some View {
         Table(viewModel.matchingEntries, selection: $viewModel.tableSelection, sortOrder: $viewModel.columnSort) {
             TableColumn("") { entry in
-                Image(systemName: entry.isFavorite ? "star.fill" : "star")
-                    .foregroundStyle(entry.isFavorite ? Color.yellow : Color.secondary)
-                    .accessibilityLabel(entry.isFavorite ? "Favourite" : "Not a favourite")
+                favoriteButton(for: entry)
             }
             .width(24)
 

@@ -142,7 +142,7 @@ The core data atom: label + value + optional icon. Only the icon has the semanti
 - Value text always uses `.monospacedDigit()` for precise comparison.
 - Labels use the secondary foreground style, in the case of the text: no `.textCase(.uppercase)`. Text never uses the tertiary or quaternary style, because it is too faint to read at these sizes. A decorative icon or separator may.
 - No small heading above a title that repeats where the user is ("WORKOUT", "COMPARE").
-- The window title names the page; the page does not repeat it. A count of runs or routes is the window subtitle. A page of one run keeps the app name, because its header names the run.
+- The window title names the page; the page does not repeat it. A count of runs or routes is the window subtitle. A page of one run has the name of the run as its title, although its header also names the run: the Window menu and Mission Control show only the title.
 - A page has at most one sentence of explanation, above its filters. Filters start at the leading edge.
 - Text beside an icon starts at the same place in each row: use `Label` in a `List`.
 

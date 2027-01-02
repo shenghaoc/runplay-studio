@@ -209,12 +209,11 @@ struct PNGSummaryExportSheet: View {
             .disabled(!viewModel.canExportCurrentPreview)
             .accessibilityLabel("Share summary card")
             .accessibilityHint("Opens the share menu for the generated summary card image")
-            Button("Export PNG") {
+            Button("Export PNG…") {
                 presentExporter()
             }
             .keyboardShortcut(.defaultAction)
             .disabled(!viewModel.canExportCurrentPreview)
-            .accessibilityLabel("Export PNG")
             .accessibilityHint("Saves the generated summary card image")
         }
         .padding(20)
