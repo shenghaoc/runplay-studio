@@ -149,9 +149,11 @@ import Testing
         let workouts = [makeWorkout("First"), makeWorkout("Second"), makeWorkout("Third")]
         let appState = try await startedAppState(workouts)
 
-        let restore = Task { await appState.restoreSelectedWorkoutFromStorage(workouts[1].id.uuidString) }
-        for _ in 0..<1_000 where appState.openingWorkoutID == nil {
-            await Task.yield()
+        // The restore runs up to its first suspension before the next line, so
+        // the run is opening. A wait could miss it: the run can finish opening
+        // before the test resumes.
+        let restore = Task.immediate {
+            await appState.restoreSelectedWorkoutFromStorage(workouts[1].id.uuidString)
         }
         #expect(appState.openingWorkoutID == workouts[1].id)
         await appState.openWorkoutAndWait(id: workouts[2].id, persistSelection: false)
@@ -167,17 +169,16 @@ import Testing
         let appState = try await startedAppState(workouts)
         try damageRun(workouts[2].id)
 
-        let restore = Task { await appState.restoreSelectedWorkoutFromStorage(workouts[1].id.uuidString) }
-        for _ in 0..<1_000 where appState.openingWorkoutID == nil {
-            await Task.yield()
+        let restore = Task.immediate {
+            await appState.restoreSelectedWorkoutFromStorage(workouts[1].id.uuidString)
         }
+        #expect(appState.openingWorkoutID == workouts[1].id)
         appState.openWorkout(id: workouts[2].id, persistSelection: false)
+        let newerSelection = appState.openingTask
         #expect(appState.openingWorkoutID == workouts[2].id)
         #expect(appState.workoutIDToRemember == workouts[1].id, "the newer selection is still loading")
         await restore.value
-        for _ in 0..<1_000 where appState.openingWorkoutID != nil {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        await newerSelection?.value
 
         #expect(appState.openingWorkoutID == nil)
         #expect(appState.workoutIDToRemember == workouts[1].id)
