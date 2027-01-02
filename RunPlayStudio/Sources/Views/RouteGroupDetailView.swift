@@ -13,6 +13,8 @@ struct RouteGroupDetailView: View {
     let groupID: UUID
     var onRename: (RouteGroupRow) -> Void
 
+    /// Without it the keyboard cannot reach a row, so Return opens nothing.
+    @State private var selectedMemberID: UUID?
     @State private var mapDisplayMode: RouteMapDisplayMode = .twoD
 
     private var row: RouteGroupRow? {
@@ -179,7 +181,7 @@ struct RouteGroupDetailView: View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.medium) {
             Text("Runs on this Route")
                 .font(AppDesign.Typography.sectionHeadline)
-            Table(viewModel.memberRows) {
+            Table(viewModel.memberRows, selection: $selectedMemberID) {
                 TableColumn("Date") { member in
                     Text(member.date.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "—")
                         .monospacedDigit()
