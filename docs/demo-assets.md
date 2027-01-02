@@ -110,8 +110,9 @@ change that caused it.
 2. Open each file and look at it. In both windows the map has its tiles, the
    Apple Maps logo is readable, and no title or control is cut off. The main
    window shows the whole route with the replay marker on it. The comparison
-   shows both routes clear of the legend. The GIF marker travels the coloured
-   route and the progress bar fills. Both cards show the same run.
+   shows both whole routes, and the legend is above the map. The GIF marker
+   travels the coloured route and the progress bar fills. Both cards show the
+   same run.
 3. Stage the files by name, commit, and check the README.
 
 The files are binary and cannot be merged. When two open PRs change the same

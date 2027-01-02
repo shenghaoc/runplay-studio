@@ -140,6 +140,7 @@ struct ComparisonMapView: View {
 
     var body: some View {
         VStack(spacing: AppDesign.Spacing.medium) {
+            comparisonLegend
             map
             if !warnings.isEmpty {
                 comparisonWarnings
@@ -177,61 +178,43 @@ struct ComparisonMapView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Comparison route map")
         .accessibilityValue(comparisonSummary.spokenSummary)
-        // An overlay, not a sibling of the map: the legend's width must never
-        // become the map's.
-        .overlay(alignment: .topLeading) {
-            comparisonLegend
-                .padding()
-        }
         .frame(minHeight: 280)
         .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.large))
     }
 
-    /// Compact while both names fit in the map. A longer name gets the map's
-    /// width and is cut with an ellipsis; its row still speaks the whole name.
+    /// The strip above the map: both runs side by side, or one above the other
+    /// when they do not fit. A longer name is cut with an ellipsis; its row
+    /// still speaks the whole name.
     private var comparisonLegend: some View {
         ViewThatFits(in: .horizontal) {
-            // The divider would stretch the legend over the whole map.
-            legendContent
-                .fixedSize(horizontal: true, vertical: false)
-            legendContent
+            HStack(spacing: AppDesign.Spacing.xxLarge) {
+                legendRows
+            }
+            VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
+                legendRows
+            }
         }
+        .padding(AppDesign.Spacing.medium)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .panelBackground()
+        .accessibilityElement(children: .combine)
     }
 
-    private var legendContent: some View {
-        VStack(alignment: .leading, spacing: AppDesign.Spacing.small) {
-            // The symbol repeats the map marker's glyph for this route.
-            legendRow(
-                color: AppDesign.primaryBlue,
-                symbol: RouteMapMarkerStyle.primaryCurrent.glyph,
-                label: studioLocalized("Primary: \(primaryWorkout.displayName)"),
-                run: primaryWorkout
-            )
-            legendRow(
-                color: AppDesign.comparisonOrange,
-                symbol: RouteMapMarkerStyle.comparisonCurrent.glyph,
-                label: studioLocalized("Comparison: \(comparisonWorkout.displayName)"),
-                run: comparisonWorkout
-            )
-
-            Divider()
-
-            HStack(spacing: AppDesign.Spacing.small) {
-                Circle().fill(AppDesign.energeticGreen).frame(width: 6, height: 6)
-                Text("Start")
-                    .font(AppDesign.Typography.compactLabel)
-            }
-            HStack(spacing: AppDesign.Spacing.small) {
-                Circle().fill(AppDesign.alertRed).frame(width: 6, height: 6)
-                Text("Finish")
-                    .font(AppDesign.Typography.compactLabel)
-            }
-        }
-        .font(AppDesign.Typography.compactMetric)
-        .padding(AppDesign.Spacing.medium)
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.medium))
-        .accessibilityElement(children: .combine)
+    // The symbol repeats the map marker's glyph for this route.
+    @ViewBuilder
+    private var legendRows: some View {
+        legendRow(
+            color: AppDesign.primaryBlue,
+            symbol: RouteMapMarkerStyle.primaryCurrent.glyph,
+            label: studioLocalized("Primary: \(primaryWorkout.displayName)"),
+            run: primaryWorkout
+        )
+        legendRow(
+            color: AppDesign.comparisonOrange,
+            symbol: RouteMapMarkerStyle.comparisonCurrent.glyph,
+            label: studioLocalized("Comparison: \(comparisonWorkout.displayName)"),
+            run: comparisonWorkout
+        )
     }
 
     private static func dateAndTime(of run: RunWorkout) -> String? {

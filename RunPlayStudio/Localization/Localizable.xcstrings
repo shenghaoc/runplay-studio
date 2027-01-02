@@ -7138,22 +7138,6 @@
         }
       }
     },
-    "Finish" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "终点"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "終點"
-          }
-        }
-      }
-    },
     "Finished Video" : {
       "localizations" : {
         "zh-Hans" : {
@@ -15750,22 +15734,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "標準"
-          }
-        }
-      }
-    },
-    "Start" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "起点"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "起點"
           }
         }
       }
