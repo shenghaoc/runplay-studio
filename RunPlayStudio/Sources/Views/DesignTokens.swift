@@ -250,7 +250,7 @@ struct MetricDisplay: View {
 
             Text(label)
                 .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
         }
     }
 

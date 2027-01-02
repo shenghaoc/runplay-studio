@@ -65,7 +65,7 @@ struct RouteMetricLegendView: View {
             if coverageFraction < 0.92, coverageFraction > 0 {
                 Text(coverageText)
                     .font(AppDesign.Typography.compactLabel)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(AppDesign.Spacing.medium)

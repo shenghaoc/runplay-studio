@@ -323,7 +323,7 @@ private struct DistanceSplitsTableView: View {
             Text(DisplayFormatter.formatPaceShort(value))
                 .monospacedDigit()
         } else {
-            Text("—").foregroundStyle(.quaternary)
+            Text("—").foregroundStyle(.secondary)
         }
     }
 
@@ -333,7 +333,7 @@ private struct DistanceSplitsTableView: View {
             Text(DisplayFormatter.formatPower(value))
                 .monospacedDigit()
         } else {
-            Text("—").foregroundStyle(.quaternary)
+            Text("—").foregroundStyle(.secondary)
         }
     }
 
@@ -343,7 +343,7 @@ private struct DistanceSplitsTableView: View {
             Text(DisplayFormatter.formatHeartRate(value))
                 .monospacedDigit()
         } else {
-            Text("—").foregroundStyle(.quaternary)
+            Text("—").foregroundStyle(.secondary)
         }
     }
 
@@ -353,7 +353,7 @@ private struct DistanceSplitsTableView: View {
             Text(DisplayFormatter.formatMeters(value, signed: true))
                 .monospacedDigit()
         } else {
-            Text("—").foregroundStyle(.quaternary)
+            Text("—").foregroundStyle(.secondary)
         }
     }
 }
@@ -408,14 +408,14 @@ private struct RecordedLapsTableView: View {
                         if let hr = lap.averageHeartRateBPM {
                             metric(DisplayFormatter.formatHeartRate(hr))
                         } else {
-                            metric("—").foregroundStyle(.quaternary)
+                            metric("—").foregroundStyle(.secondary)
                         }
                     }
                     TableColumn("Elev") { (lap: RecordedLap) in
                         if let elev = lap.elevationGainMeters {
                             metric(DisplayFormatter.formatMeters(elev, signed: true))
                         } else {
-                            metric("—").foregroundStyle(.quaternary)
+                            metric("—").foregroundStyle(.secondary)
                         }
                     }
                 }

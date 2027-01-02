@@ -646,7 +646,7 @@ private struct WorkoutHeaderView: View {
                 .fixedSize()
             Text(label)
                 .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .frame(idealWidth: labelsWrap ? 0 : nil, alignment: .leading)
         }
         .frame(minWidth: Self.metricMinimumWidth, alignment: .leading)

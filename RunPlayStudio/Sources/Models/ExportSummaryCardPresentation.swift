@@ -69,11 +69,9 @@ struct PNGSummaryExportPalette: Sendable {
     let cardBackground: Color
     let primaryText: Color
     let secondaryText: Color
-    let tertiaryText: Color
     let divider: Color
     let brand: Color
     let mapBorder: Color
-    let footerText: Color
     let distance: Color
     let duration: Color
     let pace: Color
@@ -94,11 +92,9 @@ struct PNGSummaryExportPalette: Sendable {
         cardBackground: Color(srgbHex: 0xFFFFFF),
         primaryText: Color(srgbHex: 0x1C1C1E),
         secondaryText: Color(srgbHex: 0x3A3A3C),
-        tertiaryText: Color(srgbHex: 0x8E8E93),
         divider: Color(srgbHex: 0xD1D1D6),
         brand: Color(srgbHex: 0x0A84FF),
         mapBorder: Color(srgbHex: 0xC7C7CC),
-        footerText: Color(srgbHex: 0x8E8E93),
         distance: Color(srgbHex: 0x0A84FF),
         duration: Color(srgbHex: 0x64D2FF),
         pace: Color(srgbHex: 0x409CFF),
@@ -113,11 +109,9 @@ struct PNGSummaryExportPalette: Sendable {
         cardBackground: Color(srgbHex: 0x2C2C2E),
         primaryText: Color(srgbHex: 0xF5F5F7),
         secondaryText: Color(srgbHex: 0xEBEBF5).opacity(0.8),
-        tertiaryText: Color(srgbHex: 0xEBEBF5).opacity(0.45),
         divider: Color(srgbHex: 0x48484A),
         brand: Color(srgbHex: 0x0A84FF),
         mapBorder: Color(srgbHex: 0x636366),
-        footerText: Color(srgbHex: 0xEBEBF5).opacity(0.45),
         distance: Color(srgbHex: 0x0A84FF),
         duration: Color(srgbHex: 0x64D2FF),
         pace: Color(srgbHex: 0x409CFF),

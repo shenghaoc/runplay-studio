@@ -119,7 +119,7 @@ struct RouteGroupDetailView: View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.xSmall) {
             Text(title)
                 .font(AppDesign.Typography.metricLabel)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
             Text(DisplayFormatter.formatPace(value))
                 .font(AppDesign.Typography.metricValue)
                 .monospacedDigit()

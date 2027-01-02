@@ -41,7 +41,7 @@ struct ComparisonChartView: View {
                     .font(AppDesign.Typography.sectionHeadline)
                 Text("(lower is faster)")
                     .font(AppDesign.Typography.compactLabel)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
             }
             .help(
                 usesAlignedChart
@@ -248,7 +248,7 @@ struct ComparisonChartEmptyView: View {
                 .foregroundStyle(.secondary)
             Text("Both runs need GPS route points with timing data to build a pace comparison.")
                 .font(AppDesign.Typography.compactMetric)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, minHeight: 120)
     }
@@ -326,7 +326,7 @@ struct ComparisonTableView: View {
                 // Only the split table is shown without rows.
                 Text("No splits to compare")
                     .font(AppDesign.Typography.secondary)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 60)
             } else {
                 Table(rows) {
@@ -365,7 +365,7 @@ struct ComparisonTableView: View {
                 .monospacedDigit()
         } else {
             Text("—")
-                .foregroundStyle(.quaternary)
+                .foregroundStyle(.secondary)
         }
     }
 
