@@ -374,6 +374,7 @@ final class AppState {
         personalRecords.host = self
         libraryOrganization.host = self
         libraryOrganization.undo = libraryUndo
+        routeGroupsViewModel.undo = libraryUndo
         libraryUndo.onFailure = { [weak self] in
             self?.presentError(studioLocalized("That change could not be undone or redone, so the undo history was cleared."))
         }
@@ -811,10 +812,6 @@ extension AppState {
             schedule: true
         )
         personalHeatmap.applyOrganization(currentOrganizationSnapshot())
-    }
-
-    func reportOrganizationEditError(_ message: String) {
-        libraryOrganization.organizationEditError = message
     }
 }
 

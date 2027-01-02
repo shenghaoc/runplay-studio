@@ -180,6 +180,14 @@ public struct PersonalHeatmapCell: Identifiable, Hashable, Sendable, Codable {
         self.normalizedIntensity = normalizedIntensity
         self.bounds = bounds
     }
+
+    /// The intensity of a cell that `workoutCount` workouts cross, on a map
+    /// where no cell has more than `maximumOverlap`. The map and its legend
+    /// both use it.
+    public static func intensity(workoutCount: Int, maximumOverlap: Int) -> Double {
+        guard maximumOverlap > 0 else { return 0 }
+        return min(max(log1p(Double(workoutCount)) / log1p(Double(maximumOverlap)), 0), 1)
+    }
 }
 
 // MARK: - Statistics

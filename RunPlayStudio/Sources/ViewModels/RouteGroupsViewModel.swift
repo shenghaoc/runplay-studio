@@ -73,6 +73,10 @@ final class RouteGroupsViewModel {
 
     @ObservationIgnored
     weak var host: AppState?
+    /// Records merges and removals for Undo, and runs them in the order the
+    /// user asked for them.
+    @ObservationIgnored
+    var undo = LibraryUndoModel()
     private let store: (any WorkoutRouteGroupStoring)?
     private let workoutDetails: WorkoutDetailLoader
     /// Handle for the active post-import assignment pass.
@@ -422,32 +426,106 @@ extension RouteGroupsViewModel {
             try await store.renameRouteGroup(id: id, name: name)
             await refreshRouteGroupOrganization()
         } catch {
-            host?.reportOrganizationEditError(error.localizedDescription)
+            host?.presentError(error.localizedDescription)
         }
     }
 
     func mergeRouteGroups(sourceID: UUID, into targetID: UUID) async {
         guard let store else { return }
-        let selectTarget = selectedGroupID == sourceID
-        do {
-            try await store.mergeRouteGroups(sourceID: sourceID, into: targetID)
-            host?.adoptRouteGroupMerge(sourceID: sourceID, into: targetID)
-            if selectTarget {
-                selectedGroupID = targetID
-            }
-            await refreshRouteGroupOrganization()
-        } catch {
-            host?.reportOrganizationEditError(error.localizedDescription)
-        }
+        await edit(
+            named: studioLocalized("Merge Routes"),
+            make: { [weak self] in
+                let merge = try await store.mergeRouteGroups(sourceID: sourceID, into: targetID)
+                guard let self else { return merge }
+                let selectTarget = selectedGroupID == sourceID
+                host?.adoptRouteGroupMerge(sourceID: sourceID, into: targetID)
+                if selectTarget {
+                    selectedGroupID = targetID
+                }
+                return merge
+            },
+            takeBack: { try await store.undoRouteGroupMerge($0) }
+        )
     }
 
     func removeWorkoutFromRouteGroup(workoutID: UUID) async {
         guard let store else { return }
-        do {
-            try await store.removeWorkoutFromRouteGroup(workoutID: workoutID)
-            await refreshRouteGroupOrganization()
-        } catch {
-            host?.reportOrganizationEditError(error.localizedDescription)
+        await edit(
+            named: studioLocalized("Remove from Route"),
+            make: { try await store.removeWorkoutFromRouteGroup(workoutID: workoutID) },
+            takeBack: { try await store.undoRouteGroupRemoval($0) }
+        )
+    }
+
+    /// Makes one edit of the route groups and records it for Undo. `make`
+    /// returns what `takeBack` needs, or nil when it changed nothing. A redo
+    /// makes the edit again, so each undo takes back the latest one.
+    private func edit<Change: Sendable>(
+        named actionName: String,
+        make: @escaping () async throws -> Change?,
+        takeBack: @escaping (Change) async throws -> Void
+    ) async {
+        await undo.inOrder { [self] in
+            var latest: (change: Change, views: RouteViewsChange)?
+            let perform: () async throws -> Bool = { [weak self] in
+                guard let self else { return false }
+                let before = routeViews
+                guard let change = try await make() else { return false }
+                await refreshRouteGroupOrganization()
+                latest = (change, RouteViewsChange(before: before, after: routeViews))
+                return true
+            }
+            do {
+                guard try await perform() else { return }
+            } catch {
+                host?.presentError(error.localizedDescription)
+                return
+            }
+            undo.record(
+                actionName,
+                undo: { [weak self] in
+                    guard let self, let edit = latest else { return false }
+                    do { try await takeBack(edit.change) } catch { return false }
+                    await refreshRouteGroupOrganization()
+                    restore(edit.views)
+                    return true
+                },
+                redo: { (try? await perform()) ?? false }
+            )
+        }
+    }
+
+    /// The route choices on screen that an edit of the route groups can move.
+    private struct RouteViews {
+        var selectedGroupID: UUID?
+        var library: WorkoutLibraryViewModel.RouteFilterState?
+        var heatmap: PersonalHeatmapViewModel.RouteFilterState?
+    }
+
+    private struct RouteViewsChange {
+        let before: RouteViews
+        let after: RouteViews
+    }
+
+    private var routeViews: RouteViews {
+        RouteViews(
+            selectedGroupID: selectedGroupID,
+            library: host?.workoutLibrary.routeFilterState,
+            heatmap: host?.personalHeatmap.routeFilterState
+        )
+    }
+
+    /// Gives each view the route it showed before the edit, unless the user
+    /// has chosen another one since.
+    private func restore(_ change: RouteViewsChange) {
+        if selectedGroupID == change.after.selectedGroupID {
+            selectedGroupID = change.before.selectedGroupID
+        }
+        if let before = change.before.library, let after = change.after.library {
+            host?.workoutLibrary.restoreRouteFilter(before, ifStill: after)
+        }
+        if let before = change.before.heatmap, let after = change.after.heatmap {
+            host?.personalHeatmap.restoreRouteFilter(before, ifStill: after)
         }
     }
 }

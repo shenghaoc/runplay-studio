@@ -202,7 +202,6 @@ public struct PersonalHeatmapBuilder: Sendable {
         configuration: PersonalHeatmapConfiguration
     ) -> PersonalHeatmapSnapshot {
         let maximumOverlap = counts.values.max() ?? 0
-        let intensityDenominator = log1p(Double(max(maximumOverlap, 1)))
 
         var cells: [PersonalHeatmapCell] = []
         cells.reserveCapacity(filteredCounts.count)
@@ -214,18 +213,12 @@ public struct PersonalHeatmapBuilder: Sendable {
                   let bounds = PersonalHeatmapProjection.cellBounds(id: id, cellSizeMeters: effectiveCellSize) else {
                 continue
             }
-            let intensity: Double
-            if maximumOverlap <= 0 {
-                intensity = 0
-            } else {
-                intensity = log1p(Double(workoutCount)) / intensityDenominator
-            }
-            let clampedIntensity = min(max(intensity, 0), 1)
-
             cells.append(PersonalHeatmapCell(
                 id: id,
                 workoutCount: workoutCount,
-                normalizedIntensity: clampedIntensity,
+                normalizedIntensity: PersonalHeatmapCell.intensity(
+                    workoutCount: workoutCount, maximumOverlap: maximumOverlap
+                ),
                 bounds: bounds
             ))
         }

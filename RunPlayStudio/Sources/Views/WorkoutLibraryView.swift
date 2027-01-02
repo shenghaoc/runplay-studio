@@ -662,10 +662,10 @@ struct WorkoutLibraryView: View {
                 .accessibilityHint("Do not restrict by route")
             Toggle("Not on a Route", isOn: routeMenuCheck(.ungroupedOnly))
                 .accessibilityHint("Show runs that are not currently on any route")
-            let candidates = viewModel.routeGroups.prefix(15)
+            let candidates = viewModel.routeGroups
             if !candidates.isEmpty {
                 Divider()
-                ForEach(Array(candidates)) { group in
+                ForEach(candidates) { group in
                     // A Toggle, not a Button with a checkmark image: the
                     // menu draws its own checkmark (and VoiceOver reports
                     // the state), while the label's first Text becomes the

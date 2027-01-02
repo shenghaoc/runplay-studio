@@ -240,10 +240,10 @@ struct PersonalHeatmapView: View {
             // Route is marked while no route restricts the heatmap.
             Toggle("Any Route", isOn: Self.anyRouteMenuCheck(for: viewModel))
                 .accessibilityHint("Do not restrict the heatmap by route")
-            let candidates = viewModel.routeGroups.prefix(15)
+            let candidates = viewModel.routeGroups
             if !candidates.isEmpty {
                 Divider()
-                ForEach(Array(candidates)) { group in
+                ForEach(candidates) { group in
                     // A Toggle, not a Button with a checkmark image: the
                     // menu draws its own checkmark (and VoiceOver reports
                     // the state), while the label's first Text becomes the
@@ -517,7 +517,7 @@ struct PersonalHeatmapView: View {
             // One swatch per distinct count: a maximum of 1 or 2 runs must not
             // repeat the low value.
             ForEach(Array(counts.enumerated()), id: \.offset) { index, count in
-                legendSwatch(intensity: HeatmapLegendText.swatchIntensity(index: index, of: counts.count))
+                legendSwatch(intensity: PersonalHeatmapCell.intensity(workoutCount: count, maximumOverlap: maxCount))
                 if index == 0 {
                     Text("1 run")
                         .font(AppDesign.Typography.compactLabel)

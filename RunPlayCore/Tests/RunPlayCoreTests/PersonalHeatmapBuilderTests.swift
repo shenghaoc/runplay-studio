@@ -251,6 +251,14 @@ import Testing
         #expect(single.cells.allSatisfy { $0.normalizedIntensity == 1 })
     }
 
+    /// The legend once drew one run at 0.15 where the map drew it at 0.63.
+    @Test func testIntensityOfOneRunFollowsTheMaximumOverlap() {
+        #expect(PersonalHeatmapCell.intensity(workoutCount: 1, maximumOverlap: 1) == 1)
+        #expect(abs(PersonalHeatmapCell.intensity(workoutCount: 1, maximumOverlap: 2) - 0.6309) < 0.0001)
+        #expect(PersonalHeatmapCell.intensity(workoutCount: 2, maximumOverlap: 2) == 1)
+        #expect(PersonalHeatmapCell.intensity(workoutCount: 1, maximumOverlap: 0) == 0)
+    }
+
     @Test func testDeterministicOrdering() throws {
         let line = eastWestLine(startLon: 103.80, endLon: 103.81, steps: 10)
         let workouts = [

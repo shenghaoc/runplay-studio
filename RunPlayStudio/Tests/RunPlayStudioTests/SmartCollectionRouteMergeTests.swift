@@ -243,4 +243,185 @@ import Testing
         #expect(routes.selectedGroupID == seeded.groupB.id)
     }
 
+    // MARK: - Undo
+
+    private func undoManager(for appState: AppState) -> UndoManager {
+        let manager = UndoManager()
+        manager.groupsByEvent = false
+        appState.libraryUndo.undoManager = manager
+        return manager
+    }
+
+    private func saved() throws -> WorkoutLibraryState {
+        try #require(try store.loadState())
+    }
+
+    @Test func testAMergeIsUndoneAndRedone() async throws {
+        let seeded = try await seed()
+        let appState = await startedAppState(seeded)
+        let manager = undoManager(for: appState)
+        let routes = appState.routeGroupsViewModel
+        routes.refreshRouteGroups()
+        let (source, target) = (seeded.groupA.id, seeded.groupB.id)
+        routes.selectedGroupID = source
+        appState.workoutLibrary.routeFilter = .group(source)
+        appState.personalHeatmap.routeFilter = .group(source)
+        let before = try saved()
+
+        await routes.mergeRouteGroups(sourceID: source, into: target)
+        let merged = try saved()
+        #expect(manager.undoActionName == "Merge Routes")
+
+        for _ in 0..<2 {
+            manager.undo()
+            await appState.libraryUndo.waitForSteps()
+            #expect(try saved() == before)
+            #expect(routes.selectedGroupID == source)
+            #expect(routes.rows.count == 2)
+            #expect(appState.workoutLibrary.routeFilter == .group(source))
+            #expect(appState.personalHeatmap.routeFilter == .group(source))
+            #expect(appState.workoutLibrary.smartCollections.first?.query.filter.route == .group(source))
+
+            manager.redo()
+            await appState.libraryUndo.waitForSteps()
+            #expect(try saved() == merged)
+            #expect(routes.selectedGroupID == target)
+            #expect(appState.workoutLibrary.routeFilter == .group(target))
+            #expect(appState.personalHeatmap.routeFilter == .group(target))
+        }
+    }
+
+    /// The user looked at other routes after the merge. Undo leaves that.
+    @Test func testUndoingAMergeKeepsARouteChosenSince() async throws {
+        let seeded = try await seed()
+        let appState = await startedAppState(seeded)
+        let manager = undoManager(for: appState)
+        appState.workoutLibrary.routeFilter = .group(seeded.groupA.id)
+
+        await appState.routeGroupsViewModel.mergeRouteGroups(sourceID: seeded.groupA.id, into: seeded.groupB.id)
+        appState.workoutLibrary.routeFilter = .anyRoute
+        manager.undo()
+        await appState.libraryUndo.waitForSteps()
+
+        #expect(appState.workoutLibrary.routeFilter == .anyRoute)
+    }
+
+    /// The merge redirected the All Runs filter, and a collection opened since
+    /// put it aside. Undo must reach it there.
+    @Test func testUndoingAMergeRestoresTheAllRunsFilterBehindAnOpenCollection() async throws {
+        let seeded = try await seed()
+        let appState = await startedAppState(seeded)
+        let manager = undoManager(for: appState)
+        let library = appState.workoutLibrary
+        library.routeFilter = .group(seeded.groupA.id)
+
+        await appState.routeGroupsViewModel.mergeRouteGroups(sourceID: seeded.groupA.id, into: seeded.groupB.id)
+        library.openSmartCollection(id: seeded.collection.id)
+        manager.undo()
+        await appState.libraryUndo.waitForSteps()
+        library.returnToManualQuery(clearSnapshot: true)
+
+        #expect(library.routeFilter == .group(seeded.groupA.id))
+    }
+
+    /// The user chose the target in All Runs before the collection opened. The
+    /// merge did not change that choice, so undo must not either.
+    @Test func testUndoingAMergeKeepsTheAllRunsFilterPutAsideBefore() async throws {
+        let seeded = try await seed()
+        let appState = await startedAppState(seeded)
+        let manager = undoManager(for: appState)
+        let library = appState.workoutLibrary
+        library.routeFilter = .group(seeded.groupB.id)
+        library.openSmartCollection(id: seeded.collection.id)
+
+        await appState.routeGroupsViewModel.mergeRouteGroups(sourceID: seeded.groupA.id, into: seeded.groupB.id)
+        manager.undo()
+        await appState.libraryUndo.waitForSteps()
+        #expect(library.routeFilter == .group(seeded.groupA.id))
+        library.returnToManualQuery(clearSnapshot: true)
+
+        #expect(library.routeFilter == .group(seeded.groupB.id))
+    }
+
+    /// The open collection names a route that is gone, so it shows every run.
+    /// The undo of another edit must not filter by the missing route.
+    @Test func testAnUndoKeepsAnyRouteForACollectionOfADeletedRoute() async throws {
+        let seeded = try await seed()
+        try await seeded.actor.removeWorkoutFromRouteGroup(workoutID: seeded.runA.id)
+        let appState = await startedAppState(seeded)
+        let manager = undoManager(for: appState)
+        let library = appState.workoutLibrary
+        library.openSmartCollection(id: seeded.collection.id)
+        #expect(library.routeFilter == .anyRoute)
+
+        await appState.routeGroupsViewModel.removeWorkoutFromRouteGroup(workoutID: seeded.runB.id)
+        manager.undo()
+        await appState.libraryUndo.waitForSteps()
+
+        #expect(appState.routeGroupsViewModel.routeGroups.map(\.id) == [seeded.groupB.id])
+        #expect(library.routeFilter == .anyRoute)
+    }
+
+    /// A merge and its undo change the route of the open collection, not the
+    /// user. The search field then writes its text again, which must not make
+    /// the collection look edited.
+    @Test func testAMergeAndItsUndoKeepTheOpenCollectionUnmodified() async throws {
+        let seeded = try await seed()
+        let appState = await startedAppState(seeded)
+        let manager = undoManager(for: appState)
+        let library = appState.workoutLibrary
+        let unmodified = WorkoutLibraryQueryContext.smartCollection(id: seeded.collection.id, isModified: false)
+        library.openSmartCollection(id: seeded.collection.id)
+
+        await appState.routeGroupsViewModel.mergeRouteGroups(sourceID: seeded.groupA.id, into: seeded.groupB.id)
+        library.searchText = String(library.searchText)
+        #expect(library.routeFilter == .group(seeded.groupB.id))
+        #expect(library.queryContext == unmodified)
+
+        manager.undo()
+        await appState.libraryUndo.waitForSteps()
+        library.searchText = String(library.searchText)
+        #expect(library.routeFilter == .group(seeded.groupA.id))
+        #expect(library.queryContext == unmodified)
+    }
+
+    /// Removing the last run deletes the route. Undo brings it back.
+    @Test func testRemovingTheLastRunIsUndoneAndRedone() async throws {
+        let seeded = try await seed()
+        let appState = await startedAppState(seeded)
+        let manager = undoManager(for: appState)
+        let routes = appState.routeGroupsViewModel
+        routes.refreshRouteGroups()
+        routes.selectedGroupID = seeded.groupA.id
+        appState.workoutLibrary.routeFilter = .group(seeded.groupA.id)
+        appState.personalHeatmap.routeFilter = .group(seeded.groupA.id)
+        let before = try saved()
+
+        await routes.removeWorkoutFromRouteGroup(workoutID: seeded.runA.id)
+        #expect(routes.rows.map(\.id) == [seeded.groupB.id])
+        #expect(appState.workoutLibrary.routeFilter == .anyRoute)
+
+        manager.undo()
+        await appState.libraryUndo.waitForSteps()
+        #expect(try saved() == before)
+        #expect(routes.selectedGroupID == seeded.groupA.id)
+        #expect(appState.workoutLibrary.routeFilter == .group(seeded.groupA.id))
+        #expect(appState.personalHeatmap.routeFilter == .group(seeded.groupA.id))
+
+        manager.redo()
+        await appState.libraryUndo.waitForSteps()
+        #expect(routes.rows.map(\.id) == [seeded.groupB.id])
+    }
+
+    /// The errors of the Routes workspace once went to a sheet on another page.
+    @Test func testAFailedMergeShowsAnErrorAndRecordsNothing() async throws {
+        let seeded = try await seed()
+        let appState = await startedAppState(seeded)
+        let manager = undoManager(for: appState)
+
+        await appState.routeGroupsViewModel.mergeRouteGroups(sourceID: UUID(), into: seeded.groupB.id)
+
+        #expect(appState.showingError)
+        #expect(!manager.canUndo)
+    }
 }

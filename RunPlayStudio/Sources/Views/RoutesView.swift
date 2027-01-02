@@ -88,11 +88,10 @@ struct RoutesView: View {
         }
     }
 
-    /// Merge submenu listing every other group, capped at a bounded count to
-    /// keep the menu usable in very large libraries.
+    /// Merge submenu listing every other group.
     @ViewBuilder
     private func mergeMenu(for row: RouteGroupRow) -> some View {
-        let others = viewModel.rows.filter { $0.id != row.id }.prefix(12)
+        let others = viewModel.rows.filter { $0.id != row.id }
         if others.isEmpty {
             Button {} label: {
                 Label("Merge into…", systemImage: "arrow.merge.to.line")
@@ -100,7 +99,7 @@ struct RoutesView: View {
             .disabled(true)
         } else {
             Menu {
-                ForEach(Array(others)) { other in
+                ForEach(others) { other in
                     Button(other.displayName) {
                         Task {
                             await viewModel.mergeRouteGroups(sourceID: row.id, into: other.id)

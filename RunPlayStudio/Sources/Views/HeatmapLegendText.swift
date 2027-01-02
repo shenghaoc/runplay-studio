@@ -19,16 +19,6 @@ enum HeatmapLegendText {
         return counts
     }
 
-    /// The fill intensity of the swatch at `index` in a legend of `count`
-    /// swatches. The last swatch is the maximum overlap, which the map draws
-    /// at full intensity, so it is checked first: a legend with one swatch
-    /// (a maximum of 1 run) shows 1.0, not the low value.
-    static func swatchIntensity(index: Int, of count: Int) -> Double {
-        if index == count - 1 { return 1.0 }
-        if index == 0 { return 0.15 }
-        return 0.55
-    }
-
     static func legendAccessibilityLabel(maximumOverlap: Int, locale: Locale? = nil) -> String {
         let counts = swatchCounts(maximumOverlap: maximumOverlap)
         let high = counts.last ?? 1

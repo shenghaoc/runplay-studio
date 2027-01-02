@@ -162,7 +162,11 @@ struct PersonalRecordsView: View {
                 Text("Records could not be computed.\n\(message)")
             }
         case .ready:
-            recordsTable
+            // The history is below the table, not over its last rows.
+            VStack(spacing: 0) {
+                recordsTable
+                historyInspector
+            }
         }
     }
 
@@ -211,9 +215,6 @@ struct PersonalRecordsView: View {
             }
             // A narrow window scrolls the table instead of hiding the name.
             .width(min: 140)
-        }
-        .overlay(alignment: .bottom) {
-            historyInspector
         }
     }
 

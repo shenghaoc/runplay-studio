@@ -231,8 +231,12 @@ struct RouteMapCanvas: View {
             geometry.size.height > 0 ? geometry.size.width / geometry.size.height : 1
         } action: { newRatio in
             aspectRatio = newRatio
-            if fitState.refitsOnResize(positionedByUser: position.positionedByUser) {
-                fitContent(animated: false)
+            // MapKit gets the new size only after this action. A fit made here
+            // would be drawn for the old size, and then cut or left too small.
+            Task {
+                if fitState.refitsOnResize(positionedByUser: position.positionedByUser) {
+                    fitContent(animated: false)
+                }
             }
         }
         .onMapCameraChange(frequency: .onEnd) { context in

@@ -480,7 +480,7 @@ private struct TrendsChartPanel: View {
     let calendar: Calendar
     let color: Color
     let spokenSummary: String
-    let onHoverPeriod: (WorkoutTrendsPeriodKey?) -> Void
+    let onHoverPeriod: (WorkoutTrendsPeriodKey) -> Void
     let onNavigate: (WorkoutTrendsPeriodKey) -> Void
 
     /// Contiguous non-nil runs; gaps between them are never bridged.
@@ -589,11 +589,11 @@ private struct TrendsChartPanel: View {
                     .fill(.clear)
                     .contentShape(Rectangle())
                     .onContinuousHover { phase in
-                        switch phase {
-                        case .active(let location):
-                            onHoverPeriod(period(at: location, proxy: proxy, geometry: geometry))
-                        case .ended:
-                            onHoverPeriod(nil)
+                        // The period stays when the pointer leaves, so that
+                        // the pointer can reach its details and View Runs.
+                        if case .active(let location) = phase,
+                           let key = period(at: location, proxy: proxy, geometry: geometry) {
+                            onHoverPeriod(key)
                         }
                     }
                     .onTapGesture { location in
