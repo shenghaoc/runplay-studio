@@ -21,21 +21,6 @@ import Testing
         #expect(HeatmapLegendText.swatchCounts(maximumOverlap: 9) == [1, 4, 9])
     }
 
-    // MARK: - Swatch intensity
-
-    @Test func testSingleSwatchUsesTheMapMaximumIntensity() {
-        // A maximum of 1 run draws every map cell at full intensity, so the
-        // legend's only swatch must match it, not the low value.
-        #expect(HeatmapLegendText.swatchCounts(maximumOverlap: 1).count == 1)
-        #expect(HeatmapLegendText.swatchIntensity(index: 0, of: 1) == 1.0)
-    }
-
-    @Test func testThreeSwatchesUseLowMediumAndHighIntensity() {
-        #expect(
-            (0..<3).map { HeatmapLegendText.swatchIntensity(index: $0, of: 3) } == [0.15, 0.55, 1.0]
-        )
-    }
-
     // MARK: - Legend sentence
 
     /// One, two and three distinct counts in the legend.

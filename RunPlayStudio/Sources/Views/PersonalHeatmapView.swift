@@ -517,7 +517,7 @@ struct PersonalHeatmapView: View {
             // One swatch per distinct count: a maximum of 1 or 2 runs must not
             // repeat the low value.
             ForEach(Array(counts.enumerated()), id: \.offset) { index, count in
-                legendSwatch(intensity: HeatmapLegendText.swatchIntensity(index: index, of: counts.count))
+                legendSwatch(intensity: PersonalHeatmapCell.intensity(workoutCount: count, maximumOverlap: maxCount))
                 if index == 0 {
                     Text("1 run")
                         .font(AppDesign.Typography.compactLabel)
