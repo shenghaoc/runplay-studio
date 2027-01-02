@@ -262,22 +262,22 @@ struct WorkoutRow: View {
                     icon: showsIcons ? "heart.fill" : nil,
                     value: DisplayFormatter.formatHeartRate(avgHR),
                     // Red cannot be read on the selection's blue.
-                    color: isSelected ? .primary : AppDesign.MetricColor.heartRate
+                    iconColor: isSelected ? .secondary : AppDesign.MetricColor.heartRate
                 )
             }
         }
     }
 
-    private func metricPill(icon: String?, value: String, color: Color = .secondary) -> some View {
+    private func metricPill(icon: String?, value: String, iconColor: Color = .secondary) -> some View {
         HStack(spacing: AppDesign.Spacing.xxSmall) {
             if let icon {
                 Image(systemName: icon)
                     .font(AppDesign.Typography.compactLabel)
-                    .foregroundStyle(color.opacity(0.8))
+                    .foregroundStyle(iconColor.opacity(0.8))
             }
             Text(value)
                 .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(color)
+                .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
     }

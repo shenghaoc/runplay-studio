@@ -62,7 +62,7 @@ struct RouteGroupDetailView: View {
     private func titleText(_ row: RouteGroupRow) -> some View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.xSmall) {
             Text(row.displayName)
-                .font(AppDesign.Typography.display)
+                .font(AppDesign.Typography.heading2)
             Text(summaryLine(row))
                 .font(AppDesign.Typography.compactLabel)
                 .foregroundStyle(.secondary)
@@ -121,7 +121,6 @@ struct RouteGroupDetailView: View {
             Text(DisplayFormatter.formatPace(value))
                 .font(AppDesign.Typography.metricValue)
                 .monospacedDigit()
-                .foregroundStyle(AppDesign.MetricColor.pace)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title) \(DisplayFormatter.formatPace(value) )")
@@ -187,12 +186,13 @@ struct RouteGroupDetailView: View {
                 }
                 .width(min: 140)
                 TableColumn("Run") { member in
-                    HStack(spacing: AppDesign.Spacing.small) {
+                    // Under the name: beside it, a narrow pane cuts both.
+                    VStack(alignment: .leading, spacing: 0) {
                         Text(member.workoutName)
                         if member.isRepresentative {
                             Text("Representative")
                                 .font(AppDesign.Typography.compactLabel)
-                                .foregroundStyle(AppDesign.energeticGreen)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     .accessibilityElement(children: .combine)
