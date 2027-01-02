@@ -441,13 +441,19 @@ struct ContentView: View {
         ContentUnavailableView {
             Label("No Run Selected", systemImage: "figure.run")
         } description: {
-            Text("Import a GPX, TCX, FIT, or JSON file\nto visualize your run")
+            if appState.workouts.isEmpty {
+                Text("Import a GPX, TCX, FIT, or JSON file\nto visualize your run")
+            } else {
+                Text("Choose a run in the sidebar to begin")
+            }
         } actions: {
-            Button("Import File", systemImage: "doc.badge.plus") { appState.showImporter = true }
-                .buttonStyle(.borderedProminent)
-                .help("Import a GPX, TCX, FIT, or JSON workout file")
-            Button("Import Strava Archive", systemImage: "archivebox") { appState.showArchiveImporter = true }
-                .help("Import workouts from a Strava bulk-export archive")
+            if appState.workouts.isEmpty {
+                Button("Import File", systemImage: "doc.badge.plus") { appState.showImporter = true }
+                    .buttonStyle(.borderedProminent)
+                    .help("Import a GPX, TCX, FIT, or JSON workout file")
+                Button("Import Strava Archive", systemImage: "archivebox") { appState.showArchiveImporter = true }
+                    .help("Import workouts from a Strava bulk-export archive")
+            }
         }
         .controlSize(.large)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

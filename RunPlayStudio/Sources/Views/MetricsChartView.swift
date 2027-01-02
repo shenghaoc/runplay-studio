@@ -425,17 +425,6 @@ struct MetricsChartView: View {
                     }
                 }
 
-                // Always-visible summary for VoiceOver and sighted keyboard users.
-                if !chartData.isEmpty {
-                    Text(accessibilityModel.spokenSummary)
-                        .font(AppDesign.Typography.compactLabel)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal)
-                        .accessibilityLabel("Chart summary")
-                        .accessibilityValue(accessibilityModel.spokenSummary)
-                }
-
                 elevationSourceNote
 
                 // Keyboard-accessible seek alternative

@@ -85,7 +85,7 @@ struct PersonalHeatmapView: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("Local coverage across your workout library. Intensity is distinct runs per cell, not GPS sample density.")
+            Text("The stronger the color, the more of your runs passed here.")
                 .font(AppDesign.Typography.compactLabel)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

@@ -143,12 +143,15 @@ import UniformTypeIdentifiers
             )
         )
         vm.onAppear()
+        #expect(!vm.hasExportStatus)
         await vm.previewTask?.value
         #expect(vm.posterImage != nil)
+        #expect(!vm.hasExportStatus, "nothing is exported yet")
 
         await vm.export()
 
         let encoded = try #require(vm.encodedVideoURL)
+        #expect(vm.hasExportStatus)
         #expect(vm.phase == .awaitingDestination)
         #expect(!vm.isExporting)
         #expect(vm.savedFile == nil)
