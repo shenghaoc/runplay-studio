@@ -16,8 +16,6 @@ struct RoutesView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            Divider()
             if viewModel.rows.isEmpty {
                 emptyState
             } else {
@@ -39,6 +37,7 @@ struct RoutesView: View {
             }
         }
         .navigationTitle("Routes")
+        .navigationSubtitle(subtitle)
         .sheet(item: $renamingGroup) { row in
             RouteRenameSheet(
                 initialName: row.displayName,
@@ -52,34 +51,11 @@ struct RoutesView: View {
         .blocksBackgroundCommands(renamingGroup != nil)
     }
 
-    // MARK: - Header
-
-    private var headerText: String {
+    private var subtitle: String {
+        if viewModel.isAssigning { return studioLocalized("Analyzing routes…") }
         let routes = studioLocalized("\(viewModel.rows.count) routes")
         guard viewModel.pendingAssignmentCount > 0 else { return routes }
         return "\(routes) · \(studioLocalized("\(viewModel.pendingAssignmentCount) runs awaiting analysis"))"
-    }
-
-    private var header: some View {
-        HStack(spacing: AppDesign.Spacing.large) {
-            Label(headerText, systemImage: "point.topleft.down.curvedto.point.bottomright.up")
-                .font(AppDesign.Typography.sectionHeadline)
-
-            Spacer()
-
-            if viewModel.isAssigning {
-                HStack(spacing: AppDesign.Spacing.small) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text("Analyzing routes…")
-                        .font(AppDesign.Typography.compactLabel)
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Analyzing routes")
-            }
-        }
-        .padding(AppDesign.Spacing.large)
     }
 
     // MARK: - Empty state
@@ -153,12 +129,11 @@ struct RoutesView: View {
             )
             .id(groupID)
         } else {
-            Text("Select a route to see its runs and pace progression")
-                .font(AppDesign.Typography.metricLabel)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ContentUnavailableView(
+                "No Route Selected",
+                systemImage: "point.topleft.down.curvedto.point.bottomright.up",
+                description: Text("Select a route to see its runs and pace progression")
+            )
         }
     }
 }

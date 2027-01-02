@@ -91,7 +91,6 @@ struct ReplayControlsView: View {
 
                 Text(controller.state.formattedCurrentDistance)
                     .font(AppDesign.Typography.compactMetric.monospacedDigit())
-                    .foregroundStyle(AppDesign.MetricColor.distance)
                     .accessibilityLabel("Current distance")
                     .accessibilityValue(controller.state.formattedCurrentDistance)
             }

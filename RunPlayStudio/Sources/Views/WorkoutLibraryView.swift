@@ -95,8 +95,10 @@ struct WorkoutLibraryView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            Divider()
+            if viewModel.activeSmartCollection != nil {
+                collectionBar
+                Divider()
+            }
             controls
                 // A long line wraps before the results get their space.
                 .layoutPriority(1)
@@ -106,6 +108,7 @@ struct WorkoutLibraryView: View {
         }
         .background(AppDesign.workspaceBackground)
         .navigationTitle(navigationTitle)
+        .navigationSubtitle(resultSummary)
         .focusSection()
         .focusedSceneValue(\.libraryActions, libraryActions)
         .blocksBackgroundCommands(isPresentingCommandBlockingUI)
@@ -304,32 +307,20 @@ struct WorkoutLibraryView: View {
         return counts
     }
 
-    // MARK: - Header
+    // MARK: - Smart collection
 
-    private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: AppDesign.Spacing.small) {
-                    Text(navigationTitle)
-                        .font(.title2.weight(.semibold))
-                    if viewModel.isCollectionModified {
-                        Text("Modified")
-                            .font(AppDesign.Typography.compactLabel.weight(.semibold))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.orange.opacity(0.2), in: Capsule())
-                            .accessibilityLabel("Collection modified")
-                    }
-                }
-                Text(resultSummary)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel(resultSummary)
+    private var collectionBar: some View {
+        HStack {
+            if viewModel.isCollectionModified {
+                Text("Modified")
+                    .font(AppDesign.Typography.compactLabel.weight(.semibold))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color.orange.opacity(0.2), in: Capsule())
+                    .accessibilityLabel("Collection modified")
             }
             Spacer()
-            if case .smartCollection = viewModel.queryContext {
-                collectionActions
-            }
+            collectionActions
         }
         .padding(.horizontal, AppDesign.Spacing.large)
         .padding(.vertical, AppDesign.Spacing.medium)

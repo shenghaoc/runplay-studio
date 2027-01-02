@@ -137,16 +137,11 @@ enum AppDesign {
     // Semantic type tokens with clear role assignments.
     // Uses SwiftUI's semantic text styles; macOS has no Dynamic Type.
     // Weights are assigned by role, not by feel:
-    //   .bold     — primary data, hero values
     //   .semibold — section heads, metric values
     //   .medium   — labels, captions, secondary text
     //   .regular  — body prose (default .body)
 
     enum Typography {
-        /// Display — the title of a route group's detail.
-        /// `.largeTitle` ~26pt on macOS.
-        static let display = Font.system(.largeTitle, design: .rounded, weight: .bold)
-
         /// Section heading — card titles, chart headers, detail view headers.
         /// `.title2` ~17pt on macOS.
         static let heading2 = Font.title2.weight(.semibold)
@@ -240,9 +235,12 @@ struct MetricDisplay: View {
     var body: some View {
         VStack(alignment: alignment, spacing: AppDesign.Spacing.xxSmall) {
             if let icon {
-                Image(systemName: icon)
+                // In a text line every symbol has the same height, so the
+                // values beside each other share one baseline.
+                Text(Image(systemName: icon))
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(color.opacity(0.7))
+                    .accessibilityHidden(true)
             }
 
             Text(value)

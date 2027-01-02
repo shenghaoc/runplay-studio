@@ -22,7 +22,6 @@ struct TrendsView: View {
         // window and the centred overflow cuts off the header and filter bar.
         VStack(spacing: 0) {
             header
-            Divider()
             filterBar
             Divider()
             ScrollView {
@@ -43,6 +42,7 @@ struct TrendsView: View {
             overlayStates
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .navigationTitle("Trends")
         .onAppear {
             appState.navigation.refreshTrends()
         }
@@ -87,14 +87,10 @@ struct TrendsView: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: AppDesign.Spacing.xSmall) {
-                Text("Trends")
-                    .font(AppDesign.Typography.heading2)
-                Text("Totals use active time, and a gap means missing heart-rate or elevation data.")
-                    .font(AppDesign.Typography.compactLabel)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            Text("Totals use active time, and a gap means missing heart-rate or elevation data.")
+                .font(AppDesign.Typography.compactLabel)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer()
             if viewModel.isComputing {
                 ProgressView()
@@ -102,7 +98,7 @@ struct TrendsView: View {
                     .accessibilityLabel("Updating trends")
             }
         }
-        .padding(AppDesign.Spacing.xLarge)
+        .padding([.horizontal, .top], AppDesign.Spacing.xLarge)
         .accessibilityElement(children: .combine)
     }
 

@@ -281,20 +281,28 @@ private struct DistanceSplitsTableView: View {
     }
 
     private func currentSplitBanner(_ split: RunSplit) -> some View {
-        HStack(spacing: AppDesign.Spacing.small) {
+        let times = Group {
+            Text("Active \(split.formattedActive)")
+            Text("Moving (est.) \(split.formattedMoving)")
+            Text("Elapsed \(split.formattedElapsed)")
+        }
+        return HStack(spacing: AppDesign.Spacing.small) {
             Image(systemName: "flag.fill")
                 .foregroundStyle(AppDesign.comparisonOrange)
             Text("Current: Split \(split.splitIndex)")
-                .font(AppDesign.Typography.compactMetric)
-            Text("Active pace \(split.formattedPace)")
-                .font(AppDesign.Typography.compactMetric.monospacedDigit())
-            Text("Active \(split.formattedActive)")
-                .font(AppDesign.Typography.compactMetric.monospacedDigit())
-            Text("Moving (est.) \(split.formattedMoving)")
-                .font(AppDesign.Typography.compactMetric.monospacedDigit())
-            Text("Elapsed \(split.formattedElapsed)")
-                .font(AppDesign.Typography.compactMetric.monospacedDigit())
+            // A narrow window puts the times on their own line.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: AppDesign.Spacing.small) {
+                    Text("Active pace \(split.formattedPace)")
+                    times
+                }
+                VStack(alignment: .leading, spacing: AppDesign.Spacing.xxSmall) {
+                    Text("Active pace \(split.formattedPace)")
+                    HStack(spacing: AppDesign.Spacing.small) { times }
+                }
+            }
         }
+        .font(AppDesign.Typography.compactMetric.monospacedDigit())
         .padding(AppDesign.Spacing.small)
         .background(AppDesign.comparisonOrange.opacity(0.12))
         .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.small))

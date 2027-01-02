@@ -31,6 +31,7 @@ struct CompareView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppDesign.workspaceBackground)
+        .navigationTitle("Compare")
     }
 
     // MARK: - Content
@@ -413,74 +414,94 @@ struct ComparisonSummaryView: View {
     let summary: WorkoutComparisonSummary
 
     var body: some View {
-        HStack(spacing: AppDesign.Spacing.large) {
-            HStack(spacing: AppDesign.Spacing.small) {
-                Image(systemName: winnerIcon)
-                    .foregroundStyle(winnerColor)
-                Text(summary.winner.label)
-                    .font(.headline)
-                    .foregroundStyle(winnerColor)
+        // A narrow window puts the cards under the result, to keep their columns.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: AppDesign.Spacing.large) {
+                result
+                deltaCards
+                    .frame(idealWidth: 420)
+                alignedDistance
             }
-            .frame(minWidth: 150, alignment: .leading)
-
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 104), spacing: AppDesign.Spacing.small)],
-                spacing: AppDesign.Spacing.small
-            ) {
-                DeltaCard(label: studioLocalized("Distance"), value: summary.distanceDeltaFormatted)
-                DeltaCard(label: studioLocalized("Active Time"), value: summary.activeTimeDeltaFormatted)
-                    .help("Active time excludes recording gaps.")
-                DeltaCard(label: studioLocalized("Elapsed Time"), value: summary.elapsedTimeDeltaFormatted)
-                    .help("Elapsed time includes pauses and recording gaps.")
-                DeltaCard(
-                    label: String(
-                        localized: "compare.delta.paused_time",
-                        defaultValue: "Paused",
-                        bundle: .main,
-                        comment: "Difference in total paused time between the two runs"
-                    ),
-                    value: summary.pausedTimeDeltaFormatted
-                )
-                    .help("Paused time is elapsed time minus active time.")
-                DeltaCard(label: studioLocalized("Moving (est.)"), value: summary.movingTimeDeltaFormatted)
-                    .help("Moving time is estimated from route movement. Uncertain active time counts as moving.")
-                DeltaCard(label: studioLocalized("Stopped (est.)"), value: summary.stoppedTimeDeltaFormatted)
-                    .help("Stopped time is estimated from stationary active recording time.")
-                DeltaCard(label: studioLocalized("Active Pace"), value: summary.paceDeltaFormatted)
-                    .help("Pace is calculated from active time.")
-                DeltaCard(label: studioLocalized("Moving Pace (est.)"), value: summary.movingPaceDeltaFormatted)
-                    .help("Moving pace is estimated from moving time and does not replace active pace.")
-                DeltaCard(
-                    label: String(
-                        localized: "compare.delta.elevation_gain",
-                        defaultValue: "Elevation",
-                        bundle: .main,
-                        comment: "Difference in elevation gain (total climb) between the two runs"
-                    ),
-                    value: summary.elevationGainDeltaFormatted
-                )
-                if let avgHR = summary.avgHRDeltaFormatted {
-                    DeltaCard(label: studioLocalized("Avg HR"), value: avgHR)
-                }
-            }
-            .frame(maxWidth: .infinity)
-
-            if summary.warnings.contains(where: {
-                $0 == .differentDistances
-                    || $0 == .differentRouteShape
-                    || $0 == .insufficientOverlap
-                    || $0 == .differentPauseDurations
-            }) {
-                HStack(spacing: AppDesign.Spacing.small) {
-                    Image(systemName: "info.circle")
-                    Text("Aligned over \(commonDistanceLabel)")
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: AppDesign.Spacing.medium) {
+                result
+                deltaCards
+                alignedDistance
             }
         }
         .padding(AppDesign.Spacing.large)
         .panelBackground()
+    }
+
+    private var result: some View {
+        HStack(spacing: AppDesign.Spacing.small) {
+            Image(systemName: winnerIcon)
+                .foregroundStyle(winnerColor)
+            Text(summary.winner.label)
+                .font(.headline)
+                .foregroundStyle(winnerColor)
+        }
+        .frame(minWidth: 150, alignment: .leading)
+    }
+
+    private var deltaCards: some View {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: 136), spacing: AppDesign.Spacing.small)],
+            spacing: AppDesign.Spacing.small
+        ) {
+            DeltaCard(label: studioLocalized("Distance"), value: summary.distanceDeltaFormatted)
+            DeltaCard(label: studioLocalized("Active Time"), value: summary.activeTimeDeltaFormatted)
+                .help("Active time excludes recording gaps.")
+            DeltaCard(label: studioLocalized("Elapsed Time"), value: summary.elapsedTimeDeltaFormatted)
+                .help("Elapsed time includes pauses and recording gaps.")
+            DeltaCard(
+                label: String(
+                    localized: "compare.delta.paused_time",
+                    defaultValue: "Paused",
+                    bundle: .main,
+                    comment: "Difference in total paused time between the two runs"
+                ),
+                value: summary.pausedTimeDeltaFormatted
+            )
+                .help("Paused time is elapsed time minus active time.")
+            DeltaCard(label: studioLocalized("Moving (est.)"), value: summary.movingTimeDeltaFormatted)
+                .help("Moving time is estimated from route movement. Uncertain active time counts as moving.")
+            DeltaCard(label: studioLocalized("Stopped (est.)"), value: summary.stoppedTimeDeltaFormatted)
+                .help("Stopped time is estimated from stationary active recording time.")
+            DeltaCard(label: studioLocalized("Active Pace"), value: summary.paceDeltaFormatted)
+                .help("Pace is calculated from active time.")
+            DeltaCard(label: studioLocalized("Moving Pace (est.)"), value: summary.movingPaceDeltaFormatted)
+                .help("Moving pace is estimated from moving time and does not replace active pace.")
+            DeltaCard(
+                label: String(
+                    localized: "compare.delta.elevation_gain",
+                    defaultValue: "Elevation",
+                    bundle: .main,
+                    comment: "Difference in elevation gain (total climb) between the two runs"
+                ),
+                value: summary.elevationGainDeltaFormatted
+            )
+            if let avgHR = summary.avgHRDeltaFormatted {
+                DeltaCard(label: studioLocalized("Avg HR"), value: avgHR)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private var alignedDistance: some View {
+        if summary.warnings.contains(where: {
+            $0 == .differentDistances
+                || $0 == .differentRouteShape
+                || $0 == .insufficientOverlap
+                || $0 == .differentPauseDurations
+        }) {
+            HStack(spacing: AppDesign.Spacing.small) {
+                Image(systemName: "info.circle")
+                Text("Aligned over \(commonDistanceLabel)")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
     }
 
     private var winnerIcon: String {
@@ -521,9 +542,10 @@ struct DeltaCard: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
         }
-        .frame(maxWidth: .infinity)
         .padding(.horizontal, AppDesign.Spacing.medium)
         .padding(.vertical, AppDesign.Spacing.small)
+        // As tall as the other cards of its row.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppDesign.cardBackground)
         .clipShape(RoundedRectangle(cornerRadius: AppDesign.Radius.medium))
     }

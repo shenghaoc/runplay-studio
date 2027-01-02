@@ -11,11 +11,6 @@ colors:
   duration-ice: "#64D2FF"
   pace-sky: "#409CFF"
 typography:
-  hero:
-    fontFamily: "SF Pro Rounded, system-ui"
-    fontSize: "largeTitle"
-    fontWeight: 700
-    design: rounded
   section-headline:
     fontFamily: "SF Pro Text, system-ui"
     fontSize: "headline"
@@ -101,7 +96,7 @@ The palette is vibrant and semantic. Each color tells something about the data i
 ### Named Rules
 **The Semantic-Only Rule.** Every color in the palette maps to a specific data type or UI role. Never introduce a new color without defining its semantic purpose. Decorative accent colors are prohibited.
 
-**The Neutral-Number Rule.** Metric numbers use `.primary` in the run header, the live metrics panel, the split tables and the Compare tables. The color sits on the icon, chart line, route or marker beside them. In Compare, a blue or an orange dot in the column header names the run. The words faster and slower tell better from worse, and the icon beside a split's delta repeats it in green or red.
+**The Neutral-Number Rule.** Metric numbers use `.primary` in the run header, the live metrics panel, the replay controls, the route detail, the split tables and the Compare tables. In a sidebar row, they use `.secondary`. The color sits on the icon, chart line, route or marker beside them. In Compare, a blue or an orange dot in the column header names the run. The words faster and slower tell better from worse, and the icon beside a split's delta repeats it in green or red.
 
 **The One-Accent-Per-Screen Rule.** Primary blue dominates. Secondary orange appears only for its listed uses. Tertiary colors appear only when their semantic data type is present. No rainbow dashboards.
 
@@ -111,13 +106,13 @@ The palette is vibrant and semantic. Each color tells something about the data i
 **Body Font:** SF Pro Text (system, default design)
 **Mono Digits:** Applied via `.monospacedDigit()` on all metric values
 
-**Character:** Clean, native, unpretentious. The system font is at home on macOS and does not draw attention to itself. The rounded display weight on hero metrics adds warmth and keeps precision. Monospaced digits align numbers for scannable comparison.
+**Character:** Clean, native, unpretentious. The system font is at home on macOS and does not draw attention to itself. The rounded design on large metrics adds warmth and keeps precision. Monospaced digits align numbers for scannable comparison.
 
 ### Hierarchy
-- **Hero Metric** (.largeTitle, rounded, bold): The largest value of a view.
 - **Large Metric** (.title3, rounded, semibold): The run header's values. The export card also uses the rounded design, at its own fixed sizes.
 - **Section Headline** (.headline, semibold): Panel titles, section headers. Secondary color.
-- **Metric Value** (.callout, semibold, monospaced): Data values in badges, cards, and tables. Primary color.
+- **Metric Value** (.callout, semibold, monospaced): Data values in badges and cards. Primary color.
+- **Table Value** (.body, monospaced): All columns of a main table, such as All Runs, Records and the splits. Primary color.
 - **Metric Label** (.caption, medium): Labels beside or beneath metric values. Tertiary color.
 - **Compact Metric** (`caption`, medium): Tight-space values in comparison badges and sidebar rows.
 - **Compact Label** (`caption2`, medium): The smallest text tier — sidebar metadata, pill labels, chart axis labels.
@@ -147,7 +142,9 @@ The core data atom: label + value + optional icon. Only the icon has the semanti
 - Value text always uses `.monospacedDigit()` for precise comparison.
 - Labels always use tertiary foreground style, in the case of the text: no `.textCase(.uppercase)`.
 - No small heading above a title that repeats where the user is ("WORKOUT", "COMPARE").
-- A page has at most one sentence of explanation under its title.
+- The window title names the page; the page does not repeat it. A count of runs or routes is the window subtitle. A page of one run keeps the app name, because its header names the run.
+- A page has at most one sentence of explanation, above its filters. Filters start at the leading edge.
+- Text beside an icon starts at the same place in each row: use `Label` in a `List`.
 
 ### Cards / Panels
 - **Corner Style:** 12pt radius for panels, 8pt for cards, 6pt for badges and tags.

@@ -152,10 +152,8 @@ struct ElevationSettingsView: View {
     }
 
     private var privacyFooter: some View {
-        Section {
+        Section {} footer: {
             Text("The folder is remembered as a bookmark beside your workout library on this Mac. Tiles never leave it, and nothing is uploaded.")
-                .font(AppDesign.Typography.compactLabel)
-                .foregroundStyle(.secondary)
         }
     }
 }
