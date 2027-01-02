@@ -96,7 +96,7 @@ The palette is vibrant and semantic. Each color tells something about the data i
 ### Named Rules
 **The Semantic-Only Rule.** Every color in the palette maps to a specific data type or UI role. Never introduce a new color without defining its semantic purpose. Decorative accent colors are prohibited.
 
-**The Neutral-Number Rule.** Metric numbers use `.primary` in the run header, the live metrics panel, the replay controls, the route detail, the split tables and the Compare tables. In a sidebar row, they use `.secondary`. The color sits on the icon, chart line, route or marker beside them. In Compare, a blue or an orange dot in the column header names the run. The words faster and slower tell better from worse, and the icon beside a split's delta repeats it in green or red.
+**The Neutral-Number Rule.** Metric numbers use `.primary` in the run header, the live metrics panel, the replay controls, the route detail, the split tables and the Compare tables. In a sidebar row, they use `.secondary`. The color sits on the icon, chart line, route or marker beside them. In Compare, a blue or an orange dot in the column header names the run, and a blue 1 or an orange 2 beside the result names the faster run. The words faster and slower tell better from worse, and the icon beside a split's delta repeats it in green or red.
 
 **The One-Accent-Per-Screen Rule.** Primary blue dominates. Secondary orange appears only for its listed uses. Tertiary colors appear only when their semantic data type is present. No rainbow dashboards.
 

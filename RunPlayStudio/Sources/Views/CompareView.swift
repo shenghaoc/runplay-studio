@@ -438,7 +438,6 @@ struct ComparisonSummaryView: View {
                 .foregroundStyle(winnerColor)
             Text(summary.winner.label)
                 .font(.headline)
-                .foregroundStyle(winnerColor)
         }
         .frame(minWidth: 150, alignment: .leading)
     }
@@ -504,10 +503,12 @@ struct ComparisonSummaryView: View {
         }
     }
 
+    /// Names the faster run with its number and its color. Neither result is
+    /// an error, so neither is green or red.
     private var winnerIcon: String {
         switch summary.winner {
-        case .primary: return "checkmark.circle.fill"
-        case .comparison: return "xmark.circle.fill"
+        case .primary: return "1.circle.fill"
+        case .comparison: return "2.circle.fill"
         case .tie: return "equal.circle.fill"
         case .unavailable: return "questionmark.circle"
         }
@@ -515,8 +516,8 @@ struct ComparisonSummaryView: View {
 
     private var winnerColor: Color {
         switch summary.winner {
-        case .primary: return AppDesign.energeticGreen
-        case .comparison: return AppDesign.alertRed
+        case .primary: return AppDesign.primaryBlue
+        case .comparison: return AppDesign.comparisonOrange
         case .tie: return .secondary
         case .unavailable: return .secondary
         }
