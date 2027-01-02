@@ -240,10 +240,10 @@ struct PersonalHeatmapView: View {
             // Route is marked while no route restricts the heatmap.
             Toggle("Any Route", isOn: Self.anyRouteMenuCheck(for: viewModel))
                 .accessibilityHint("Do not restrict the heatmap by route")
-            let candidates = viewModel.routeGroups.prefix(15)
+            let candidates = viewModel.routeGroups
             if !candidates.isEmpty {
                 Divider()
-                ForEach(Array(candidates)) { group in
+                ForEach(candidates) { group in
                     // A Toggle, not a Button with a checkmark image: the
                     // menu draws its own checkmark (and VoiceOver reports
                     // the state), while the label's first Text becomes the
