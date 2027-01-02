@@ -166,7 +166,7 @@ struct ExportSummaryCardView: View {
                         .font(.system(size: 12, design: .monospaced))
                     Text(legend.lowerEndLabel(locale: presentation.locale))
                         .font(.system(size: 11))
-                        .foregroundStyle(palette.tertiaryText)
+                        .foregroundStyle(palette.secondaryText)
                 }
                 Spacer()
                 VStack(alignment: .center, spacing: 1) {
@@ -174,7 +174,7 @@ struct ExportSummaryCardView: View {
                         .font(.system(size: 12, design: .monospaced))
                     Text(labels.median)
                         .font(.system(size: 11))
-                        .foregroundStyle(palette.tertiaryText)
+                        .foregroundStyle(palette.secondaryText)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 1) {
@@ -182,7 +182,7 @@ struct ExportSummaryCardView: View {
                         .font(.system(size: 12, design: .monospaced))
                     Text(legend.upperEndLabel(locale: presentation.locale))
                         .font(.system(size: 11))
-                        .foregroundStyle(palette.tertiaryText)
+                        .foregroundStyle(palette.secondaryText)
                 }
             }
             .frame(maxWidth: 320)
@@ -194,13 +194,13 @@ struct ExportSummaryCardView: View {
                         .frame(width: 14, height: 8)
                     Text(labels.noData)
                         .font(.system(size: 11))
-                        .foregroundStyle(palette.tertiaryText)
+                        .foregroundStyle(palette.secondaryText)
                 }
             }
 
             Text(legend.directionSummary(locale: presentation.locale))
                 .font(.system(size: 11))
-                .foregroundStyle(palette.tertiaryText)
+                .foregroundStyle(palette.secondaryText)
         }
         .padding(10)
         .background(palette.cardBackground)
@@ -213,7 +213,7 @@ struct ExportSummaryCardView: View {
         VStack(alignment: .leading, spacing: AppDesign.Spacing.medium) {
             Text(labels.summary)
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(palette.tertiaryText)
+                .foregroundStyle(palette.secondaryText)
 
             LazyVGrid(columns: [
                 GridItem(.flexible()),
@@ -253,12 +253,12 @@ struct ExportSummaryCardView: View {
             HStack {
                 Text(labels.keySegments)
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(palette.tertiaryText)
+                    .foregroundStyle(palette.secondaryText)
                 if let truncation = model.segmentsTruncationText {
                     Spacer()
                     Text(truncation)
                         .font(.system(size: 12))
-                        .foregroundStyle(palette.tertiaryText)
+                        .foregroundStyle(palette.secondaryText)
                 }
             }
 
@@ -291,12 +291,12 @@ struct ExportSummaryCardView: View {
             HStack {
                 Text(labels.splits)
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(palette.tertiaryText)
+                    .foregroundStyle(palette.secondaryText)
                 if let truncation = model.splitsTruncationText {
                     Spacer()
                     Text(truncation)
                         .font(.system(size: 12))
-                        .foregroundStyle(palette.tertiaryText)
+                        .foregroundStyle(palette.secondaryText)
                 }
             }
 
@@ -312,7 +312,7 @@ struct ExportSummaryCardView: View {
                     Text(labels.elapsedPace)
                 }
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(palette.tertiaryText)
+                .foregroundStyle(palette.secondaryText)
 
                 ForEach(model.splits) { split in
                     GridRow {
@@ -338,7 +338,7 @@ struct ExportSummaryCardView: View {
             Divider().overlay(palette.divider)
             Text(model.privacyNote)
                 .font(.system(size: 12))
-                .foregroundStyle(palette.footerText)
+                .foregroundStyle(palette.secondaryText)
         }
     }
 
@@ -372,14 +372,14 @@ struct ExportMetricTile: View {
                     .foregroundStyle(color.opacity(0.85))
                 Text(label)
                     .font(.system(size: 12))
-                    .foregroundStyle(palette.tertiaryText)
+                    .foregroundStyle(palette.secondaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
             }
 
             Text(value)
                 .font(.system(size: 18, weight: .bold, design: .rounded).monospacedDigit())
-                .foregroundStyle(color)
+                .foregroundStyle(palette.primaryText)
                 .minimumScaleFactor(0.7)
                 .lineLimit(1)
         }
